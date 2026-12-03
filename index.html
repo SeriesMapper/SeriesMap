@@ -276,6 +276,39 @@ const { drawShow, drawSeason } = (() => {
             for (let j = 0; j < R.length; j++) out.push(R[(st + j) % R.length]); });
         RCACHE.set(key, out); return out;
     }
+
+    // A season's episodes: no lines between them, so any order will do and the pattern is free to be its tidiest.
+    // Rings round the season number, every ring evenly spaced all the way round, each ring holding a share in
+    // proportion to its size (so every ring is as full as the others), each turned the way that keeps it furthest
+    // from the ring inside. Of all ways to do that (how many rings, how big the middle), the one where the episodes
+    // can be biggest wins, keeping the middle at least HOLE times the gap between episodes (room for the number).
+    const PCACHE = new Map(), HOLE = 1.85;
+    function pack(n) {
+        if (PCACHE.has(n)) return PCACHE.get(n);
+        const ringAt = (r, m, off) => Array.from({ length: m }, (_, j) => { const a = UP + off + j * TAU / m; return [r * Math.cos(a), r * Math.sin(a)]; });
+        const near = (R, P) => { let d = 1e9; R.forEach(p => P.forEach(q => { d = Math.min(d, Math.hypot(p[0] - q[0], p[1] - q[1])); })); return d; };
+        let best = null;
+        // one ring: as tight as it goes, but never closer in than the middle needs
+        const r1 = Math.max(HOLE, n > 1 ? 1 / (2 * Math.sin(Math.PI / n)) : 0), m1 = n > 1 ? 2 * r1 * Math.sin(Math.PI / n) : 1;
+        best = { score: Math.min(1, m1) / (r1 + Math.min(1, m1) / 2), pts: ringAt(r1, n, 0) };
+        if (n > Math.floor(TAU * HOLE)) for (let K = 2; K <= Math.ceil(Math.sqrt(n) / 1.4) + 2; K++) for (const d of [.87, .93, 1]) for (let r0 = HOLE * .6; r0 <= HOLE * 3; r0 += .02) {
+            const radii = Array.from({ length: K }, (_, k) => r0 + k * d), tot = radii.reduce((a, b) => a + b, 0);
+            const cnt = radii.map(r => Math.floor(n * r / tot)); let left = n - cnt.reduce((a, b) => a + b, 0);
+            const rem = radii.map((r, k) => [n * r / tot - cnt[k], k]).sort((a, b) => b[0] - a[0]); for (let i = 0; left > 0; i++, left--) cnt[rem[i][1]]++;
+            if (cnt.some(m => m < 3)) continue;
+            let md = Math.min(...cnt.map((m, k) => 2 * radii[k] * Math.sin(Math.PI / m))), pts = [];
+            for (let k = 0; k < K; k++) {
+                let ring = ringAt(radii[k], cnt[k], 0);
+                if (k) { const alt = ringAt(radii[k], cnt[k], Math.PI / cnt[k]), g0 = near(ring, pts), g1 = near(alt, pts);
+                    if (g1 > g0 + 1e-6) ring = alt; md = Math.min(md, Math.max(g0, g1)); }
+                pts.push(...ring); }
+            if (r0 < HOLE * md) continue;
+            const score = md / (radii[K - 1] + md / 2);
+            if (!best || score > best.score + 1e-9) best = { score, pts };
+        }
+        const out = best ? best.pts : ringAt(Math.max(HOLE, n / TAU), n, 0);
+        PCACHE.set(n, out); return out;
+    }
     const fit = (pts, R) => { const ext = Math.max(...pts.map(p => Math.hypot(p[0], p[1]))) || 1; return { k: R / ext, ext }; };
     const pad = (a, b) => String(a).padStart(String(b).length, '0');
     const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -298,7 +331,8 @@ const { drawShow, drawSeason } = (() => {
     function drawSeason(S, si, q, cx, cy, rs, nextS, big, compact) {
         const ne = S.seasons[q], w = S.w[q], cnt = w.filter(Boolean).length, sAll = cnt === ne, rw = Math.max(2.2, rs * .08);
         const next = w.findIndex(x => !x), fillOf = e => sAll ? 'var(--gold)' : w[e] ? 'var(--done)' : e === next && q === nextS ? 'var(--white)' : 'var(--later)';
-        const ep = rings(ne, false, 2.1); let dm = 1e9; for (let a = 0; a < ne; a++) for (let b = a + 1; b < ne; b++) dm = Math.min(dm, Math.hypot(ep[a][0] - ep[b][0], ep[a][1] - ep[b][1]));
+        const ep = pack(ne); let dm = 1e9; for (let a = 0; a < ne; a++) for (let b = a + 1; b < ne; b++) dm = Math.min(dm, Math.hypot(ep[a][0] - ep[b][0], ep[a][1] - ep[b][1]));
+        dm = Math.min(dm, Math.max(...ep.map(p => Math.hypot(p[0], p[1]))) * 1.25 / HOLE);   // a few episodes: sized like a full ring, not as big as the gaps
         const ext = Math.max(...ep.map(p => Math.hypot(p[0], p[1]))) || 1, kk = (rs * .84) / (ext + dm * .46), er = Math.min(rs * .2, dm * kk * .44, big ? 22 : 13);
         let g = '';
         if (!big && compact) {
@@ -314,7 +348,7 @@ const { drawShow, drawSeason } = (() => {
         g += `<circle cx="${cx}" cy="${cy}" r="${rs}" fill="${q === nextS ? 'rgba(255,255,255,.03)' : 'none'}" stroke="${sAll ? 'var(--gold)' : 'rgba(255,255,255,.16)'}" stroke-width="${rw}"/>`;
         if (!sAll && cnt) g += `<circle cx="${cx}" cy="${cy}" r="${rs}" fill="none" stroke="rgba(255,255,255,.42)" stroke-width="${rw}" pathLength="1" stroke-dasharray="${(cnt / ne).toFixed(3)} 2" transform="rotate(-90 ${cx} ${cy})" stroke-linecap="round"/>`;
         const pts = ep.map(p => [cx + p[0] * kk, cy + p[1] * kk]), lw = Math.max(.5, er * .32);
-        pts.forEach((p, e) => { if (e) g += road(pts[e - 1], p, w[e - 1] && w[e], lw); });
+        // episodes sit in their rings with no lines between them
         const hr = Math.min(...ep.map(p => Math.hypot(p[0], p[1]))) * kk, cr = Math.max(2.5, Math.min(hr - er - Math.max(1.2, er * .5), rs * .3));   // always clear of the episodes
         g += `<g ${big ? '' : `class="sz" data-s="${si}" data-q="${q}" style="cursor:pointer"`}><circle cx="${cx}" cy="${cy}" r="${cr.toFixed(1)}" fill="${sAll ? 'var(--gold)' : 'var(--white)'}"/><text x="${cx}" y="${cy}" dy=".36em" text-anchor="middle" font-size="${(cr * (q + 1 > 9 ? .9 : 1.05)).toFixed(1)}" font-weight="900" fill="${sAll ? '#fff' : '#000'}">${q + 1}</text></g>`;
         pts.forEach((p, e) => {
@@ -361,10 +395,11 @@ const { drawShow, drawSeason } = (() => {
         const sDone = S.w.map(w => w.every(Boolean));
         for (let q = 1; q < n; q++) { const a = place[q - 1], b = place[q], d = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / d, uy = (b[1] - a[1]) / d, e = rs;   // ends on the season rings (under their stroke), no gap
             g += road([a[0] + ux * e, a[1] + uy * e], [b[0] - ux * e, b[1] - uy * e], sDone[q - 1] && (sDone[q] || S.w[q].some(Boolean)), Math.max(.8, rs * .06)); }
-        // each season: its ring, and its episodes as a path inside (an even ring, or a spiral past 8)
+        // each season: its ring, and its episodes in rings inside it
         const nextS = sDone.findIndex(x => !x);
         // the whole series one way or the other: every season compact if any one's episodes would be too small to read
-        const epSize = ne => { const ep = rings(ne, false, 2.1); let dm = 1e9; for (let a = 0; a < ne; a++) for (let b = a + 1; b < ne; b++) dm = Math.min(dm, Math.hypot(ep[a][0] - ep[b][0], ep[a][1] - ep[b][1]));
+        const epSize = ne => { const ep = pack(ne); let dm = 1e9; for (let a = 0; a < ne; a++) for (let b = a + 1; b < ne; b++) dm = Math.min(dm, Math.hypot(ep[a][0] - ep[b][0], ep[a][1] - ep[b][1]));
+        dm = Math.min(dm, Math.max(...ep.map(p => Math.hypot(p[0], p[1]))) * 1.25 / HOLE);   // a few episodes: sized like a full ring, not as big as the gaps
             const ext = Math.max(...ep.map(p => Math.hypot(p[0], p[1]))) || 1, kk = (rs * .78) / (ext + dm * .4); return Math.min(rs * .2, dm * kk * .36); };
         const compact = false;      // always the episode dots, sized to fit
         S.seasons.forEach((ne, q) => { g += drawSeason(S, si, q, place[q][0], place[q][1], rs, nextS, false, compact); });
