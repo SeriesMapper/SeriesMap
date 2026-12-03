@@ -682,15 +682,18 @@ const CLCACHE = new Map();
 let big = null;
 function fieldLayout(list, width) {
     const cols = Math.max(2, Math.round(width / 140)), GAP = 4, r = (width - GAP * (cols - 1)) / (2 * cols);
-    const step = 2 * r + GAP, rowH = step * Math.sqrt(3) / 2, pos = new Array(list.length);       // shifted rows hold one fewer, so they sit inside the full ones
+    const step = 2 * r + GAP, rowH = step * Math.sqrt(3) / 2, pos = [];       // shifted rows hold one fewer, so they sit inside the full ones
+    for (let i = 0, row = 0; i < list.length; row++) { const shift = row % 2, n = shift ? cols - 1 : cols;
+        for (let k = 0; k < n && i < list.length; k++, i++) pos.push([r + (shift ? step / 2 : 0) + k * step, r + row * rowH, r]); }
+    let H = Math.max(...pos.map(p => p[1])) + r;
+    // the grown one opens a band the width of the field across its row: its row and everything below move down
+    // together, all at once and all the same distance (so nothing crosses anything), and it grows into the band,
+    // leaving its own small place empty in the row below, where it shrinks back to
     const bi = list.findIndex(S => S.id === big);
-    // a honeycomb from a given height for a run of the list
-    const comb = (from, to, top) => { let bottom = top; for (let i = from, row = 0; i < to; row++) { const shift = row % 2, n = shift ? cols - 1 : cols;
-        for (let k = 0; k < n && i < to; k++, i++) { pos[i] = [r + (shift ? step / 2 : 0) + k * step, top + r + row * rowH, r]; bottom = top + 2 * r + row * rowH; } } return bottom; };
-    let H;
-    if (bi < 0) H = comb(0, list.length, 0);
-    else { const above = comb(0, bi, 0), R = width / 2, top = bi ? above + GAP * 3 : 0;
-        pos[bi] = [width / 2, top + R, R]; H = bi + 1 < list.length ? comb(bi + 1, list.length, top + 2 * R + GAP * 3) : top + 2 * R; }
+    if (bi >= 0) { const yb = pos[bi][1], M = GAP * 4, above = pos.filter(p => p[1] < yb - 1e-6), aboveBottom = above.length ? Math.max(...above.map(p => p[1] + p[2])) + M : 0;
+        const D = aboveBottom + width + M - (yb - r);      // far enough that its row clears the grown one
+        pos.forEach((p, i) => { if (i !== bi && p[1] >= yb - 1e-6) p[1] += D; });
+        pos[bi] = [width / 2, aboveBottom + width / 2, width / 2]; H += D; }
     return { pos, H };
 }
 const SZ0 = 400;     // the size each series is drawn at, then scaled to its place
@@ -705,14 +708,26 @@ function clusterField(list, width) {
         const c = CLCACHE.get(S.id), fresh = c && c.key === clKey(S);
         return `<g class="cl ${S.id === big ? 'big' : ''}" data-open="${S.id}" data-tile="${S.id}" ${fresh ? '' : 'data-fill="1"'} style="${placeOf(pos[i])}"><circle cx="${SZ0 / 2}" cy="${SZ0 / 2}" r="${SZ0 / 2}" fill="transparent"/>${fresh ? c.g : PLACEHOLDER}</g>`; }).join('') + '</svg>';
 }
+let prevBig = null;
 function growCluster(id) {
-    big = big === id ? null : id; zoom = null;
+    prevBig = big; big = big === id ? null : id; zoom = null;
+    if (prevBig && big && prevBig !== big) { const b2 = big; big = null; growCluster0(); prevBig = null; big = b2; return setTimeout(growCluster0, 260); }
+    growCluster0();
+}
+function growCluster0() {
     const svg = app.querySelector('.field'); if (!svg) return render();
     const list = libList(), width = +svg.getAttribute('width'), { pos, H } = fieldLayout(list, width);
     // grow the field first if it gets taller (so nothing slides off the end), shrink it once the slide is over
     const setH = () => { svg.setAttribute('height', H.toFixed(0)); svg.setAttribute('viewBox', `0 0 ${width} ${H.toFixed(1)}`); };
     if (H > +svg.getAttribute('height')) setH(); else setTimeout(setH, 400);
-    list.forEach((S, i) => { const g = svg.querySelector(`.cl[data-open="${S.id}"]`); if (!g) return; g.setAttribute('style', placeOf(pos[i])); g.classList.toggle('big', S.id === big); });
+    // growing: the others make room first (one quick slide, all together), then the chosen one
+    // springs open (overshooting a little, then settling). Shrinking runs the other way round.
+    const was = prevBig, opening = !!big, chosen = big || was; let k = 0;
+    list.forEach((S, i) => { const g = svg.querySelector(`.cl[data-open="${S.id}"]`); if (!g) return;
+        const me = S.id === chosen || S.id === was, moveT = .24, springT = .42, stagger = 0;     // all together, so the block keeps its shape
+        const tr = me ? (opening && S.id === big ? `transform ${springT}s cubic-bezier(.34,1.3,.64,1) .25s` : `transform .22s cubic-bezier(.4,0,.6,1) 0s`)
+            : `transform ${moveT}s cubic-bezier(.25,.8,.25,1) ${(opening ? 0 : .14) + stagger}s`;
+        g.setAttribute('style', placeOf(pos[i]) + '; transition: ' + tr); g.classList.toggle('big', S.id === big); });
     if (big) { const i = list.findIndex(S => S.id === big), top = svg.getBoundingClientRect().top + scrollY + pos[i][1] - pos[i][2];
         setTimeout(() => window.scrollTo({ top: Math.max(0, top - 96), behavior: 'smooth' }), 60); }
 }
