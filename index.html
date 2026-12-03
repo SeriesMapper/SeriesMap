@@ -474,8 +474,11 @@ const T = {
             let r;
             // when Trakt is over its limit its reply can't be read by the browser and shows up as "Failed to fetch":
             // treat that as "slow down" too, waiting longer each time
-            try { r = await fetch(T.api + path, { method: opts.method || 'GET', headers: h, body: opts.body ? JSON.stringify(opts.body) : undefined }); }
+            // a call that hangs is given up after 25 seconds and tried again like one that failed
+            const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 25000);
+            try { r = await fetch(T.api + path, { method: opts.method || 'GET', headers: h, body: opts.body ? JSON.stringify(opts.body) : undefined, signal: ctl.signal }); }
             catch (e) { if (tries < 5) { await wait(Math.min(60, 4 * 2 ** tries) * 1000); continue; } throw new Error('Trakt could not be reached'); }
+            finally { clearTimeout(tm); }
             if (r.status === 429 && tries < 5) { await wait((+r.headers.get('Retry-After') || 4 * 2 ** tries) * 1000 + 300); continue; }
             if (r.status === 401 && opts.auth) { s.token = ''; save(); throw new Error('Trakt sign-in expired. Sign in again in Settings.'); }
             if (!r.ok) throw new Error('Trakt said ' + r.status + (r.status === 403 ? ' (check the Client ID)' : ''));
@@ -551,6 +554,15 @@ const T = {
     }
 };
 // Trakt's watched episodes onto a show here (Trakt wins for anything it has marked watched)
+// a watched-shows entry (with its seasons) onto a show here: ticks what Trakt has watched since any reset
+function applyWatched(S, x) {
+    let changed = 0; const reset = x.reset_at ? Date.parse(x.reset_at) : 0;
+    (x.seasons || []).forEach(ps => { const s = S.seasons.find(z => z.n === ps.number); if (!s) return;
+        (ps.episodes || []).forEach(pe => { if (reset && pe.last_watched_at && Date.parse(pe.last_watched_at) < reset) return;
+            const ep = s.eps.find(z => (z.n || 0) === pe.number) || s.eps[pe.number - 1]; if (ep && !ep.w) { ep.w = 1; changed++; } }); });
+    S.lw = x.last_watched_at || S.lw; if (changed) S.updated = Date.now();
+    return changed;
+}
 async function pullShow(S, quiet) {
     if (!T.on() || !S.trakt) return false;
     try { const p = await T.progress(S.trakt); let changed = 0;
@@ -805,8 +817,9 @@ let lastImport = null;      // what the last import did, shown on the Data tab
 function dataPage() {
     return `<div class="dv" style="--dv:#000">Backup</div><div class="note">${DB.shows.length} series. Save a backup file, or load one (it replaces what's here).</div>
         <div class="brow"><div class="btn" data-x="saveb">Save backup</div><div class="btn" data-x="loadb">Load backup</div></div><input type="file" id="bf" accept=".json,application/json" style="display:none">
-        ${T.on() ? `<div class="dv" style="--dv:#000">Trakt</div><div class="note">Bring in every show you've watched on Trakt, with what you've seen ticked.</div><div class="btn olive" data-x="importall">Import my watched shows</div>` : ''}
-        ${lastImport ? `<div class="dv" style="--dv:#000">Last import</div><div class="note">${lastImport.error ? 'Stopped: ' + esc(lastImport.error) + '<br>' : ''}Trakt listed <b>${lastImport.sent}</b> watched shows · <b>${lastImport.added}</b> new · <b>${lastImport.had}</b> already here${
+        ${T.on() ? `<div class="dv" style="--dv:#000">Trakt</div><div class="note">Bring in every show you've watched on Trakt, with what you've seen ticked.</div><div class="btn olive ${importing ? 'off' : ''}" data-x="importall" ${importing ? 'style="opacity:.5;pointer-events:none"' : ''}>${importing ? 'Importing…' : 'Import my watched shows'}</div>` : ''}
+        ${importing ? `<div class="note" id="impProg">${esc(lastImport.msg || '')}</div><div class="note">Keep Series Map open until it finishes.</div>` : ''}
+        ${lastImport && !importing ? `<div class="dv" style="--dv:#000">Last import</div><div class="note">${lastImport.error ? 'Stopped: ' + esc(lastImport.error) + '<br>' : ''}Trakt listed <b>${lastImport.sent}</b> watched shows · <b>${lastImport.added}</b> new · <b>${lastImport.updated}</b> updated · <b>${lastImport.same}</b> unchanged${
             lastImport.empty.length ? `<br><br><b>No episodes on Trakt (${lastImport.empty.length}):</b> ${lastImport.empty.map(esc).join(', ')}` : ''}${
             lastImport.failed.length ? `<br><br><b>Could not load (${lastImport.failed.length}):</b> ${lastImport.failed.map(f => esc(f.x.show.title + ' (' + f.why + ')')).join(', ')}` : ''}</div>` : ''}`;
 }
@@ -816,27 +829,35 @@ function wireData() {
         const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'series-map-backup-' + new Date().toISOString().slice(0, 10) + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); });
     on('loadb', () => $('bf').click());
     $('bf').onchange = () => loadBackup($('bf').files[0]);
-    on('importall', async () => { toast('Getting your watched shows…', 60000);
-        const R = lastImport = { sent: 0, added: 0, had: 0, empty: [], failed: [] };
-        try { const got = await T.all('/sync/watched/shows', { auth: true }), seenIds = new Set();
-            const ws = got.filter(x => x && x.show && x.show.ids && !seenIds.has(x.show.ids.trakt) && seenIds.add(x.show.ids.trakt));   // each show once
-            R.sent = ws.length; let k = 0;
-            for (const x of ws) { const id = x.show.ids.trakt; let S = DB.shows.find(z => z.trakt === id);
-                toast('Importing ' + (++k) + ' of ' + ws.length + ': ' + x.show.title, 60000);
-                // one show that won't load doesn't stop the rest; each one is saved as it comes in
-                try { if (S) R.had++;
-                    else { const seasons = await T.seasons(id); if (!seasons.length) { R.empty.push(x.show.title); continue; }
-                        S = { id: uid(), name: x.show.title, year: x.show.year, color: COLORS[DB.shows.length % COLORS.length], trakt: id, slug: x.show.ids.slug, seasons, added: Date.now(), checked: Date.now(), updated: Date.now() }; DB.shows.push(S); R.added++; }
-                    await pullShow(S, true); save(); } catch (e) { if (DB.shows.some(z => z.trakt === id)) R.had++; else R.failed.push({ x, why: e.message }); } }
-            // anything that still failed gets one more go after a pause
-            if (R.failed.length) { const again = R.failed.slice(); R.failed = []; toast('Retrying ' + again.length + ' that failed…', 60000); await new Promise(ok => setTimeout(ok, 20000));
-                for (const f of again) { const x = f.x; toast('Retrying: ' + x.show.title, 60000);
-                    try { const seasons = await T.seasons(x.show.ids.trakt); if (!seasons.length) { R.empty.push(x.show.title); continue; }
-                        const S = { id: uid(), name: x.show.title, year: x.show.year, color: COLORS[DB.shows.length % COLORS.length], trakt: x.show.ids.trakt, slug: x.show.ids.slug, seasons, added: Date.now(), checked: Date.now(), updated: Date.now() };
-                        DB.shows.push(S); R.added++; await pullShow(S, true); save(); } catch (e) { R.failed.push({ x, why: e.message }); } } }
-            save(); toast('Imported ' + R.added + ' new series' + (R.failed.length + R.empty.length ? ' · ' + (R.failed.length + R.empty.length) + ' not imported' : ''), 5000); }
-        catch (e) { R.error = e.message; toast(e.message); }
-        render(); });
+    on('importall', importAll);
+}
+// Import: one list from Trakt of every watched show WITH its watched episodes (in pages), so a show already here
+// needs no call at all, and one that hasn't changed since last time is skipped. Only a new show costs a call (its
+// episodes). The screen is kept awake while it runs, each show is saved as it comes in, and it can be run again to
+// pick up where it stopped.
+let importing = false;
+async function importAll() {
+    if (importing) return; importing = true;
+    const R = lastImport = { sent: 0, added: 0, updated: 0, same: 0, empty: [], failed: [], at: 0 };
+    let lock = null; try { lock = await navigator.wakeLock.request('screen'); } catch (e) {}
+    const show = m => { R.msg = m; const el = $('impProg'); if (el) el.textContent = m; else toast(m, 60000); };
+    const one = async x => { const id = x.show.ids.trakt; let S = DB.shows.find(z => z.trakt === id);
+        if (S) { if (S.lw && S.lw === x.last_watched_at) { R.same++; return; } applyWatched(S, x); R.updated++; save(); return; }
+        const seasons = await T.seasons(id); if (!seasons.length) { R.empty.push(x.show.title); return; }
+        S = { id: uid(), name: x.show.title, year: x.show.year, color: COLORS[DB.shows.length % COLORS.length], trakt: id, slug: x.show.ids.slug, seasons, added: Date.now(), checked: Date.now(), updated: Date.now() };
+        applyWatched(S, x); DB.shows.push(S); R.added++; save(); };
+    try { show('Getting your watched shows from Trakt…'); if (screen.name === 'main' && screen.tab === 'data') render();
+        const got = await T.all('/sync/watched/shows?extended=progress', { auth: true }), seenIds = new Set();
+        const ws = got.filter(x => x && x.show && x.show.ids && !seenIds.has(x.show.ids.trakt) && seenIds.add(x.show.ids.trakt));   // each show once
+        R.sent = ws.length;
+        for (let k = 0; k < ws.length; k++) { const x = ws[k]; show('Importing ' + (k + 1) + ' of ' + ws.length + ': ' + x.show.title + '  ·  ' + R.added + ' new');
+            try { await one(x); } catch (e) { R.failed.push({ x, why: e.message }); } }
+        // anything that failed gets one more go after a pause
+        if (R.failed.length) { const again = R.failed.slice(); R.failed = []; show('Retrying ' + again.length + ' that failed…'); await new Promise(ok => setTimeout(ok, 20000));
+            for (const f of again) { show('Retrying: ' + f.x.show.title); try { await one(f.x); } catch (e) { R.failed.push({ x: f.x, why: e.message }); } } }
+        R.msg = ''; toast('Imported ' + R.added + ' new series' + (R.failed.length + R.empty.length ? ' · ' + (R.failed.length + R.empty.length) + ' not imported' : ''), 5000); }
+    catch (e) { R.error = e.message; R.msg = ''; toast(e.message, 5000); }
+    finally { importing = false; R.at = Date.now(); try { lock && lock.release(); } catch (e) {} save(); render(); }
 }
 function loadBackup(f) {
     if (!f) return; const r = new FileReader();
