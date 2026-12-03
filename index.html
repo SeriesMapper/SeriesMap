@@ -82,9 +82,18 @@
     .compact .nest-card { height: 32px; }
     .compact .nest-card .nm { font-size: 13px; }
     .compact .nest-card .acts > div { font-size: 11px; }
+    /* the up-next box under a grown series */
+    #nextbox { position: fixed; z-index: 15; display: flex; flex-direction: column; justify-content: space-between; gap: 8px; padding: 12px 18px; background: var(--bg-2); border: 3px solid rgba(255,255,255,.16);
+        border-radius: 34px; opacity: 0; transform: translateY(10px); pointer-events: none; transition: opacity .12s, transform .12s; }
+    #nextbox.on { opacity: 1; transform: none; pointer-events: auto; }
+    #nextbox.on.delay { transition: opacity .25s .5s, transform .3s .5s cubic-bezier(.2,.8,.3,1); }
+    #nextbox .nb-k { flex: none; font: 700 12px Arial, sans-serif; letter-spacing: .8px; text-transform: uppercase; color: rgba(255,255,255,.6); text-align: center; }
+    #nextbox .nb-t { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; font-size: 18px; font-weight: 700; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #nextbox .nb-t span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #nextbox .gt-add { flex: none; height: 44px; border-radius: 22px; font-size: min(.9rem, 3.6vw); }
     /* clusters view: one field of every series' map */
     .fieldbox { margin-top: 2px; }
-    .fieldbox svg { display: block; font-family: var(--sans); }
+    .fieldbox svg { display: block; font-family: var(--sans); overflow: visible; }
     .fieldbox .cl { cursor: pointer; transform-box: view-box; transform-origin: 0 0; transition: transform .38s cubic-bezier(.2,.8,.2,1); }
     .fieldbox .cl.big .sz, .fieldbox .cl.big .sz * { pointer-events: all; }   /* grown: its seasons can be tapped open */
     .fieldbox .cl * { pointer-events: none; } .fieldbox .cl > circle:first-child { pointer-events: all; }
@@ -237,6 +246,7 @@
 </head>
 <body>
 <div id="app"></div>
+<div id="nextbox"></div>
 <div id="zoom"></div>
 <div class="win" id="win"></div>
 <div class="toast" id="toast"></div>
@@ -677,30 +687,27 @@ const VIEWS = [['cards', 'Cards'], ['compact', 'Compact'], ['rings', 'Rings'], [
 // A honeycomb: rows of maps, every other row shifted half a step, so each sits in the nook of the row above with
 // the same small gap all round. As many across as suits the width (about 140px each); in the order picked.
 const CLCACHE = new Map();
-// Tap a series and it grows to the full width of the field, in its place: the ones before it stay put, it gets a
-// row of its own, and the rest carry on below it; everything slides to its new place. Tap it again to shrink it back.
-let big = null;
+// Tap a series and the rest fly off the screen, straight out away from it (all spreading from the same point, so
+// none ever crosses another), then it glides to the middle of the window and springs up as big as fits, and the page
+// stops scrolling. Tap it again (not on a season) and it shrinks back to its place and the rest fly back in.
+let big = null, geo = null;        // geo: where the grown one sits and how far the rest are thrown, worked out on the tap
 function fieldLayout(list, width) {
     const cols = Math.max(2, Math.round(width / 140)), GAP = 4, r = (width - GAP * (cols - 1)) / (2 * cols);
     const step = 2 * r + GAP, rowH = step * Math.sqrt(3) / 2, pos = [];       // shifted rows hold one fewer, so they sit inside the full ones
     for (let i = 0, row = 0; i < list.length; row++) { const shift = row % 2, n = shift ? cols - 1 : cols;
         for (let k = 0; k < n && i < list.length; k++, i++) pos.push([r + (shift ? step / 2 : 0) + k * step, r + row * rowH, r]); }
-    let H = Math.max(...pos.map(p => p[1])) + r;
-    // the grown one opens a band the width of the field across its row: its row and everything below move down
-    // together, all at once and all the same distance (so nothing crosses anything), and it grows into the band,
-    // leaving its own small place empty in the row below, where it shrinks back to
-    const bi = list.findIndex(S => S.id === big);
-    if (bi >= 0) { const yb = pos[bi][1], M = GAP * 4, above = pos.filter(p => p[1] < yb - 1e-6), aboveBottom = above.length ? Math.max(...above.map(p => p[1] + p[2])) + M : 0;
-        const D = aboveBottom + width + M - (yb - r);      // far enough that its row clears the grown one
-        pos.forEach((p, i) => { if (i !== bi && p[1] >= yb - 1e-6) p[1] += D; });
-        pos[bi] = [width / 2, aboveBottom + width / 2, width / 2]; H += D; }
+    const H = Math.max(...pos.map(p => p[1])) + r;
+    const bi = big && geo ? list.findIndex(S => S.id === big) : -1;
+    if (bi >= 0) { const [ox, oy] = geo.o, [tx, ty] = geo.at;
+        pos.forEach((p, i) => { if (i !== bi) { p[0] = ox + (p[0] - ox) * geo.k; p[1] = oy + (p[1] - oy) * geo.k; } });
+        pos[bi] = [tx, ty, geo.R]; }
     return { pos, H };
 }
 const SZ0 = 400;     // the size each series is drawn at, then scaled to its place
 const placeOf = p => `transform: translate(${(p[0] - p[2]).toFixed(1)}px, ${(p[1] - p[2]).toFixed(1)}px) scale(${(2 * p[2] / SZ0).toFixed(4)})`;
 function clusterField(list, width) {
     if (!list.length) return '';
-    if (big && !list.some(S => S.id === big)) big = null;
+    if (big && !list.some(S => S.id === big)) { big = null; geo = null; lockScroll(false); }
     const { pos, H } = fieldLayout(list, width);
     // Only what's cached goes in now; the rest start as an empty double ring and are drawn a few at a time, the ones
     // on screen first, then the ones you scroll to (fillClusters), so the page never stalls on hundreds of maps at once.
@@ -708,28 +715,47 @@ function clusterField(list, width) {
         const c = CLCACHE.get(S.id), fresh = c && c.key === clKey(S);
         return `<g class="cl ${S.id === big ? 'big' : ''}" data-open="${S.id}" data-tile="${S.id}" ${fresh ? '' : 'data-fill="1"'} style="${placeOf(pos[i])}"><circle cx="${SZ0 / 2}" cy="${SZ0 / 2}" r="${SZ0 / 2}" fill="transparent"/>${fresh ? c.g : PLACEHOLDER}</g>`; }).join('') + '</svg>';
 }
-let prevBig = null;
-function growCluster(id) {
-    prevBig = big; big = big === id ? null : id; zoom = null;
-    if (prevBig && big && prevBig !== big) { const b2 = big; big = null; growCluster0(); prevBig = null; big = b2; return setTimeout(growCluster0, 260); }
-    growCluster0();
+// under the grown series: a rounded box (its edge as thick as the rings) with the next episode to watch and a button
+function drawNextBox(fresh) {
+    const box = $('nextbox'), S = big && geo && screen.name === 'main' && DB.shows.find(x => x.id === big);
+    if (!S) { box.className = ''; box.innerHTML = ''; return; }
+    const b = geo.box, nx = nextEp(S), bw = Math.max(2, 9 * geo.R / 200);     // the rings are 9 wide at the 400 the series is drawn at
+    Object.assign(box.style, { left: b.left + 'px', top: b.top + 'px', width: b.w + 'px', height: b.h + 'px', borderWidth: bw.toFixed(1) + 'px' });
+    const ep = nx && S.seasons[nx[0]].eps[nx[1]];
+    box.innerHTML = nx ? `<div class="nb-k">Up next · S${pad(S.seasons[nx[0]].n || nx[0] + 1, 10)} · E${pad(nx[1] + 1, 10)}</div><div class="nb-t"><span>${esc(ep.t || 'Episode ' + (nx[1] + 1))}</span></div><div class="gt-add" data-a="bwatch">Watched</div>`
+        : `<div class="nb-k">${S.seasons.some(x => x.eps.some(e => !e.w)) ? 'Next airs ' + airDay(nextAir(S)) : 'Complete'}</div><div class="nb-t"><span>${S.seasons.some(x => x.eps.some(e => !e.w)) ? 'Caught up' : 'Every episode watched'}</span></div><div class="gt-add off">All watched</div>`;
+    if (fresh) { box.className = ''; requestAnimationFrame(() => requestAnimationFrame(() => { box.className = 'on delay'; })); } else box.className = 'on';
 }
-function growCluster0() {
+function lockScroll(on) { document.documentElement.style.overflow = on ? 'hidden' : ''; document.body.style.overflow = on ? 'hidden' : ''; document.body.style.touchAction = on ? 'none' : ''; }
+function growCluster(id) {
     const svg = app.querySelector('.field'); if (!svg) return render();
-    const list = libList(), width = +svg.getAttribute('width'), { pos, H } = fieldLayout(list, width);
-    // grow the field first if it gets taller (so nothing slides off the end), shrink it once the slide is over
-    const setH = () => { svg.setAttribute('height', H.toFixed(0)); svg.setAttribute('viewBox', `0 0 ${width} ${H.toFixed(1)}`); };
-    if (H > +svg.getAttribute('height')) setH(); else setTimeout(setH, 400);
-    // growing: the others make room first (one quick slide, all together), then the chosen one
-    // springs open (overshooting a little, then settling). Shrinking runs the other way round.
-    const was = prevBig, opening = !!big, chosen = big || was; let k = 0;
+    const opening = big !== id, was = big;
+    if (opening && was) { growCluster(was); return setTimeout(() => growCluster(id), 520); }   // one at a time: put the open one back first
+    const list = libList(), width = +svg.getAttribute('width');
+    if (opening) {
+        // the window between the bars, in the field's own measure: the series as big as fits with the up-next box
+        // under it, the two together centred top to bottom
+        const f = svg.getBoundingClientRect(), top = (app.querySelector('.fix-top') || {}).getBoundingClientRect?.().bottom || 0,
+            bot = (app.querySelector('.fix-foot') || {}).getBoundingClientRect?.().top || innerHeight, BOX = 170, GAPB = 14;
+        const R = Math.max(80, Math.min(width / 2, (bot - top - BOX - GAPB - 24) / 2)), gTop = top + (bot - top - (2 * R + GAPB + BOX)) / 2;
+        const at = [width / 2, gTop + R - f.top];
+        // the rest are thrown straight out from where the chosen one sits, far enough that even the nearest ends up
+        // past the window's farthest corner
+        big = null; const base = fieldLayout(list, width).pos, bi = list.findIndex(S => S.id === id), o = [base[bi][0], base[bi][1]];
+        const corner = Math.max(...[[0, -f.top], [width, -f.top], [0, innerHeight - f.top], [width, innerHeight - f.top]].map(c => Math.hypot(c[0] - o[0], c[1] - o[1])));
+        let dmin = 1e9; base.forEach((p, i) => { if (i !== bi) dmin = Math.min(dmin, Math.hypot(p[0] - o[0], p[1] - o[1])); });
+        geo = { at, R, o, k: Math.max(1.5, (corner + base[0][2] + 20) / Math.max(dmin, 1)), box: { left: f.left + width / 2 - R, top: gTop + 2 * R + GAPB, w: 2 * R, h: BOX } };
+        big = id; lockScroll(true);
+    } else big = null;
+    const { pos } = fieldLayout(list, width);
     list.forEach((S, i) => { const g = svg.querySelector(`.cl[data-open="${S.id}"]`); if (!g) return;
-        const me = S.id === chosen || S.id === was, moveT = .24, springT = .42, stagger = 0;     // all together, so the block keeps its shape
-        const tr = me ? (opening && S.id === big ? `transform ${springT}s cubic-bezier(.34,1.3,.64,1) .25s` : `transform .22s cubic-bezier(.4,0,.6,1) 0s`)
-            : `transform ${moveT}s cubic-bezier(.25,.8,.25,1) ${(opening ? 0 : .14) + stagger}s`;
+        const me = S.id === id;
+        // opening: the rest go first, then it glides in and springs up; closing: it shrinks home first, then they return
+        const tr = me ? (opening ? 'transform .45s cubic-bezier(.34,1.3,.64,1) .24s' : 'transform .26s cubic-bezier(.4,0,.6,1) 0s')
+            : (opening ? 'transform .26s cubic-bezier(.3,.6,.6,1) 0s' : 'transform .34s cubic-bezier(.2,.8,.3,1) .26s');
         g.setAttribute('style', placeOf(pos[i]) + '; transition: ' + tr); g.classList.toggle('big', S.id === big); });
-    if (big) { const i = list.findIndex(S => S.id === big), top = svg.getBoundingClientRect().top + scrollY + pos[i][1] - pos[i][2];
-        setTimeout(() => window.scrollTo({ top: Math.max(0, top - 96), behavior: 'smooth' }), 60); }
+    drawNextBox(opening);
+    if (!opening) { geo = null; setTimeout(() => lockScroll(false), 620); }
 }
 const clKey = S => S.updated + ':' + total(S) + ':' + seen(S) + ':' + S.name + ':' + S.seasons.length + ':' + (S.checked || 0) + ':' + (S.color || '');
 const PLACEHOLDER = '<circle cx="200" cy="200" r="194.5" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="9"/><circle cx="200" cy="200" r="140.5" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="9"/>';
@@ -761,7 +787,7 @@ function libList() {
     list = list.slice().sort(srt[4]); if (L.desc) list.reverse(); return list;
 }
 const app = $('app');
-function go(s) { screen = s; zoom = null; sure = null; acting = null; if (s.name === 'series') openS = new Set(); window.scrollTo(0, 0); render(); }
+function go(s) { if (big) { big = null; geo = null; lockScroll(false); drawNextBox(); } screen = s; zoom = null; sure = null; acting = null; if (s.name === 'series') openS = new Set(); window.scrollTo(0, 0); render(); }
 function render() {
     if (screen.name === 'main') return renderMain();
     const S = DB.shows.find(x => x.id === screen.id); if (!S) return go({ name: 'main', tab: 'main' });
@@ -774,6 +800,7 @@ function renderMain() {
     const tab = screen.tab || 'main';
     let body = '';
     const L = LIB();
+    if (big && (tab !== 'main' || L.view !== 'clusters')) { big = null; geo = null; lockScroll(false); }
     if (tab === 'main') {
         const list = libList(), manual = L.sort === 'manual';
         const card = S => { const n = total(S), w = seen(S), done = n && w === n;
@@ -802,7 +829,7 @@ function renderMain() {
     const qi = $('sort-q'); if (qi) { qi.oninput = () => { clearTimeout(qi.t); qi.t = setTimeout(() => { q = qi.value; const p = qi.selectionStart; renderMain(); const n = $('sort-q'); n.focus(); n.setSelectionRange(p, p); }, 200); };
         qi.onkeydown = e => { if (e.key === 'Enter') qi.blur(); }; }
     if (tab === 'settings') wireSettings(); if (tab === 'data') wireData();
-    drawZoom(big && DB.shows.find(x => x.id === big));
+    drawZoom(big && DB.shows.find(x => x.id === big)); drawNextBox(false);
     app.querySelectorAll('.nest-card').forEach(swipe);
     if (document.querySelector('.cl[data-fill]')) fillClusters();
     app.querySelectorAll('.rt, .cl').forEach(el => el.addEventListener('contextmenu', e => { e.preventDefault(); openMore(DB.shows.find(x => x.id === el.dataset.tile)); }));
@@ -893,6 +920,9 @@ document.addEventListener('click', ev => {
     if (a === 'build') return go({ name: 'series', id: S.id, build: true });
     if (a === 'done') { const v = $('sname').value.trim(); if (v) S.name = v; save(); return go({ name: 'series', id: S.id }); }
     if (a === 'zclose') { zoom = null; return render(); }
+    if (a === 'bwatch') { const nx = S && nextEp(S); if (!nx) return; tick(S, nx[0], nx[1], true); toast('Watched S' + (S.seasons[nx[0]].n || nx[0] + 1) + '·E' + (nx[1] + 1));
+        const g = app.querySelector(`.cl[data-open="${S.id}"]`), d = drawShow(view(S), 0, true); CLCACHE.set(S.id, { key: clKey(S), g: d.g });
+        if (g) g.innerHTML = `<circle cx="200" cy="200" r="200" fill="transparent"/>` + d.g; return drawNextBox(false); }
     if (a === 'next') { const nx = nextEp(S); if (nx) { tick(S, nx[0], nx[1], true); openS.add(nx[0]); toast('Watched S' + (S.seasons[nx[0]].n || nx[0] + 1) + '·E' + (nx[1] + 1)); } return render(); }
     if (d.season !== undefined) { const k = +d.season; openS.has(k) ? openS.delete(k) : openS.add(k); return render(); }
     if (d.ep) { const [k, ee] = d.ep.split(':').map(Number); tick(S, k, ee); return render(); }
