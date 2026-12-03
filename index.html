@@ -418,13 +418,19 @@ const { drawShow, drawSeason } = (() => {
             + `<text font-size="${fs.toFixed(1)}" font-weight="800" letter-spacing=".5" fill="${colB}"><textPath href="#${id}b" startOffset="50%" text-anchor="middle">${txt}</textPath></text>`;
     }
     function bandText(cx, cy, Rm, name, txt, fsMax, col, colB) {
-        const room = Math.PI * Rm * .86, fs = Math.max(6, Math.min(fsMax, room / (Math.max(name.length, txt.length) * .66))), id = 'tb' + (uid++);
-        const Rt = Rm - fs * .35, Rb = Rm + fs * .35;    // baselines: the letters' middles land on the band's middle
+        // the count keeps to the bottom half; the name gets the full size and may run on round the sides as far as it
+        // likes, and only shrinks when it would come within a gap of the count
+        const fsB = Math.min(fsMax, fsMax * Math.PI * Rm * .8 / Math.max(1, textW(txt, fsMax))), wB = textW(txt, fsB);
+        const roomN = TAU * Rm - wB - 2 * fsMax * 1.1, wN = textW(name, fsMax), fs = Math.max(6, wN > roomN ? fsMax * roomN / wN : fsMax), id = 'tb' + (uid++);
+        const Rt = Rm - fs * .35, Rb = Rm + fsB * .35;    // baselines: the letters' middles land on the band's middle
         return `<path id="${id}a" d="M ${cx} ${cy + Rt} A ${Rt} ${Rt} 0 1 1 ${cx} ${cy - Rt} A ${Rt} ${Rt} 0 1 1 ${cx} ${cy + Rt}" fill="none"/>`
             + `<text font-size="${fs.toFixed(1)}" font-weight="800" letter-spacing=".5" fill="${col}"><textPath href="#${id}a" startOffset="50%" text-anchor="middle">${esc(name)}</textPath></text>`
             + `<path id="${id}b" d="M ${cx - Rb} ${cy} A ${Rb} ${Rb} 0 0 0 ${cx + Rb} ${cy}" fill="none"/>`
-            + `<text font-size="${fs.toFixed(1)}" font-weight="800" letter-spacing=".5" fill="${colB}"><textPath href="#${id}b" startOffset="50%" text-anchor="middle">${txt}</textPath></text>`;
+            + `<text font-size="${fsB.toFixed(1)}" font-weight="800" letter-spacing=".5" fill="${colB}"><textPath href="#${id}b" startOffset="50%" text-anchor="middle">${txt}</textPath></text>`;
     }
+    // how wide a line of the ring's words is at a size (measured in the page's own font)
+    const MC = document.createElement('canvas').getContext('2d'), TW = new Map();
+    function textW(t, fs) { let w = TW.get(t); if (w === undefined) { MC.font = '800 100px ' + (getComputedStyle(document.body).fontFamily || 'sans-serif'); w = MC.measureText(t).width / 100 + t.length * .005; TW.set(t, w); } return w * fs + t.length * .5; }
     const road = (a, b, on, w) => `<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}" stroke="${on ? 'var(--road)' : 'rgba(255,255,255,.16)'}" stroke-width="${on ? w * 1.35 : w}" stroke-linecap="round"/>`;   // not yet: a solid grey line
 
 
@@ -677,11 +683,28 @@ function clusterField(list, width) {
     const pos = []; for (let i = 0, row = 0; i < list.length; row++) { const shift = row % 2, n = shift ? cols - 1 : cols;
         for (let k = 0; k < n && i < list.length; k++, i++) pos.push([r + (shift ? step / 2 : 0) + k * step, r + row * rowH]); }
     const H = Math.max(...pos.map(p => p[1])) + r;
+    // Only what's cached goes in now; the rest start as an empty double ring and are drawn a few at a time, the ones
+    // on screen first, then the ones you scroll to (fillClusters), so the page never stalls on hundreds of maps at once.
+    const SZ = 400, sc = 2 * r / SZ;
     return `<svg class="field" width="${width}" height="${H.toFixed(0)}" viewBox="0 0 ${width} ${H.toFixed(1)}">` + list.map((S, i) => {
-        const key = S.updated + ':' + total(S) + ':' + seen(S) + ':' + S.name + ':' + S.seasons.length + ':' + (S.checked || 0);
-        let c = CLCACHE.get(S.id); if (!c || c.key !== key) { const d = drawShow(view(S), 0, true); c = { key, g: d.g, SZ: d.SZ }; CLCACHE.set(S.id, c); }
-        const [x, y] = pos[i];
-        return `<g class="cl" data-open="${S.id}" data-tile="${S.id}" transform="translate(${(x - r).toFixed(1)} ${(y - r).toFixed(1)}) scale(${(2 * r / c.SZ).toFixed(4)})"><circle cx="${c.SZ / 2}" cy="${c.SZ / 2}" r="${c.SZ / 2}" fill="transparent"/>${c.g}</g>`; }).join('') + '</svg>';
+        const c = CLCACHE.get(S.id), fresh = c && c.key === clKey(S), [x, y] = pos[i];
+        return `<g class="cl" data-open="${S.id}" data-tile="${S.id}" ${fresh ? '' : 'data-fill="1"'} transform="translate(${(x - r).toFixed(1)} ${(y - r).toFixed(1)}) scale(${sc.toFixed(4)})"><circle cx="${SZ / 2}" cy="${SZ / 2}" r="${SZ / 2}" fill="transparent"/>${fresh ? c.g : PLACEHOLDER}</g>`; }).join('') + '</svg>';
+}
+const clKey = S => S.updated + ':' + total(S) + ':' + seen(S) + ':' + S.name + ':' + S.seasons.length + ':' + (S.checked || 0) + ':' + (S.color || '');
+const PLACEHOLDER = '<circle cx="200" cy="200" r="194.5" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="9"/><circle cx="200" cy="200" r="140.5" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="9"/>';
+let fillRun = 0;
+function fillClusters() {
+    const run = ++fillRun;
+    const step = () => { if (run !== fillRun) return;     // a newer page has taken over
+        const todo = [...document.querySelectorAll('.cl[data-fill]')]; if (!todo.length) return;
+        const vh = innerHeight, near = el => { const b = el.getBoundingClientRect(); return b.bottom > -vh && b.top < vh * 2; };
+        // on (or near) screen first; the rest only once those are done, a few per frame either way
+        const pick = todo.filter(near), list = (pick.length ? pick : todo).slice(0, 4), t0 = performance.now();
+        for (const el of list) { const S = DB.shows.find(x => x.id === el.dataset.open); el.removeAttribute('data-fill'); if (!S) continue;
+            let c = CLCACHE.get(S.id); if (!c || c.key !== clKey(S)) { const d = drawShow(view(S), 0, true); c = { key: clKey(S), g: d.g }; CLCACHE.set(S.id, c); }
+            el.innerHTML = `<circle cx="200" cy="200" r="200" fill="transparent"/>` + c.g; if (performance.now() - t0 > 12) break; }
+        requestAnimationFrame(step); };
+    requestAnimationFrame(step);
 }
 // the card's one line has room only for short names
 const SHORT = { all: 'All', watching: 'Watching', fresh: 'Unstarted', caught: 'Caught up', done: 'Complete',
@@ -739,6 +762,7 @@ function renderMain() {
         qi.onkeydown = e => { if (e.key === 'Enter') qi.blur(); }; }
     if (tab === 'settings') wireSettings(); if (tab === 'data') wireData();
     app.querySelectorAll('.nest-card').forEach(swipe);
+    if (document.querySelector('.cl[data-fill]')) fillClusters();
     app.querySelectorAll('.rt, .cl').forEach(el => el.addEventListener('contextmenu', e => { e.preventDefault(); openMore(DB.shows.find(x => x.id === el.dataset.tile)); }));
 }
 // swipe a series card sideways for its actions (like a nest card); a long press works too
