@@ -34,14 +34,59 @@
     .gt-tab::before { content: ''; position: absolute; inset: 4px 2px; border: 2.5px solid #000; border-radius: 6px; background: var(--color-10); }
     .gt-tab.active { color: #fff; } .gt-tab.active::before { background: var(--tab-color, var(--color-1)); }
     .gt-tab > span { position: relative; }
-    .gt-row2 { position: relative; background: var(--bg-3); padding: 4px; height: calc(42px + var(--border-width)); border-bottom: var(--border-width) solid #000; }
+    .gt-row2 { position: relative; background: var(--bg-3); padding: 4px; border-bottom: var(--border-width) solid #000; }
     .gt-row2::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; margin-top: 3px; height: 14px; pointer-events: none; background: linear-gradient(180deg, rgba(0,0,0,.32), rgba(0,0,0,.12) 40%, rgba(0,0,0,0)); }
-    .gt-sort { height: 100%; display: flex; background: #fff; border: 2.5px solid #000; border-radius: 6px; overflow: hidden; }
-    .gt-sort .mag { width: 22px; display: flex; align-items: center; justify-content: center; border-right: 2.5px solid #000; color: #000; }
-    .gt-sort input { flex: 1; min-width: 0; border: 0; outline: 0; padding: 0 8px; font: 700 12px Arial, sans-serif; color: #000; background: transparent; }
-    .gt-sort input::placeholder { color: var(--font-color-2); text-transform: uppercase; }
-    .gt-sort .flt { display: flex; align-items: center; padding: 0 8px; font: 700 11px Arial, sans-serif; color: var(--font-color-2); cursor: pointer; white-space: nowrap; border-left: 2.5px solid #000; }
-    .gt-sort .flt b { color: #000; margin-left: 4px; }
+    /* Stack Tracker's sort card: one line (filter, sort, view), a search section on the left; tapped, the search
+       section inverts, the card becomes a blank field and a brick X on the right closes it. Tap the rest for the window. */
+    #sort-card { --l: #fff; --r: #fff; position: relative; height: 21px; display: flex; align-items: baseline; justify-content: center; gap: 4px; padding: 0 27px; line-height: 15px;
+        border: var(--border-width) solid #000; border-radius: 6px; cursor: pointer; user-select: none; -webkit-user-select: none;
+        background: linear-gradient(to right, var(--l) 0 27px, #fff 27px calc(100% - 27px), var(--r) calc(100% - 27px)) border-box; }
+    #sort-card .sk, #sort-card .sv { font: 700 min(.74rem, 2.7vw) Arial, sans-serif; text-transform: uppercase; white-space: nowrap; color: var(--font-color-2); }
+    #sort-card .sv { color: #2b2620; overflow: hidden; text-overflow: ellipsis; }
+    #sort-card .sv + .sk { margin-left: 2px; }
+    #sort-card .dir { display: inline-block; width: 9px; height: 9px; margin-right: 3px; }
+    #sort-card .dir svg { display: block; width: 100%; height: 100%; }
+    #sort-search, #sort-close { position: absolute; top: 0; bottom: 0; width: 24px; display: flex; align-items: center; justify-content: center; }
+    #sort-search { left: 0; border-right: var(--border-width) solid #000; color: #2b2620; }
+    #sort-close { right: 0; border-left: var(--border-width) solid #000; display: none; color: #fff; }
+    #sort-search .ico, #sort-close .ico { width: 12px; height: 12px; }
+    #sort-q { position: absolute; left: 24px; right: 24px; top: 0; bottom: 0; display: none; margin: 0; padding: 0 6px; border: 0; outline: 0; background: transparent; -webkit-appearance: none; appearance: none;
+        font: 700 min(.74rem, 2.95vw) Arial, sans-serif; text-transform: uppercase; color: #2b2620; }
+    #sort-card.searching { --l: #2b2620; --r: var(--color-1); cursor: text; }
+    #sort-card.searching .sk, #sort-card.searching .sv { visibility: hidden; }
+    #sort-card.searching #sort-search { color: #fff; }
+    #sort-card.searching #sort-close, #sort-card.searching #sort-q { display: flex; }
+    /* the Sort, Filter and View window */
+    .sh-head { flex: none; display: flex; padding-top: env(safe-area-inset-top); background: #000; border-top: var(--border-width) solid #000; border-bottom: var(--border-width) solid #000; }
+    .sh-head .bk { flex: 0 0 25%; height: 42px; display: flex; align-items: center; justify-content: center; background: var(--color-1); color: #fff; border-right: var(--border-width) solid #000; font: 700 min(.74rem, 2.95vw) Arial, sans-serif; text-transform: uppercase; cursor: pointer; }
+    .sh-head h2 { flex: 1; margin: 0; height: 42px; padding-right: 25%; display: flex; align-items: center; justify-content: center; background: var(--bg-1); color: #fff; font: 700 min(.78rem, 3.05vw) Arial, sans-serif; text-transform: uppercase; }
+    .win.sp { background: var(--bg-1); }
+    .win.sp .body { padding: 0 var(--margin) 20px; }
+    .sp .ldv { display: flex; align-items: center; gap: 12px; height: 26px; margin: 2px 0; font: 700 .95rem Georgia, 'Times New Roman', serif; letter-spacing: .06em; text-transform: uppercase; color: #fff; }
+    .sp .ldv::before, .sp .ldv::after { content: ''; flex: 1; height: var(--border-width); background: #000; border-radius: 2px; }
+    .sp .views { display: flex; height: 36px; margin-bottom: var(--margin); gap: 0; border: var(--border-width) solid #000; border-radius: var(--card-radius); overflow: hidden; }
+    .sp .views div { flex: 1; display: flex; align-items: center; justify-content: center; text-align: center; background: #fff; color: #2b2620; font: 700 .78rem/1.1 Arial, sans-serif; text-transform: uppercase; cursor: pointer; }
+    .sp .views div + div { border-left: var(--border-width) solid #000; }
+    .sp .views div.on { background: #2b2620; color: #fff; }
+    .so { position: relative; height: 36px; margin-bottom: var(--margin); padding: 0 36px 0 8px; display: flex; flex-direction: column; justify-content: center; background: #fff; border: var(--border-width) solid #000; border-radius: var(--card-radius); cursor: pointer; }
+    .so b { font: 700 .78rem/1.15 Arial, sans-serif; letter-spacing: .3px; text-transform: uppercase; color: #2b2620; }
+    .so span { font: 400 .58rem/1.2 Arial, sans-serif; letter-spacing: .3px; text-transform: uppercase; color: var(--font-color-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .so.on { background: #2b2620; } .so.on b { color: #fff; } .so.on span { color: #cfc8ba; }
+    .so i { position: absolute; right: 8px; top: 50%; width: 18px; height: 18px; margin-top: -9px; display: none; color: #fff; }
+    .so.on i { display: block; }
+    .so i svg { display: block; width: 100%; height: 100%; }
+    .so.desc i svg { transform: rotate(180deg); }
+    .so-sec { border-bottom: var(--border-width) solid #000; margin: 0 calc(-1 * var(--margin)); padding: 0 var(--margin) 2px; }
+    /* compact cards */
+    .compact .nest-card { height: 32px; }
+    .compact .nest-card .nm { font-size: 13px; }
+    .compact .nest-card .acts > div { font-size: 11px; }
+    /* rings view */
+    .ringgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--margin); }
+    .rt { position: relative; padding: 8px 4px 6px; text-align: center; background: var(--bg-2); border: var(--border-width) solid #000; border-radius: var(--card-radius); cursor: pointer; }
+    .rt svg { display: block; width: 72%; height: auto; margin: 0 auto 4px; pointer-events: none; }
+    .rt .rn { font-size: 11px; font-weight: 700; line-height: 1.2; height: 2.4em; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; pointer-events: none; }
+    .rt .rc { font: 9px var(--mono); color: rgba(255,255,255,.6); margin-top: 2px; pointer-events: none; }
     .fix-foot { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; }
     .gt-foot { position: relative; background: var(--bg-3); border-top: var(--border-width) solid #000; padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); display: flex; gap: 4px; }
     .gt-foot::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; margin-bottom: 3px; height: 14px; pointer-events: none; background: linear-gradient(0deg, rgba(0,0,0,.32), rgba(0,0,0,.12) 40%, rgba(0,0,0,0)); }
@@ -52,7 +97,7 @@
     .gt-add::before { left: 10px; } .gt-add::after { right: 10px; }
     .gt-add.red { background: var(--color-1); } .gt-add.off { opacity: .45; pointer-events: none; }
     .gt-add:active { filter: brightness(.92); }
-    .page { padding: calc(env(safe-area-inset-top) + 96px) var(--margin) calc(env(safe-area-inset-bottom) + 80px); max-width: 680px; margin: 0 auto; }
+    .page { padding: calc(env(safe-area-inset-top) + 86px) var(--margin) calc(env(safe-area-inset-bottom) + 80px); max-width: 680px; margin: 0 auto; }
     .page.nest { padding-top: calc(env(safe-area-inset-top) + 55px); }
     .page.nest.tabs { padding-top: calc(env(safe-area-inset-top) + 100px); }
 
@@ -576,8 +621,44 @@ async function pullShow(S, quiet) {
 
 // ===== SCREENS =====
 // main: tab main | data | settings.  series: id, build (true = BUILD mode); mode list | map
-let screen = { name: 'main', tab: 'main' }, q = '', filter = 'ALL', mode = 'list', openS = new Set(), zoom = null, sure = null, acting = null;
-const FILTERS = ['ALL', 'WATCHING', 'NOT STARTED', 'COMPLETE'];
+let screen = { name: 'main', tab: 'main' }, q = '', searching = false, mode = 'list', openS = new Set(), zoom = null, sure = null, acting = null;
+// the main window's filter, sort and view (kept with the settings)
+const LIB = () => (DB.settings.lib = Object.assign({ filter: 'all', sort: 'manual', desc: false, view: 'cards' }, DB.settings.lib));
+const FILTERS = [
+    ['all', 'All series', 'Every series you have'],
+    ['watching', 'Watching', 'Started, with aired episodes still to watch'],
+    ['fresh', 'Not started', 'Nothing watched yet'],
+    ['caught', 'Caught up', 'Every aired episode watched, more to come'],
+    ['done', 'Complete', 'Every episode watched']];
+const stateOf = S => { const n = total(S), w = seen(S); if (n && w === n) return 'done'; if (!w) return 'fresh';
+    return S.seasons.some(s => s.eps.some(e => !e.w && aired(e))) ? 'watching' : 'caught'; };
+const article = t => t.toLowerCase().replace(/^(the|a|an)\s+/, '');
+const lastWatched = S => Math.max(S.lastTick || 0, S.lw ? Date.parse(S.lw) : 0);
+const leftOf = S => S.seasons.reduce((a, s) => a + s.eps.filter(e => !e.w && aired(e)).length, 0);
+// [key, name, caption one way, caption the other way, how to order (a before b when negative)]
+const SORTS = [
+    ['manual', 'Manual order', 'Your own order: swipe a card for ▲ ▼', null, null],
+    ['name', 'Name', 'A–Z, ignoring "The", "A" and "An"', 'Z–A, ignoring "The", "A" and "An"', (a, b) => article(a.name).localeCompare(article(b.name))],
+    ['recent', 'Recently watched', 'Last watched first; never watched last', 'Longest since watched first', (a, b) => lastWatched(b) - lastWatched(a)],
+    ['added', 'Date added', 'Newest added first', 'Oldest added first', (a, b) => (b.added || 0) - (a.added || 0)],
+    ['progress', 'Progress', 'Furthest along first', 'Least watched first', (a, b) => seen(b) / (total(b) || 1) - seen(a) / (total(a) || 1)],
+    ['left', 'Episodes left', 'Fewest aired episodes left first', 'Most aired episodes left first', (a, b) => leftOf(a) - leftOf(b)],
+    ['airs', 'Next airing', 'Soonest new episode first; none last', 'Latest new episode first; none last', null],
+    ['year', 'Year', 'Oldest first; no year last', 'Newest first; no year last', null]];
+const VIEWS = [['cards', 'Cards'], ['compact', 'Compact'], ['rings', 'Rings']];
+// the card's one line has room only for short names
+const SHORT = { all: 'All', watching: 'Watching', fresh: 'Unstarted', caught: 'Caught up', done: 'Complete',
+    manual: 'Manual', name: 'Name', recent: 'Recent', added: 'Added', progress: 'Progress', left: 'Left', airs: 'Airing', year: 'Year' };
+function libList() {
+    const L = LIB(), f = L.filter, srt = SORTS.find(x => x[0] === L.sort) || SORTS[0];
+    let list = DB.shows.filter(S => (!q || S.name.toLowerCase().includes(q.toLowerCase())) && (f === 'all' || stateOf(S) === f));
+    if (srt[0] === 'manual') return list;
+    if (srt[0] === 'airs' || srt[0] === 'year') {   // things with no value always go last, whichever way round
+        const key = srt[0] === 'airs' ? S => { const t = nextAir(S); return t ? Date.parse(t) : null; } : S => S.year || null;
+        const has = list.filter(S => key(S) !== null).sort((a, b) => key(a) - key(b)); if (L.desc) has.reverse();
+        return has.concat(list.filter(S => key(S) === null)); }
+    list = list.slice().sort(srt[4]); if (L.desc) list.reverse(); return list;
+}
 const app = $('app');
 function go(s) { screen = s; zoom = null; sure = null; acting = null; if (s.name === 'series') openS = new Set(); window.scrollTo(0, 0); render(); }
 function render() {
@@ -591,26 +672,36 @@ const topTabs = (act, list) => `<div class="gt-top">${list.map(([id, label, colo
 function renderMain() {
     const tab = screen.tab || 'main';
     let body = '';
+    const L = LIB();
     if (tab === 'main') {
-        const st = S => { const n = total(S), w = seen(S); return n && w === n ? 'COMPLETE' : w ? 'WATCHING' : 'NOT STARTED'; };
-        const list = DB.shows.filter(S => (!q || S.name.toLowerCase().includes(q.toLowerCase())) && (filter === 'ALL' || st(S) === filter));
-        body = DB.shows.length ? (list.map(S => { const n = total(S), w = seen(S), done = n && w === n;
+        const list = libList(), manual = L.sort === 'manual';
+        const card = S => { const n = total(S), w = seen(S), done = n && w === n;
             return `<div class="nest-card ${done ? 'done' : ''} ${acting === S.id ? 'acting' : ''}" data-card="${S.id}" style="${cv(S.color)}">
                 ${done ? '' : `<div class="fill" style="width:${n ? (w / n * 100).toFixed(1) : 0}%"></div>`}
                 <div class="nm" data-open="${S.id}">${esc(S.name)}</div><div class="ct">${done ? 'DONE' : pad(w, n) + '/' + n}</div>
-                <div class="acts"><div class="sq" data-mv="-1">${ic('up', 18)}</div><div class="ed" data-a="edit">Edit</div><div class="cn" data-a="cancel">Cancel</div>
-                <div class="dl ${sure === 'del:' + S.id ? 'sure' : ''}" data-a="del">${sure === 'del:' + S.id ? 'Sure?' : 'Delete'}</div><div class="mo" data-a="more">More</div><div class="sq" data-mv="1">${ic('down', 18)}</div></div></div>`; }).join('')
-                || '<div class="empty">NO SERIES MATCH</div>')
-            : '<div class="empty">NOTHING HERE YET — TAP ADD NEW</div>';
+                <div class="acts"><div class="sq" ${manual ? 'data-mv="-1"' : ''}>${manual ? ic('up', 18) : ''}</div><div class="ed" data-a="edit">Edit</div><div class="cn" data-a="cancel">Cancel</div>
+                <div class="dl ${sure === 'del:' + S.id ? 'sure' : ''}" data-a="del">${sure === 'del:' + S.id ? 'Sure?' : 'Delete'}</div><div class="mo" data-a="more">More</div><div class="sq" ${manual ? 'data-mv="1"' : ''}>${manual ? ic('down', 18) : ''}</div></div></div>`; };
+        const tile = S => { const n = total(S), w = seen(S), done = n && w === n, r = 40, C = 50;
+            return `<div class="rt" data-open="${S.id}" data-tile="${S.id}" style="${cv(S.color)}"><svg viewBox="0 0 100 100"><circle cx="${C}" cy="${C}" r="${r}" fill="none" stroke="${done ? 'var(--gold)' : 'rgba(255,255,255,.14)'}" stroke-width="9"/>
+                ${done || !w ? '' : `<circle cx="${C}" cy="${C}" r="${r}" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" pathLength="1" stroke-dasharray="${Math.max(.02, w / n).toFixed(3)} 2" transform="rotate(-90 ${C} ${C})"/>`}
+                <circle cx="${C}" cy="${C}" r="27" fill="${done ? 'var(--gold)' : 'var(--c)'}" stroke="#000" stroke-width="3"/><text x="${C}" y="${C}" dy=".36em" text-anchor="middle" font-size="26" font-weight="800" fill="#fff">${S.seasons.length}</text></svg>
+                <div class="rn">${esc(S.name)}</div><div class="rc">${done ? 'COMPLETE' : pad(w, n) + ' / ' + n}</div></div>`; };
+        body = !DB.shows.length ? '<div class="empty">NOTHING HERE YET — TAP ADD NEW</div>' : !list.length ? '<div class="empty">NO SERIES MATCH</div>'
+            : L.view === 'rings' ? `<div class="ringgrid">${list.map(tile).join('')}</div>` : `<div class="${L.view === 'compact' ? 'compact' : ''}">${list.map(card).join('')}</div>`;
     } else if (tab === 'data') body = dataPage();
     else body = settingsPage();
+    const srt = SORTS.find(x => x[0] === L.sort) || SORTS[0];      // the sort's way round, as Stack Tracker shows it: ▲ or ▼
+    const dirMark = srt[3] ? `<i class="dir"><svg viewBox="0 0 40 40"><polygon points="${L.desc ? '10.4,11 29.6,11 20,27.6' : '10.4,29 29.6,29 20,12.4'}" fill="#2b2620" stroke="#2b2620" stroke-width="5" stroke-linejoin="round"/></svg></i>` : '';
     app.innerHTML = `<div class="fix-top">${topTabs(tab, [['main', 'Main', 'var(--color-1)'], ['data', 'Data', '#8a6a3f'], ['settings', 'Settings', '#2b5752']])}
-        ${tab === 'main' ? `<div class="gt-row2"><div class="gt-sort"><div class="mag">${ic('mag', 13)}</div><input id="q" placeholder="Search series" value="${esc(q)}"><div class="flt" data-a="filter">FILTER BY:<b>${filter}</b></div></div></div>` : ''}</div>
+        ${tab === 'main' ? `<div class="gt-row2"><div id="sort-card" class="${searching ? 'searching' : ''}" data-a="sortwin"><span id="sort-search" data-a="search">${ic('mag', 12)}</span><input id="sort-q" value="${esc(q)}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Search series"><span id="sort-close" data-a="unsearch">${ic('x', 12)}</span>
+            <span class="sk">Filter:</span><span class="sv">${SHORT[L.filter] || 'All'}</span><span class="sk">• Sort:</span><span class="sv">${dirMark}${SHORT[srt[0]]}</span><span class="sk">• View:</span><span class="sv">${esc((VIEWS.find(x => x[0] === L.view) || VIEWS[0])[1])}</span></div></div>` : ''}</div>
         <div class="page" style="${tab === 'main' ? '' : 'padding-top:calc(env(safe-area-inset-top) + 54px)'}">${body}</div>
         ${tab === 'main' ? '<div class="fix-foot"><div class="gt-foot"><div class="gt-add" data-a="add">+ Add New</div></div></div>' : ''}`;
-    const qi = $('q'); if (qi) qi.oninput = () => { q = qi.value; const p = qi.selectionStart; renderMain(); const n = $('q'); n.focus(); n.setSelectionRange(p, p); };
+    const qi = $('sort-q'); if (qi) { qi.oninput = () => { clearTimeout(qi.t); qi.t = setTimeout(() => { q = qi.value; const p = qi.selectionStart; renderMain(); const n = $('sort-q'); n.focus(); n.setSelectionRange(p, p); }, 200); };
+        qi.onkeydown = e => { if (e.key === 'Enter') qi.blur(); }; }
     if (tab === 'settings') wireSettings(); if (tab === 'data') wireData();
     app.querySelectorAll('.nest-card').forEach(swipe);
+    app.querySelectorAll('.rt').forEach(el => el.addEventListener('contextmenu', e => { e.preventDefault(); openMore(DB.shows.find(x => x.id === el.dataset.tile)); }));
 }
 // swipe a series card sideways for its actions (like a nest card); a long press works too
 function swipe(el) {
@@ -652,7 +743,7 @@ function drawZoom(S) {
     zb.innerHTML = `<div class="zh"><span>${esc(sName(S.seasons[V.idx[qq]], V.idx[qq]))}</span><b data-a="zclose">${ic('x', 14)}</b></div><svg width="${W}" height="${W}">${drawSeason(V, 0, qq, C, C, C - 14, sDone.findIndex(x => !x), true)}</svg>
         <div class="zc">${pad(V.w[qq].filter(Boolean).length, V.seasons[qq])} OF ${V.seasons[qq]} WATCHED · TAP AN EPISODE</div>`;
 }
-function tick(S, k, ee, to) { const ep = S.seasons[k].eps[ee], v = to === undefined ? !ep.w : to; if (!!ep.w === v) return; ep.w = v ? 1 : 0; S.updated = Date.now(); save(); T.send(S, k, ee, v); }
+function tick(S, k, ee, to) { const ep = S.seasons[k].eps[ee], v = to === undefined ? !ep.w : to; if (!!ep.w === v) return; ep.w = v ? 1 : 0; S.updated = Date.now(); if (v) S.lastTick = Date.now(); save(); T.send(S, k, ee, v); }
 
 // ----- a series: BUILD -----
 function renderBuild(S) {
@@ -677,14 +768,16 @@ const moveIn = (arr, i, d) => { const j = i + d; if (i < 0 || j < 0 || j >= arr.
 // ===== TAPS =====
 document.addEventListener('click', ev => {
     if (ev.target.closest('#win')) return;
-    const el = ev.target.closest('[data-a],[data-tab],[data-open],[data-mv],[data-season],[data-ep],[data-sall],[data-smv],[data-sdel],[data-emv],[data-edel],[data-eadd],.sz,.ep[data-s]'); if (!el) return;
+    const el = ev.target.closest('#sort-search,#sort-close') || ev.target.closest('[data-a],[data-tab],[data-open],[data-mv],[data-season],[data-ep],[data-sall],[data-smv],[data-sdel],[data-emv],[data-edel],[data-eadd],.sz,.ep[data-s]'); if (!el) return;
     const d = el.dataset, a = d.a, S = screen.name === 'series' ? DB.shows.find(x => x.id === screen.id) : null;
     if (!(d.sdel !== undefined || d.edel !== undefined || a === 'del')) sure = null;
     // main window
     if (d.tab) { if (screen.name === 'main') { screen.tab = d.tab; acting = null; window.scrollTo(0, 0); } else { mode = d.tab; zoom = null; } return render(); }
     if (d.open) { if (acting) { acting = null; return render(); } return go({ name: 'series', id: d.open }); }
     if (d.mv) { const i = DB.shows.findIndex(x => x.id === acting); if (moveIn(DB.shows, i, +d.mv)) save(); return render(); }
-    if (a === 'filter') { filter = FILTERS[(FILTERS.indexOf(filter) + 1) % FILTERS.length]; return render(); }
+    if (a === 'search') { ev.stopPropagation(); searching = true; render(); const n = $('sort-q'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); window.scrollTo(0, 0); return; }
+    if (a === 'unsearch') { searching = false; q = ''; return render(); }
+    if (a === 'sortwin') { if (searching) { $('sort-q').focus(); return; } return openSortWin(); }
     if (a === 'add') return openAdd();
     if (a === 'cancel') { acting = null; return render(); }
     if (a === 'edit') { const id = acting; return go({ name: 'series', id, build: true }); }
@@ -715,7 +808,7 @@ document.addEventListener('click', ev => {
 
 // ===== ADD NEW (like the Create New window) =====
 const win = $('win');
-const closeWin = () => { win.classList.remove('on'); win.innerHTML = ''; win.onclick = null; };
+const closeWin = () => { win.className = 'win'; win.innerHTML = ''; win.onclick = null; };
 let add = {};
 function openAdd(tab) { add = { tab: tab || 'manual', color: COLORS[DB.shows.length % COLORS.length], pick: null, how: 'build', found: [], term: '', name: '', eps: '10', seasons: 1 }; win.onclick = addClick; drawAdd(); win.classList.add('on'); }
 function drawAdd() {
@@ -784,18 +877,38 @@ function makeWheel(box, max, start, onPick) {
     requestAnimationFrame(() => { const el = nums[start - 1]; box.scrollLeft = el.offsetLeft + el.offsetWidth / 2 - box.clientWidth / 2; pick(); });
 }
 
+// ===== SORT, FILTER AND VIEW (Stack Tracker's Sort and Filter window) =====
+// a pick applies straight away and the window stays open; tapping the picked sort again turns it the other way
+function openSortWin() {
+    const L = LIB(), arrow = '<svg viewBox="0 0 40 40"><polygon points="10.4,29.6 29.6,29.6 20,13" fill="currentColor" stroke="currentColor" stroke-width="5" stroke-linejoin="round"/></svg>';
+    win.className = 'win sp on';
+    win.innerHTML = `<div class="sh-head"><div class="bk" data-x="back">Back</div><h2>Sort, Filter and View</h2></div><div class="body">
+        <div class="so-sec"><div class="ldv">View</div><div class="views">${VIEWS.map(([k, n]) => `<div class="${L.view === k ? 'on' : ''}" data-v="${k}">${n}</div>`).join('')}</div></div>
+        <div class="so-sec"><div class="ldv">Filter</div>${FILTERS.map(([k, n, c]) => `<div class="so ${L.filter === k ? 'on' : ''}" data-f="${k}"><b>${n}</b><span>${esc(c)}</span></div>`).join('')}</div>
+        <div class="ldv">Sort</div>${SORTS.map(([k, n, ca, cd]) => `<div class="so ${L.sort === k ? 'on' : ''} ${L.sort === k && L.desc ? 'desc' : ''}" data-s="${k}"><b>${n}</b><span>${esc(L.sort === k && L.desc && cd ? cd : ca)}</span>${cd ? `<i>${arrow}</i>` : ''}</div>`).join('')}</div>`;
+    win.onclick = ev => { const el = ev.target.closest('[data-x],[data-v],[data-f],[data-s]'); if (!el) return; const d = el.dataset;
+        if (d.x === 'back') { win.className = 'win'; closeWin(); return render(); }
+        if (d.v) L.view = d.v;
+        if (d.f) L.filter = d.f;
+        if (d.s) { const srt = SORTS.find(x => x[0] === d.s); if (L.sort === d.s) { if (srt[3]) L.desc = !L.desc; } else { L.sort = d.s; L.desc = false; } }
+        save(); render(); const top = win.querySelector('.body').scrollTop; openSortWin(); win.querySelector('.body').scrollTop = top; };
+}
+
 // ===== MORE (from a series card's actions) =====
 function openMore(S) {
     if (!S) return;
     win.innerHTML = `<div class="fix-top"><div class="nh"><div class="ttl"><span>${esc(S.name)}</span></div></div></div><div class="body">
         <div class="dv">Color</div><div class="cols">${COLORS.map(c => `<div class="${c === S.color ? 'on' : ''}" data-mc="${c}" style="${cv(c)}"><i></i></div>`).join('')}</div>
         ${S.trakt && T.ok() ? `<div class="dv">Trakt</div>${T.on() ? '<div class="btn" data-m="pull">Pull watched from Trakt</div>' : ''}<div class="btn" data-m="refresh">Update episodes from Trakt</div>` : ''}
-        <div class="dv">Progress</div><div class="btn" data-m="unwatch">Unmark every episode</div></div>
+        <div class="dv">Progress</div><div class="btn" data-m="unwatch">Unmark every episode</div>
+        <div class="dv">Series</div><div class="brow"><div class="btn" data-m="edit">Edit in Build</div><div class="btn red" data-m="del">${sure === 'mdel' ? 'Sure? Tap again' : 'Delete'}</div></div></div>
         <div class="gt-foot"><div class="gt-add" data-m="close">Done</div></div>`;
     win.classList.add('on');
     win.onclick = async ev => { const el = ev.target.closest('[data-mc],[data-m]'); if (!el) return; const m = el.dataset.m;
         if (el.dataset.mc) { S.color = el.dataset.mc; save(); return openMore(S); }
         if (m === 'close') { closeWin(); return render(); }
+        if (m === 'edit') { closeWin(); return go({ name: 'series', id: S.id, build: true }); }
+        if (m === 'del') { if (sure !== 'mdel') { sure = 'mdel'; return openMore(S); } sure = null; DB.shows = DB.shows.filter(x => x !== S); save(); closeWin(); return render(); }
         if (m === 'unwatch') { if (!confirm('Unmark every episode of ' + S.name + '?')) return; S.seasons.forEach(s => s.eps.forEach(e => e.w = 0)); save(); toast('Unmarked'); return; }
         if (m === 'pull') { await pullShow(S); return; }
         if (m === 'refresh') { toast('Updating from Trakt…'); try { const added = await refreshShow(S); toast(added ? added + ' new episodes' : 'Episodes up to date'); } catch (e) { toast(e.message); } }
