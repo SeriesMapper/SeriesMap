@@ -689,7 +689,10 @@ function loadBackup(f) {
 function settingsPage() {
     const s = DB.settings;
     return `<div class="dv" style="--dv:#000">Trakt</div>
-        <div class="note">Make a free app at trakt.tv/oauth/applications (any name; redirect URI <b>urn:ietf:wg:oauth:2.0:oob</b>), then paste its Client ID here to look series up. Add the Client Secret too to sign in and sync what you've watched. Both stay on this device only.</div>
+        <div class="note">1. On trakt.tv/oauth/applications tap <b>New Application</b>. Name it anything, and fill in these two boxes (tap one to copy it):</div>
+        <div class="lbl">Redirect uri</div><div class="btn" data-copy="urn:ietf:wg:oauth:2.0:oob" style="text-transform:none;font-family:var(--mono)">urn:ietf:wg:oauth:2.0:oob</div>
+        <div class="lbl">Javascript (cors) origins</div><div class="btn" data-copy="${esc(location.origin)}" style="text-transform:none;font-family:var(--mono)">${esc(location.origin)}</div>
+        <div class="note">2. Save the app, then paste its Client ID and Client Secret below. They stay on this device only.</div>
         <div class="lbl">Client ID</div><input class="fld mono" id="cid" value="${esc(s.cid || '')}" autocomplete="off">
         <div class="lbl">Client Secret</div><input class="fld mono" id="sec" type="password" value="${esc(s.secret || '')}" autocomplete="off">
         <div class="brow"><div class="btn" data-x="savek">Save</div>${s.token ? '<div class="btn red" data-x="signout">Sign out</div>' : '<div class="btn olive" data-x="signin">Sign in</div>'}</div>
@@ -699,6 +702,7 @@ function wireSettings() {
     const s = DB.settings, on = (x, f) => { const b = app.querySelector(`[data-x=${x}]`); if (b) b.onclick = f; };
     const keep = () => { s.cid = $('cid').value.trim(); s.secret = $('sec').value.trim(); save(); };
     $('cid').onchange = $('sec').onchange = keep;
+    app.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => navigator.clipboard.writeText(b.dataset.copy).then(() => toast('Copied'), () => toast('Could not copy')));
     on('savek', () => { keep(); toast('Saved'); });
     on('signout', () => { s.token = s.refresh = s.user = ''; s.expires = 0; save(); render(); });
     on('signin', async () => { keep(); if (!s.cid || !s.secret) return toast('Add both the Client ID and Client Secret first');
