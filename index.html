@@ -939,7 +939,7 @@ const CHK2 = '<svg class="ck ck2" viewBox="0 0 24 24"><path d="M2.6 12.6l3.9 3.9
 // the fill: a sliver as soon as anything's watched, nearly full only near the end
 const fillHeight = f => f <= 0 ? 0 : f >= 1 ? 1 : f <= .01 ? f / .01 * .03 : f >= .95 ? .9 + (f - .95) / .05 * .1 : .03 + (f - .01) / .94 * .87;
 const ago = t => { const d = Math.floor((Date.now() - t) / 86400e3); return d < 1 ? 'TODAY' : d < 30 ? d + 'D AGO' : d < 365 ? Math.floor(d / 30) + 'MO AGO' : Math.floor(d / 365) + 'Y AGO'; };
-// ----- artwork: square iTunes season art first, the Trakt poster if iTunes has none, else the colour square -----
+// ----- artwork: square iTunes series art first, the Trakt poster if iTunes has none, else the colour square -----
 // iTunes is searched once per series by name (JSONP: the Search API allows ~20 calls a minute, so one every 3.2s),
 // and what it finds is kept on the series as S.it = { at, s: { seasonNumber: artURL } }. A miss is kept too, and tried
 // again after 30 days (a new season may have reached the store).
@@ -947,14 +947,13 @@ const IT_SIZE = '300x300bb', itQ = [], itBusy = new Set();
 let itTimer = 0;
 const normName = t => String(t || '').toLowerCase().replace(/&/g, 'and').replace(/\(\d{4}\)/g, '').replace(/[^a-z0-9]+/g, '');
 const itStale = S => !S.it || (!Object.keys(S.it.s).length && Date.now() - S.it.at > 30 * 86400e3);
-function itArt(S, sn) {                      // the season's art, or the nearest earlier season's, or any season's
-    const m = S.it && S.it.s; if (!m) return ''; const ks = Object.keys(m).map(Number).sort((a, b) => a - b); if (!ks.length) return '';
-    const k = ks.filter(x => x <= sn).pop() ?? ks[0]; return m[k];
+function itArt(S) {                          // the series' art: iTunes has no show-level art, so its first season's stands for it
+    const m = S.it && S.it.s; if (!m) return ''; const ks = Object.keys(m).map(Number).sort((a, b) => a - b); return ks.length ? m[ks[0]] : '';
 }
 const traktArt = S => S.trakt ? `https://media.trakt.tv/shows/${S.trakt}/thumb/poster.webp` : '';
 function poster(S, sn) {
     if (itStale(S)) itWant(S);
-    const a = itArt(S, sn), b = traktArt(S), src = a || b;
+    const a = itArt(S), b = traktArt(S), src = a || b;
     return src ? `<img src="${esc(src)}" data-art="${S.id}" data-sn="${sn}" data-fb="${a && b ? esc(b) : ''}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onload="this.classList.add('on')" onerror="artFail(this)">` : '';
 }
 function artFail(img) { const fb = img.dataset.fb; if (fb) { img.dataset.fb = ''; img.src = fb; } else img.remove(); }
@@ -978,7 +977,7 @@ function itGot(S, res) {
     const g = gs[0] && (!S.year || gs[0].yr === 9999 || Math.abs(gs[0].yr - S.year) <= 1) ? gs[0] : null;
     S.it = { at: Date.now(), s: g ? g.s : {} }; save();
     if (!g) return;
-    document.querySelectorAll(`img[data-art="${S.id}"]`).forEach(img => { const a = itArt(S, +img.dataset.sn); if (a && img.getAttribute('src') !== a) { img.dataset.fb = traktArt(S); img.src = a; } });
+    document.querySelectorAll(`img[data-art="${S.id}"]`).forEach(img => { const a = itArt(S); if (a && img.getAttribute('src') !== a) { img.dataset.fb = traktArt(S); img.src = a; } });
     document.querySelectorAll(`.art-sec[data-art-for="${S.id}"]`).forEach(sec => { if (!sec.querySelector('img')) sec.insertAdjacentHTML('beforeend', poster(S, +sec.dataset.sn)); });
 }
 function simpleCards(list) {
