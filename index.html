@@ -417,13 +417,21 @@ const { drawShow, drawSeason } = (() => {
             + `<path id="${id}b" d="M ${cx - Rb} ${cy} A ${Rb} ${Rb} 0 0 0 ${cx + Rb} ${cy}" fill="none"/>`
             + `<text font-size="${fs.toFixed(1)}" font-weight="800" letter-spacing=".5" fill="${colB}"><textPath href="#${id}b" startOffset="50%" text-anchor="middle">${txt}</textPath></text>`;
     }
+    function bandText(cx, cy, Rm, name, txt, fsMax, col, colB) {
+        const room = Math.PI * Rm * .86, fs = Math.max(6, Math.min(fsMax, room / (Math.max(name.length, txt.length) * .66))), id = 'tb' + (uid++);
+        const Rt = Rm - fs * .35, Rb = Rm + fs * .35;    // baselines: the letters' middles land on the band's middle
+        return `<path id="${id}a" d="M ${cx} ${cy + Rt} A ${Rt} ${Rt} 0 1 1 ${cx} ${cy - Rt} A ${Rt} ${Rt} 0 1 1 ${cx} ${cy + Rt}" fill="none"/>`
+            + `<text font-size="${fs.toFixed(1)}" font-weight="800" letter-spacing=".5" fill="${col}"><textPath href="#${id}a" startOffset="50%" text-anchor="middle">${esc(name)}</textPath></text>`
+            + `<path id="${id}b" d="M ${cx - Rb} ${cy} A ${Rb} ${Rb} 0 0 0 ${cx + Rb} ${cy}" fill="none"/>`
+            + `<text font-size="${fs.toFixed(1)}" font-weight="800" letter-spacing=".5" fill="${colB}"><textPath href="#${id}b" startOffset="50%" text-anchor="middle">${txt}</textPath></text>`;
+    }
     const road = (a, b, on, w) => `<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}" stroke="${on ? 'var(--road)' : 'rgba(255,255,255,.16)'}" stroke-width="${on ? w * 1.35 : w}" stroke-linecap="round"/>`;   // not yet: a solid grey line
 
 
     // one season: its ring, its number in the middle, its episodes round it. When the episodes would be too small to
     // read (a show with lots of seasons), they become marks round the season ring instead, one per episode, and
     // tapping the season opens it up big.
-    function drawSeason(S, si, q, cx, cy, rs, nextS, big, compact) {
+    function drawSeason(S, si, q, cx, cy, rs, nextS, big, compact, bare) {      // bare: no ring of its own (the series' inner ring holds it)
         const ne = S.seasons[q], w = S.w[q], cnt = w.filter(Boolean).length, sAll = cnt === ne, rw = Math.max(2.2, rs * .08);
         const u = (S.u && S.u[q]) || [];      // u[e]: not aired yet
         const next = w.findIndex((x, e) => !x && !u[e]), fillOf = e => sAll ? 'var(--gold)' : w[e] ? 'var(--done)' : u[e] ? 'none' : e === next && q === nextS ? 'var(--white)' : 'var(--later)';
@@ -441,8 +449,8 @@ const { drawShow, drawSeason } = (() => {
             g += `<circle cx="${cx}" cy="${cy}" r="${cr.toFixed(1)}" fill="${sAll ? 'var(--gold)' : 'var(--white)'}"/><text x="${cx}" y="${cy}" dy=".36em" text-anchor="middle" font-size="${(cr * (q + 1 > 9 ? .95 : 1.1)).toFixed(1)}" font-weight="900" fill="${sAll ? '#fff' : '#000'}">${q + 1}</text></g>`;
             return g;
         }
-        g += `<circle cx="${cx}" cy="${cy}" r="${rs}" fill="${q === nextS ? 'rgba(255,255,255,.03)' : 'none'}" stroke="${sAll ? 'var(--gold)' : 'rgba(255,255,255,.16)'}" stroke-width="${rw}"/>`;
-        if (!sAll && cnt) g += `<circle cx="${cx}" cy="${cy}" r="${rs}" fill="none" stroke="rgba(255,255,255,.42)" stroke-width="${rw}" pathLength="1" stroke-dasharray="${(cnt / ne).toFixed(3)} 2" transform="rotate(-90 ${cx} ${cy})" stroke-linecap="round"/>`;
+        if (!bare) g += `<circle cx="${cx}" cy="${cy}" r="${rs}" fill="${q === nextS ? 'rgba(255,255,255,.03)' : 'none'}" stroke="${sAll ? 'var(--gold)' : 'rgba(255,255,255,.16)'}" stroke-width="${rw}"/>`;
+        if (!bare && !sAll && cnt) g += `<circle cx="${cx}" cy="${cy}" r="${rs}" fill="none" stroke="rgba(255,255,255,.42)" stroke-width="${rw}" pathLength="1" stroke-dasharray="${(cnt / ne).toFixed(3)} 2" transform="rotate(-90 ${cx} ${cy})" stroke-linecap="round"/>`;
         const pts = ep.map(p => [cx + p[0] * kk, cy + p[1] * kk]), lw = Math.max(.5, er * .32);
         // episodes sit in their rings with no lines between them
         const hr = Math.min(...ep.map(p => Math.hypot(p[0], p[1]))) * kk, cr = Math.max(2.5, Math.min(hr - er - Math.max(1.2, er * .5), rs * .3));   // always clear of the episodes
@@ -456,16 +464,18 @@ const { drawShow, drawSeason } = (() => {
         return g;
     }
     function drawShow(S, si, raw) {      // raw: just the drawing at a set size, for the Clusters view to place
-        const W = raw ? 416 : Math.min(innerWidth, 560), SZ = W - 16, C = SZ / 2, RS = C - (raw ? 52 : 34);
-        // drawn small among others (raw): a thicker outer ring and bigger, brighter words round it
-        const RW = raw ? 12 : 5, FS = raw ? 34 : 15;        // the series ring
+        // the series is held in a double ring: the name and count sit in the band between the two, and the inner
+        // ring alone shows progress. Drawn small among others (raw), the rings are thicker and the words bigger.
+        const W = raw ? 416 : Math.min(innerWidth, 560), SZ = W - 16, C = SZ / 2;
+        const RW = raw ? 9 : 4, FS = raw ? 30 : 15, BAND = FS * 1.5;           // ring width, most text size, room for the text
+        const RO = C - RW / 2 - 1, RI = RO - RW - BAND, RS = RI - 6;           // outer ring, inner ring, room for the seasons (inside the inner ring)
         const n = S.seasons.length, total = S.seasons.reduce((a, b) => a + b, 0), seen = S.w.flat().filter(Boolean).length, all = seen === total;
         // the seasons as a path round the inside of the series ring: their places, then each season's ring as big
         // as fits between its neighbours and inside the series ring (room left for its own name and count)
         // the seasons as a path round the inside of the series ring, clockwise from the top, each season ring as big
         // as fits (t: a season ring plus its name and count round it, as a share of its radius)
         const E = 6, GAP = .41; let place, rs;      // E: room round each season ring; GAP: a season ring's radius as a share of the distance to its nearest neighbour (.5 would touch)
-        if (n === 1) { place = [[C, C]]; rs = RS * .8; }
+        if (n === 1) { place = [[C, C]]; rs = RS + 2; }      // one season: its episodes right inside the series' inner ring
         else if (n >= 6) {      // 6 or more: season 1 in the middle
             // lots of seasons: a spiral winding out from the middle, like a cluster past 8, as big as fits
             // lots of seasons: season 1 in the middle, then rings round it, each one step further out (6 on the first,
@@ -482,10 +492,11 @@ const { drawShow, drawSeason } = (() => {
         else { const sn = Math.sin(Math.PI / n); rs = Math.min(RS * .42, (2 * sn * (RS - E) - 2 * E - 6) / (2 * sn + 2)); const Rc = Math.min(RS - rs - E, (rs + E) / sn + 4);
             place = Array.from({ length: n }, (_, q) => [C + Rc * Math.cos(UP + q * TAU / n), C + Rc * Math.sin(UP + q * TAU / n)]); }
         let g = '', top = '';
-        // the series ring and its text
-        g += `<circle cx="${C}" cy="${C}" r="${RS + 6}" fill="none" stroke="${all ? 'var(--gold)' : 'rgba(255,255,255,.14)'}" stroke-width="${RW}"/>`;
-        if (!all) g += `<circle cx="${C}" cy="${C}" r="${RS + 6}" fill="none" stroke="rgba(255,255,255,${raw ? .6 : .42})" stroke-width="${RW}" pathLength="1" stroke-dasharray="${(seen / total).toFixed(3)} 2" transform="rotate(-90 ${C} ${C})" stroke-linecap="round"/>`;
-        top += ringText(C, C, RS + 6 + RW / 2 + 2, S.name.toUpperCase(), all ? '•COMPLETE•' : raw ? `•${seen} OF ${total}•` : `•${pad(seen, total)} OF ${total} EPISODES•`, FS, all ? 'var(--gold)' : raw ? '#fff' : 'rgba(255,255,255,.85)', all ? 'var(--gold)' : raw ? 'rgba(255,255,255,.85)' : 'rgba(255,255,255,.7)');
+        // the double ring and the words between
+        const ringCol = all ? 'var(--gold)' : 'rgba(255,255,255,.16)';
+        g += `<circle cx="${C}" cy="${C}" r="${RO}" fill="none" stroke="${ringCol}" stroke-width="${RW}"/><circle cx="${C}" cy="${C}" r="${RI}" fill="none" stroke="${ringCol}" stroke-width="${RW}"/>`;
+        if (!all) g += `<circle cx="${C}" cy="${C}" r="${RI}" fill="none" stroke="rgba(255,255,255,${raw ? .6 : .45})" stroke-width="${RW}" pathLength="1" stroke-dasharray="${(seen / total).toFixed(3)} 2" transform="rotate(-90 ${C} ${C})" stroke-linecap="round"/>`;
+        top += bandText(C, C, (RI + RO) / 2, S.name.toUpperCase(), all ? '•COMPLETE•' : raw ? `•${seen} OF ${total}•` : `•${pad(seen, total)} OF ${total} EPISODES•`, FS, all ? 'var(--gold)' : '#fff', all ? 'var(--gold)' : 'rgba(255,255,255,.8)');
         // in the middle: what's up next
         const fS = S.w.findIndex(w => w.some(x => !x));
         if (n > 2 && n < 6) { const fe = fS >= 0 ? S.w[fS].findIndex(x => !x) : -1, mid = RS - 2 * (rs + E) - 10;
@@ -502,7 +513,7 @@ const { drawShow, drawSeason } = (() => {
         dm = Math.min(dm, Math.max(...ep.map(p => Math.hypot(p[0], p[1]))) * 1.25 / HOLE);   // a few episodes: sized like a full ring, not as big as the gaps
             const ext = Math.max(...ep.map(p => Math.hypot(p[0], p[1]))) || 1, kk = (rs * .78) / (ext + dm * .4); return Math.min(rs * .2, dm * kk * .36); };
         const compact = false;      // always the episode dots, sized to fit
-        S.seasons.forEach((ne, q) => { g += drawSeason(S, si, q, place[q][0], place[q][1], rs, nextS, false, compact); });
+        S.seasons.forEach((ne, q) => { g += drawSeason(S, si, q, place[q][0], place[q][1], rs, nextS, false, compact, n === 1); });
         if (raw) return { g: g + top, SZ };
         return `<div class="series"><svg width="${SZ}" height="${SZ}" viewBox="0 0 ${SZ} ${SZ}">${g}${top}</svg></div>`;
     }
