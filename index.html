@@ -965,7 +965,7 @@ const ago = t => { const d = Math.floor((Date.now() - t) / 86400e3); return d < 
 const IT_SIZE = '300x300bb', itQ = [], itBusy = new Set();
 let itTimer = 0, itNow = '';
 const normName = t => String(t || '').toLowerCase().replace(/&/g, 'and').replace(/\(\d{4}\)/g, '').replace(/[^a-z0-9]+/g, '');
-const itStale = S => !S.it || (!Object.keys(S.it.s).length && Date.now() - S.it.at > 30 * 86400e3);
+const itStale = S => !S.it || !S.it.v || (!Object.keys(S.it.s).length && Date.now() - S.it.at > 30 * 86400e3);
 function itArt(S) {                          // the series' art: iTunes has no show-level art, so its first season's stands for it
     const m = S.it && S.it.s; if (!m) return ''; const ks = Object.keys(m).map(Number).sort((a, b) => a - b); return ks.length ? m[ks[0]] : '';
 }
@@ -999,26 +999,51 @@ function artFail(img) {
 }
 window.artFail = artFail;   // called from the images' own onerror
 function itWant(S, first) { if (itBusy.has(S.id)) { if (first && itQ.includes(S.id)) { itQ.splice(itQ.indexOf(S.id), 1); itQ.unshift(S.id); } return; } itBusy.add(S.id); first ? itQ.unshift(S.id) : itQ.push(S.id); if (!itTimer) itNext(); }
+// an iTunes season's number from its title: "Show, Season 3", "Series 2", "Staffel 4", "Show 4", or just "Show" (season 1);
+// box sets, specials and the like give none and are skipped
+function itSeasonNo(title, show) {
+    const t = String(title || ''), m = /\b(?:season|series|staffel|saison|temporada|stagione|seizoen|volume|vol\.?|part|book|chapter)\s*(\d+)\b/i.exec(t);
+    if (m) return +m[1];
+    if (/complete|collection|box\s*set|specials?\b|bonus|extras|movie|christmas|holiday/i.test(t)) return null;
+    const rest = normName(t).replace(normName(show), '');
+    return !rest ? 1 : /^\d{1,2}$/.test(rest) ? +rest : null;
+}
+const itSize = u => u.replace(/\/\d+x\d+[a-z]*(\.\w+)$/, '/' + IT_SIZE + '$1');
 function itNext() {
-    const id = itQ.shift(); if (!id) { itTimer = 0; return; }
-    const S = DB.shows.find(x => x.id === id); itTimer = setTimeout(itNext, 3200); artStatLive();
+    const job = itQ.shift(); if (!job) { itTimer = 0; return; }
+    const id = job.id || job, S = DB.shows.find(x => x.id === id); itTimer = setTimeout(itNext, 3200); artStatLive();
     if (!S) return itBusy.delete(id);
     itNow = S.name;
     const cb = 'itcb' + Math.random().toString(36).slice(2), tag = document.createElement('script');
-    const done = r => { delete window[cb]; tag.remove(); itBusy.delete(id); if (!itBusy.size) itNow = ''; artStatLive(); if (r) itGot(S, r.results || []); };
+    const done = r => { delete window[cb]; tag.remove();
+        if (r && !job.artist) { const more = itGot(S, r.results || []); if (more) { itQ.unshift({ id, artist: more }); return artStatLive(); } }   // step 2: every season
+        else if (r && job.artist) itSeasons(S, job.artist, r.results || []);
+        itBusy.delete(id); if (!itBusy.size) itNow = ''; artStatLive(); };
     window[cb] = done; tag.onerror = () => done(null); setTimeout(() => window[cb] && done(null), 15000);
-    tag.src = `https://itunes.apple.com/search?term=${encodeURIComponent(S.name)}&media=tvShow&entity=tvSeason&limit=200&country=US&callback=${cb}`;
+    tag.src = job.artist ? `https://itunes.apple.com/lookup?id=${job.artist}&entity=tvSeason&limit=200&country=US&callback=${cb}`
+        : `https://itunes.apple.com/search?term=${encodeURIComponent(S.name)}&media=tvShow&entity=tvSeason&limit=200&country=US&callback=${cb}`;
     document.head.appendChild(tag);
 }
+// step 1: the search finds the show (its seasons named after it; of several, the one whose first year is the series' own)
+// and gives what seasons it happened to list; if any of the series' seasons is missing, step 2 looks up the show itself
 function itGot(S, res) {
     const want = normName(S.name), groups = {};
-    res.forEach(r => { if (!r.artworkUrl100 || normName(r.artistName) !== want) return; const g = groups[r.artistId] = groups[r.artistId] || { yr: 9999, s: {} };
-        const m = /season\s*(\d+)/i.exec(r.collectionName || ''), n = m ? +m[1] : 1, y = +(r.releaseDate || '').slice(0, 4) || 9999;
-        if (n === 1 || !m) g.yr = Math.min(g.yr, y); if (!g.s[n]) g.s[n] = r.artworkUrl100.replace(/\/\d+x\d+[a-z]*(\.\w+)$/, '/' + IT_SIZE + '$1'); });
+    res.forEach(r => { if (!r.artworkUrl100 || normName(r.artistName) !== want) return; const g = groups[r.artistId] = groups[r.artistId] || { id: r.artistId, yr: 9999, s: {} };
+        const n = itSeasonNo(r.collectionName, r.artistName), y = +(r.releaseDate || '').slice(0, 4) || 9999;
+        g.yr = Math.min(g.yr, y); if (n && !g.s[n]) g.s[n] = itSize(r.artworkUrl100); });
     const gs = Object.values(groups).sort((a, b) => S.year ? Math.abs(a.yr - S.year) - Math.abs(b.yr - S.year) : a.yr - b.yr);
     const g = gs[0] && (!S.year || gs[0].yr === 9999 || Math.abs(gs[0].yr - S.year) <= 1) ? gs[0] : null;
-    S.it = { at: Date.now(), s: g ? g.s : {} }; save(); artStatLive();
-    if (!g) return;
+    S.it = { at: Date.now(), v: 2, s: g ? g.s : {}, id: g ? g.id : null }; save(); artStatLive();
+    if (g && S.seasons.some((x, k) => !g.s[x.n || k + 1])) return g.id;
+    itShow(S); return null;
+}
+function itSeasons(S, artist, res) {
+    res.forEach(r => { if (r.wrapperType !== 'collection' || !r.artworkUrl100) return; const n = itSeasonNo(r.collectionName, r.artistName || S.name);
+        if (n && !S.it.s[n]) S.it.s[n] = itSize(r.artworkUrl100); });
+    save(); itShow(S);
+}
+function itShow(S) {
+    if (!Object.keys(S.it.s).length) return;
     warmArt(S);
     document.querySelectorAll(`.sqa[data-sq="${S.id}"]`).forEach(q => { q.innerHTML = sqArt(S, +q.dataset.sn); });
     document.querySelectorAll(`.art-sec[data-art-for="${S.id}"]`).forEach(sec => { if (!sec.querySelector('img')) sec.insertAdjacentHTML('beforeend', poster(S, +sec.dataset.sn)); });
