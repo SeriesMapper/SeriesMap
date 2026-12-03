@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#6b4a32">
+<title>Series Map</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+    /* The Joystick Journal's look: Stack Tracker colours, 3px black edges, 8px corners */
+    :root {
+        --margin: 4px; --card-height: 45px; --square-section: 28px; --border-width: 3px; --border-color: #000; --card-radius: 8px;
+        --bg-1: #7a746a; --bg-2: #2b2620; --bg-3: #6b4a32; --bg-4: #8f7658; --bg-5: #4a3f35;
+        --color-1: #7a2f2b; --color-2: #9a5b2e; --color-3: #8a710f; --color-4: #5b6633; --color-11: #2e6560; --color-5: #303d66; --color-6: #66304c; --color-7: #8c4f66;
+        --color-1-3: #491c1a; --color-2-3: #5c371c; --color-3-3: #534409; --color-4-3: #373d1f; --color-11-3: #1c3d3a; --color-5-3: #1d253d; --color-6-3: #3d1d2e; --color-7-3: #542f3d;
+        --color-9: #7a746a; --color-10: #fff; --accent: var(--color-4); --gold: #9a6b09; --font-color-2: #8a8378;
+        /* the map */
+        --done: #7f8f45; --white: #fff; --later: #4a3f35; --road: #a08a68;
+        --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif; --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; background: var(--bg-1); color: var(--color-10); font-family: var(--sans); }
+    input, textarea, button { font-family: inherit; }
+    .ico { display: inline-flex; width: 16px; height: 16px; pointer-events: none; }
+    .ico svg { display: block; width: 100%; height: 100%; }
+
+    /* ===== bands (main window) ===== */
+    .fix-top { position: fixed; top: 0; left: 0; right: 0; z-index: 20; padding-top: env(safe-area-inset-top); background: var(--bg-3); border-top: var(--border-width) solid #000; }
+    .gt-top { display: flex; padding: 0 2px; background: var(--bg-3); border-bottom: var(--border-width) solid #000; }
+    .gt-tab { position: relative; flex: 1 1 0; min-width: 0; height: 42px; padding: 0 4px; display: flex; align-items: center; justify-content: center; color: #000;
+        font: 700 min(.74rem, 2.95vw) Arial, sans-serif; text-transform: uppercase; white-space: nowrap; cursor: pointer; user-select: none; -webkit-user-select: none; }
+    .gt-tab::before { content: ''; position: absolute; inset: 4px 2px; border: 2.5px solid #000; border-radius: 6px; background: var(--color-10); }
+    .gt-tab.active { color: #fff; } .gt-tab.active::before { background: var(--tab-color, var(--color-1)); }
+    .gt-tab > span { position: relative; }
+    .gt-row2 { position: relative; background: var(--bg-3); padding: 4px; height: calc(42px + var(--border-width)); border-bottom: var(--border-width) solid #000; }
+    .gt-row2::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; margin-top: 3px; height: 14px; pointer-events: none; background: linear-gradient(180deg, rgba(0,0,0,.32), rgba(0,0,0,.12) 40%, rgba(0,0,0,0)); }
+    .gt-sort { height: 100%; display: flex; background: #fff; border: 2.5px solid #000; border-radius: 6px; overflow: hidden; }
+    .gt-sort .mag { width: 22px; display: flex; align-items: center; justify-content: center; border-right: 2.5px solid #000; color: #000; }
+    .gt-sort input { flex: 1; min-width: 0; border: 0; outline: 0; padding: 0 8px; font: 700 12px Arial, sans-serif; color: #000; background: transparent; }
+    .gt-sort input::placeholder { color: var(--font-color-2); text-transform: uppercase; }
+    .gt-sort .flt { display: flex; align-items: center; padding: 0 8px; font: 700 11px Arial, sans-serif; color: var(--font-color-2); cursor: pointer; white-space: nowrap; border-left: 2.5px solid #000; }
+    .gt-sort .flt b { color: #000; margin-left: 4px; }
+    .fix-foot { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; }
+    .gt-foot { position: relative; background: var(--bg-3); border-top: var(--border-width) solid #000; padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); display: flex; gap: 4px; }
+    .gt-foot::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; margin-bottom: 3px; height: 14px; pointer-events: none; background: linear-gradient(0deg, rgba(0,0,0,.32), rgba(0,0,0,.12) 40%, rgba(0,0,0,0)); }
+    .gt-add { position: relative; flex: 1; height: 45px; padding: 0 16px; display: flex; align-items: center; justify-content: center; background: var(--color-4);
+        border: var(--border-width) solid #000; border-radius: var(--card-radius); color: #fff; cursor: pointer; user-select: none; -webkit-user-select: none;
+        font: 700 min(1rem, 4vw)/1 Georgia, 'Times New Roman', serif; letter-spacing: .14em; text-transform: uppercase; white-space: nowrap; }
+    .gt-add::before, .gt-add::after { content: ''; position: absolute; top: 0; bottom: 0; width: 2px; background: rgba(255,255,255,.35); }
+    .gt-add::before { left: 10px; } .gt-add::after { right: 10px; }
+    .gt-add.red { background: var(--color-1); } .gt-add.off { opacity: .45; pointer-events: none; }
+    .gt-add:active { filter: brightness(.92); }
+    .page { padding: calc(env(safe-area-inset-top) + 96px) var(--margin) calc(env(safe-area-inset-bottom) + 80px); max-width: 680px; margin: 0 auto; }
+    .page.nest { padding-top: calc(env(safe-area-inset-top) + 55px); }
+    .page.nest.tabs { padding-top: calc(env(safe-area-inset-top) + 100px); }
+
+    /* ===== series cards (nest cards) ===== */
+    .nest-card { position: relative; height: var(--card-height); margin-bottom: var(--margin); border: var(--border-width) solid #000; border-radius: var(--card-radius); overflow: hidden; background: var(--c3); touch-action: pan-y; }
+    .nest-card .fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--c); }
+    .nest-card.done { background: var(--c); }
+    .nest-card .nm { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 0 64px; font-size: 16px; font-weight: 600; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 2px rgba(0,0,0,.35); }
+    .nest-card .ct { position: absolute; right: 8px; top: 0; bottom: 0; display: flex; align-items: center; font: 11px var(--mono); color: rgba(255,255,255,.75); pointer-events: none; }
+    .nest-card.done .ct { color: #fff; }
+    .nest-card .acts { position: absolute; inset: 0; display: none; z-index: 2; background: #fff; }
+    .nest-card.acting .acts { display: flex; }
+    .acts > div { flex: 1; display: flex; align-items: center; justify-content: center; border-right: var(--border-width) solid #000; font-size: 12px; font-weight: 700; text-transform: uppercase; cursor: pointer; }
+    .acts > div:last-child { border-right: 0; }
+    .acts .sq { flex: 0 0 var(--square-section); color: var(--color-5); }
+    .acts .ed { color: var(--color-4); } .acts .cn { color: var(--color-9); } .acts .dl { color: var(--color-1); } .acts .mo { color: var(--color-6); }
+    .acts .dl.sure { background: var(--color-1); color: #fff; }
+    .empty { display: flex; align-items: center; justify-content: center; text-align: center; min-height: 64px; padding: 10px; background: var(--bg-3); border: var(--border-width) solid #000; border-radius: var(--card-radius); font-size: 12px; font-weight: 700; color: rgba(255,255,255,.45); letter-spacing: .5px; }
+    .dv { display: flex; align-items: center; gap: 12px; margin: 14px 2px 10px; font-size: 12px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: var(--dv, #fff); }
+    .dv::before, .dv::after { content: ''; flex: 1; height: var(--border-width); background: #000; border-radius: 2px; }
+
+    /* ===== series window header ===== */
+    .nh { display: flex; height: calc(var(--card-height) + var(--border-width)); background: var(--bg-3); border-bottom: var(--border-width) solid #000; }
+    .nh .sqb { flex: 0 0 48px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: #fff; }
+    .nh .sqb.l { background: var(--color-1); border-right: var(--border-width) solid #000; }
+    .nh .sqb.r { background: var(--bg-4); border-left: var(--border-width) solid #000; }
+    .nh .sqb.go { background: var(--color-4); }
+    .nh .ttl { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; background: #fff; color: #000; font: 700 13px Arial, sans-serif; text-transform: uppercase; padding: 0 8px; }
+    .nh .ttl span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    .nh .ttl input { width: 100%; border: 0; outline: 0; text-align: center; font: 700 13px Arial, sans-serif; text-transform: uppercase; background: transparent; color: #000; }
+
+    /* ===== season cards: view ===== */
+    .lc { margin-bottom: var(--margin); }
+    .lc .top { height: var(--card-height); display: flex; background: var(--bg-2); border: var(--border-width) solid #000; border-radius: var(--card-radius); overflow: hidden; }
+    .lc.open .top { border-radius: var(--card-radius) var(--card-radius) 0 0; }
+    .lc .chk { flex: 0 0 var(--square-section); display: flex; align-items: center; justify-content: center; background: #fff; border-right: var(--border-width) solid #000; color: var(--accent); cursor: pointer; }
+    .lc.all .chk { background: var(--accent); color: #fff; }
+    .lc .tt { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 0 10px 0 6px; background: var(--bg-4); font-size: 14px; font-weight: 600; cursor: pointer; }
+    .lc .tt span { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    .lc .tt i { font: normal 11px var(--mono); color: rgba(255,255,255,.8); }
+    .lc .ar { flex: 0 0 var(--square-section); display: flex; align-items: center; justify-content: center; background: var(--bg-4); border-left: var(--border-width) solid #000; cursor: pointer; }
+    .lc .dd { display: none; padding: var(--margin); background: var(--bg-2); border: var(--border-width) solid #000; border-top: 0; border-radius: 0 0 var(--card-radius) var(--card-radius); }
+    .lc.open .dd { display: block; }
+    .it { height: 32px; display: flex; margin-bottom: var(--margin); background: var(--bg-3); border: var(--border-width) solid #000; border-radius: var(--card-radius); overflow: hidden; cursor: pointer; }
+    .it:last-child { margin-bottom: 0; }
+    .it .bx { flex: 0 0 32px; display: flex; align-items: center; justify-content: center; background: #fff; border-right: var(--border-width) solid #000; color: #fff; }
+    .it.w .bx { background: var(--accent); }
+    .it .tx { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; padding: 0 12px 0 6px; background: var(--bg-4); font-size: 11px; font-weight: 600; }
+    .it .tx i { font: normal 10px var(--mono); color: rgba(255,255,255,.7); }
+    .it .tx span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    .it.next .tx { background: var(--bg-3); }
+    .it.next .tx span::after { content: '  ◀ NEXT'; font-size: 9px; letter-spacing: 1px; color: rgba(255,255,255,.7); }
+
+    /* ===== season cards: build ===== */
+    .bc { margin-bottom: var(--margin); }
+    .bc .top { height: var(--card-height); display: flex; background: var(--bg-2); border: var(--border-width) solid #000; border-radius: var(--card-radius); overflow: hidden; }
+    .bc.open .top { border-radius: var(--card-radius) var(--card-radius) 0 0; }
+    .bc .tg { flex: 0 0 var(--square-section); display: flex; align-items: center; justify-content: center; background: #fff; border-right: var(--border-width) solid #000; color: var(--c); font-size: 15px; font-weight: 700; cursor: pointer; }
+    .bc .ti { flex: 1; min-width: 0; display: flex; background: var(--c); }
+    .bc .ti input { flex: 1; min-width: 0; background: transparent; border: 0; outline: 0; color: #fff; padding: 0 0 0 6px; font-size: 16px; font-weight: 600; }
+    .ctl { display: flex; border-left: var(--border-width) solid #000; }
+    .ctl button { width: var(--square-section); border: 0; background: transparent; color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+    .ctl button + button { border-left: var(--border-width) solid #000; }
+    .ctl button.del.sure { background: #fff; color: var(--color-1); }
+    .bc .dd { display: none; padding: var(--margin); background: var(--bg-2); border: var(--border-width) solid #000; border-top: 0; border-radius: 0 0 var(--card-radius) var(--card-radius); }
+    .bc.open .dd { display: block; }
+    .bi { height: 32px; display: flex; margin-bottom: var(--margin); background: var(--c); border: var(--border-width) solid #000; border-radius: var(--card-radius); overflow: hidden; }
+    .bi i { flex: 0 0 auto; display: flex; align-items: center; padding-left: 6px; font: normal 10px var(--mono); color: rgba(255,255,255,.75); }
+    .bi input { flex: 1; min-width: 0; background: transparent; border: 0; outline: 0; color: #fff; padding: 0 6px; font-size: 12px; font-weight: 600; }
+    .bi input::placeholder, .bc .ti input::placeholder { color: rgba(255,255,255,.5); }
+    .bi .ctl button { width: 32px; }
+    .addrow { display: flex; gap: var(--margin); }
+    .addrow button { flex: 1; height: 32px; background: #fff; border: var(--border-width) solid #000; border-radius: var(--card-radius); font-size: 12px; font-weight: 600; color: var(--color-9); cursor: pointer; }
+
+    /* ===== the map ===== */
+    .mapbox { padding: 6px 0; background: var(--bg-2); border: var(--border-width) solid #000; border-radius: var(--card-radius); --gold: #c08a1a; }
+    .series { margin: 4px 0; }
+    .series svg { display: block; margin: 0 auto; }
+    .series text, #zoom text { font-family: var(--sans); }
+    #zoom { position: fixed; inset: 0; z-index: 40; background: rgba(43,38,32,.97); display: none; flex-direction: column; align-items: center; justify-content: center; gap: 10px; --gold: #c08a1a; }
+    #zoom .zh { display: flex; align-items: center; gap: 12px; font: 700 15px Arial, sans-serif; text-transform: uppercase; }
+    #zoom .zh b { cursor: pointer; background: #fff; color: #000; border: var(--border-width) solid #000; border-radius: var(--card-radius); width: 40px; height: 34px; display: flex; align-items: center; justify-content: center; }
+    #zoom .zc { font: 12px var(--mono); color: rgba(255,255,255,.6); }
+
+    /* ===== Add New window (like Create New) and other panels ===== */
+    .win { position: fixed; inset: 0; z-index: 30; background: var(--bg-2); display: none; flex-direction: column; }
+    .win.on { display: flex; }
+    .win .fix-top { position: static; }
+    .win .body { flex: 1; overflow-y: auto; padding: 6px var(--margin) 20px; }
+    .win .body > * { max-width: 680px; margin-left: auto; margin-right: auto; }
+    .seg { display: flex; border: var(--border-width) solid #000; border-radius: var(--card-radius); overflow: hidden; background: #fff; margin-top: 4px; }
+    .seg > div { flex: 1; padding: 7px 4px; text-align: center; color: var(--color-5); cursor: pointer; border-right: var(--border-width) solid #000; }
+    .seg > div:last-child { border-right: 0; }
+    .seg b { display: block; font-size: 13px; font-weight: 800; text-transform: uppercase; }
+    .seg small { display: block; font-size: 8px; font-weight: 600; margin-top: 1px; opacity: .8; }
+    .seg > div.on { background: var(--color-5); color: #fff; }
+    .fld { width: 100%; height: var(--card-height); padding: 0 14px; background: var(--bg-3); color: #fff; border: var(--border-width) solid #000; border-radius: var(--card-radius); font-size: 16px; font-weight: 600; outline: none; }
+    .fld::placeholder { color: rgba(255,255,255,.6); }
+    .fld.mono { font: 14px var(--mono); }
+    .cols { display: flex; border: var(--border-width) solid #000; border-radius: var(--card-radius); overflow: hidden; height: 42px; }
+    .cols > div { flex: 1; display: flex; align-items: center; justify-content: center; background: #fff; border-right: var(--border-width) solid #000; cursor: pointer; }
+    .cols > div:last-child { border-right: 0; }
+    .cols > div i { width: 15px; height: 15px; border-radius: 50%; background: var(--c); }
+    .cols > div.on { background: var(--c); } .cols > div.on i { display: none; }
+    .tpl { margin-bottom: var(--margin); padding: 7px 10px; text-align: center; background: var(--bg-3); border: var(--border-width) solid #000; border-radius: var(--card-radius); cursor: pointer; }
+    .tpl b { display: block; font-size: 15px; font-weight: 800; text-transform: uppercase; }
+    .tpl small { display: block; font-size: 11px; margin-top: 2px; opacity: .85; }
+    .tpl.on { background: var(--color-4); }
+    .note { font-size: 13px; line-height: 1.4; color: rgba(255,255,255,.75); margin: 6px 2px; }
+    .page .note { color: #fff; }
+    .note b { color: #fff; }
+    .btn { display: flex; align-items: center; justify-content: center; height: 42px; margin-top: var(--margin); padding: 0 10px; background: #fff; color: #000; border: var(--border-width) solid #000; border-radius: var(--card-radius); font: 700 12px Arial, sans-serif; text-transform: uppercase; cursor: pointer; text-decoration: none; }
+    .btn.olive { background: var(--color-4); color: #fff; } .btn.red { background: var(--color-1); color: #fff; }
+    .brow { display: flex; gap: var(--margin); } .brow .btn { flex: 1; }
+    .lbl { font-size: 12px; font-weight: 700; margin: 10px 2px 4px; color: rgba(255,255,255,.8); text-transform: uppercase; letter-spacing: .5px; }
+    .page .lbl { color: #fff; }
+    .code { font: 30px var(--mono); text-align: center; letter-spacing: 4px; padding: 10px; background: #fff; color: #000; border: var(--border-width) solid #000; border-radius: var(--card-radius); margin: 6px 0; user-select: all; }
+    .wheelbox { position: relative; background: #fff; border: var(--border-width) solid #000; border-radius: var(--card-radius); overflow: hidden; }
+    .wheelbox::after { content: ''; position: absolute; left: 50%; top: 4px; bottom: 4px; width: 44px; margin-left: -22px; border: var(--border-width) solid #000; border-radius: 6px; background: var(--color-5); z-index: 0; pointer-events: none; }
+    .wheel { position: relative; z-index: 1; display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+    .wheel::-webkit-scrollbar { display: none; }
+    .wheel .pad { flex: 0 0 calc(50% - 22px); }
+    .wheel .num { flex: 0 0 44px; height: 42px; display: flex; align-items: center; justify-content: center; scroll-snap-align: center; font: 700 16px Arial, sans-serif; color: #b5aea3; cursor: pointer; }
+    .wheel .num.on { color: #fff; font-size: 20px; }
+    .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 72px); transform: translateX(-50%); z-index: 60; background: #fff; color: #000; border: var(--border-width) solid #000; border-radius: var(--card-radius); padding: 8px 14px; font: 700 13px Arial, sans-serif; display: none; max-width: 90vw; text-align: center; }
+    .toast.on { display: block; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="zoom"></div>
+<div class="win" id="win"></div>
+<div class="toast" id="toast"></div>
+<script>
+(() => {
+'use strict';
+const TAU = Math.PI * 2, UP = -Math.PI / 2;
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pad = (a, b) => String(a).padStart(String(b).length, '0');
+const $ = id => document.getElementById(id);
+const toast = (m, ms) => { const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), ms || 2600); };
+// the Joystick Journal's icons
+const IC = {
+    up: '<path d="M12 5.5 L19.75 18.5 H4.25 Z" fill="currentColor" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round"/>',
+    down: '<path d="M12 18.5 L19.75 5.5 H4.25 Z" fill="currentColor" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round"/>',
+    x: '<path d="M6 6 L18 18 M18 6 L6 18" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round"/>',
+    check: '<path d="M4.75 12.5 L9.75 17.5 L19.25 6.5" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>',
+    star: '<path d="M4.75 12 H19.25 M8.4 5.7 L15.6 18.3 M15.6 5.7 L8.4 18.3" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round"/>',
+    back: '<path d="M6 12 L18 4.5 V19.5 Z" fill="currentColor" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/>',
+    fwd: '<path d="M18 12 L6 4.5 V19.5 Z" fill="currentColor" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/>',
+    edit: '<rect x="4" y="4" width="16" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="12" cy="12" r="2.6" fill="currentColor"/>',
+    minus: '<path d="M5 12 H19" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round"/>',
+    plus: '<path d="M5 12 H19 M12 5 V19" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round"/>',
+    mag: '<circle cx="10" cy="10" r="6" fill="none" stroke="currentColor" stroke-width="3.5"/><path d="M14.5 14.5 L20 20" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/>'
+};
+const ic = (k, s) => `<span class="ico" style="width:${s || 16}px;height:${s || 16}px"><svg viewBox="0 0 24 24">${IC[k]}</svg></span>`;
+const COLORS = ['color-1', 'color-2', 'color-3', 'color-4', 'color-11', 'color-5', 'color-6', 'color-7'];
+const cv = c => `--c:var(--${c});--c3:var(--${c}-3)`;
+
+// ===== DATA =====
+// { shows: [{ id, name, year, color, trakt, slug, seasons: [{ n, title, eps: [{ t, w, n }] }], added, updated }],
+//   settings: { cid, secret, token, refresh, expires, user } }
+const KEY = 'seriesmap.v1';
+let DB;
+try { DB = JSON.parse(localStorage.getItem(KEY)) || null; } catch (e) { DB = null; }
+if (!DB || !Array.isArray(DB.shows)) DB = { shows: [], settings: {} };
+DB.settings = DB.settings || {};
+DB.shows.forEach((S, k) => { if (!S.color) S.color = COLORS[k % COLORS.length]; });
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(DB)); } catch (e) { toast('Could not save: storage is full'); } };
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const total = S => S.seasons.reduce((a, s) => a + s.eps.length, 0);
+const seen = S => S.seasons.reduce((a, s) => a + s.eps.filter(e => e.w).length, 0);
+const nextEp = S => { for (let q = 0; q < S.seasons.length; q++) { const e = S.seasons[q].eps.findIndex(x => !x.w); if (e >= 0) return [q, e]; } return null; };
+const sName = (s, q) => s.title || 'Season ' + (s.n || q + 1);
+// the map's view of a show: episode counts per season, and watched per episode (seasons with no episodes left out)
+const view = S => { const ss = S.seasons.filter(s => s.eps.length); return { name: S.name, seasons: ss.map(s => s.eps.length), w: ss.map(s => s.eps.map(e => !!e.w)), idx: ss.map(s => S.seasons.indexOf(s)) }; };
+
+// ===== THE MAP (rings, paths and sizes, from the series map demo) =====
+const { drawShow, drawSeason } = (() => {
+    function PAT(n, hole) {
+        if (n === 1) return [[0, hole ? 2 : 0]];
+        if (n <= 8) { const r = Math.max(hole ? 2.1 : 1.25, n * 1.12 / TAU); return Array.from({ length: n }, (_, k) => [r * Math.cos(UP + k * TAU / n), r * Math.sin(UP + k * TAU / n)]); }
+        const out = [], b = 1.1 / TAU; let th = 0;
+        for (let k = 0; k < n; k++) { const r = (hole ? 2.1 : .95) + b * th; out.push([r * Math.cos(th + UP), r * Math.sin(th + UP)]); th += 1.12 / Math.hypot(r, b); }
+        return out;
+    }
+
+    // Complete-circle layouts for any count: optionally one in the middle, then rings round it, every ring evenly
+    // spaced all the way round (so the pattern is always a whole circle). Each ring is turned to sit in the nooks of
+    // the one inside and pushed out just far enough that nothing comes closer than 1 apart. Of every way of splitting
+    // the count into rings, the one with the smallest outer ring wins. The path goes round each ring clockwise and
+    // steps out to the nearest place on the next. hole: the middle must stay clear out to this radius.
+    const RCACHE = new Map();
+    function rings(n, center, hole) {
+        const key = n + ':' + center + ':' + hole; if (RCACHE.has(key)) return RCACHE.get(key);
+        // evenly filled rings: (one in the middle,) then as few rings as hold the rest, about one step apart, each
+        // holding a share in proportion to its size, so every ring is just as full as the others and complete all the
+        // way round. Each ring turns half a step from the one inside so its items sit in the nooks.
+        const c = center && n > 1 ? 1 : 0, rest = n - c, r0 = c ? 1 : Math.max(hole || 0, 1 / (2 * Math.sin(Math.PI / Math.max(3, Math.min(rest, 8)))));
+        let K = 1, caps = [];
+        if (rest <= 9) { K = 1; caps = [rest]; } else for (K = 2; ; K++) { caps = Array.from({ length: K }, (_, k) => r0 + k * 1.02).map(r => Math.max(1, Math.floor(TAU * r / 1.04))); if (caps.reduce((a, b) => a + b, 0) + Math.floor(caps[K - 1] * .34) >= rest || K > 12) break; }
+        // every ring as full as the others (a share in proportion to its size), the first ring round a middle one never
+        // fewer than 6 (so the start reads cleanly); the outer ring may run a third over before another ring is added
+        const tot = caps.reduce((a, b) => a + b, 0), cnt = caps.map(q => Math.floor(rest * q / tot)); let left = rest - cnt.reduce((a, b) => a + b, 0);
+        for (let k = K - 1; left > 0; k = (k - 1 + K) % K) { cnt[k]++; left--; }
+        if (c && K > 1) while (cnt[0] < 6) { let k = K - 1; while (k > 0 && cnt[k] <= cnt[k - 1]) k--; if (!k) break; cnt[k]--; cnt[0]++; }
+        const pts = c ? [[0, 0, 0]] : []; let prev = c ? [[0, 0]] : [], rPrev = c ? 0 : -1;
+        cnt.forEach((m, k) => { if (!m) return;
+            let r = Math.max(r0 + k * 1.02, m > 1 ? (cnt[k] > caps[k] * 1.1 ? .86 : 1) / (2 * Math.sin(Math.PI / m)) : 0, rPrev + .87);   // a fuller-than-usual ring packs a little tighter rather than leaving a gap
+            // half a step round from the ring inside (into its nooks), and out just far enough that nothing touches
+            const off = k % 2 ? Math.PI / m : 0, at = rr => Array.from({ length: m }, (_, j) => { const a = UP + off + j * TAU / m; return [rr * Math.cos(a), rr * Math.sin(a)]; });
+            const md = rr => { let d = 1e9; at(rr).forEach(p => prev.forEach(q => { d = Math.min(d, Math.hypot(p[0] - q[0], p[1] - q[1])); })); return d; };
+            for (let it = 0; it < 300 && prev.length && md(r) < (cnt[k] > caps[k] * 1.1 ? .86 : 1); it++) r += .02;
+            const ring = at(r); ring.forEach(p => pts.push([p[0], p[1], k + c])); prev = ring; rPrev = r; });
+        const best = { pts };
+        // the path: round each ring clockwise, starting at the place nearest where the ring inside ended
+        const byRing = []; best.pts.forEach(p => { (byRing[p[2]] = byRing[p[2]] || []).push([p[0], p[1]]); });
+        const out = [];
+        byRing.forEach((R, k) => { let st = 0;
+            if (out.length) { const last = out[out.length - 1]; let bd = 1e9; R.forEach((p, j) => { const d = Math.hypot(p[0] - last[0], p[1] - last[1]); if (d < bd - 1e-6) { bd = d; st = j; } }); }
+            for (let j = 0; j < R.length; j++) out.push(R[(st + j) % R.length]); });
+        RCACHE.set(key, out); return out;
+    }
+    const fit = (pts, R) => { const ext = Math.max(...pts.map(p => Math.hypot(p[0], p[1]))) || 1; return { k: R / ext, ext }; };
+    const pad = (a, b) => String(a).padStart(String(b).length, '0');
+    const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    let uid = 0;
+    // text round a ring: the name over the top, the count round the bottom, one size so they never meet
+    function ringText(cx, cy, r, name, txt, fsMax, col, colB) {
+        const fs = Math.max(6, Math.min(fsMax, (TAU * (r + 8) - 30) / ((name.length + txt.length) * .66)));
+        const R = r + fs * .35 + 3, Rb = r + fs * .78 + 3, id = 'tp' + (uid++);
+        return `<path id="${id}a" d="M ${cx} ${cy + R} A ${R} ${R} 0 1 1 ${cx} ${cy - R} A ${R} ${R} 0 1 1 ${cx} ${cy + R}" fill="none"/>`
+            + `<text font-size="${fs.toFixed(1)}" font-weight="800" letter-spacing=".5" fill="${col}"><textPath href="#${id}a" startOffset="50%" text-anchor="middle">${esc(name)}</textPath></text>`
+            + `<path id="${id}b" d="M ${cx - Rb} ${cy} A ${Rb} ${Rb} 0 0 0 ${cx + Rb} ${cy}" fill="none"/>`
+            + `<text font-size="${fs.toFixed(1)}" font-weight="800" letter-spacing=".5" fill="${colB}"><textPath href="#${id}b" startOffset="50%" text-anchor="middle">${txt}</textPath></text>`;
+    }
+    const road = (a, b, on, w) => `<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}" stroke="${on ? 'var(--road)' : 'rgba(255,255,255,.16)'}" stroke-width="${on ? w * 1.35 : w}" stroke-linecap="round"/>`;   // not yet: a solid grey line
+
+
+    // one season: its ring, its number in the middle, its episodes round it. When the episodes would be too small to
+    // read (a show with lots of seasons), they become marks round the season ring instead, one per episode, and
+    // tapping the season opens it up big.
+    function drawSeason(S, si, q, cx, cy, rs, nextS, big, compact) {
+        const ne = S.seasons[q], w = S.w[q], cnt = w.filter(Boolean).length, sAll = cnt === ne, rw = Math.max(2.2, rs * .08);
+        const next = w.findIndex(x => !x), fillOf = e => sAll ? 'var(--gold)' : w[e] ? 'var(--done)' : e === next && q === nextS ? 'var(--white)' : 'var(--later)';
+        const ep = rings(ne, false, 2.1); let dm = 1e9; for (let a = 0; a < ne; a++) for (let b = a + 1; b < ne; b++) dm = Math.min(dm, Math.hypot(ep[a][0] - ep[b][0], ep[a][1] - ep[b][1]));
+        const ext = Math.max(...ep.map(p => Math.hypot(p[0], p[1]))) || 1, kk = (rs * .84) / (ext + dm * .46), er = Math.min(rs * .2, dm * kk * .44, big ? 22 : 13);
+        let g = '';
+        if (!big && compact) {
+            // compact: the ring itself is cut into one mark per episode, coloured as the episodes would be
+            const R = rs - rw / 2, gapA = Math.min(.5, TAU / ne * .28);
+            g += `<g class="sz" data-s="${si}" data-q="${q}" style="cursor:pointer"><circle cx="${cx}" cy="${cy}" r="${rs + 2}" fill="transparent"/>`;
+            for (let e = 0; e < ne; e++) { const a0 = UP + e * TAU / ne + gapA / 2, a1 = UP + (e + 1) * TAU / ne - gapA / 2;
+                g += `<path d="M ${(cx + R * Math.cos(a0)).toFixed(2)} ${(cy + R * Math.sin(a0)).toFixed(2)} A ${R} ${R} 0 0 1 ${(cx + R * Math.cos(a1)).toFixed(2)} ${(cy + R * Math.sin(a1)).toFixed(2)}" fill="none" stroke="${fillOf(e)}" stroke-width="${Math.max(2, rs * .22).toFixed(2)}"/>`; }
+            const cr = rs * .52;
+            g += `<circle cx="${cx}" cy="${cy}" r="${cr.toFixed(1)}" fill="${sAll ? 'var(--gold)' : 'var(--white)'}"/><text x="${cx}" y="${cy}" dy=".36em" text-anchor="middle" font-size="${(cr * (q + 1 > 9 ? .95 : 1.1)).toFixed(1)}" font-weight="900" fill="${sAll ? '#fff' : '#000'}">${q + 1}</text></g>`;
+            return g;
+        }
+        g += `<circle cx="${cx}" cy="${cy}" r="${rs}" fill="${q === nextS ? 'rgba(255,255,255,.03)' : 'none'}" stroke="${sAll ? 'var(--gold)' : 'rgba(255,255,255,.16)'}" stroke-width="${rw}"/>`;
+        if (!sAll && cnt) g += `<circle cx="${cx}" cy="${cy}" r="${rs}" fill="none" stroke="rgba(255,255,255,.42)" stroke-width="${rw}" pathLength="1" stroke-dasharray="${(cnt / ne).toFixed(3)} 2" transform="rotate(-90 ${cx} ${cy})" stroke-linecap="round"/>`;
+        const pts = ep.map(p => [cx + p[0] * kk, cy + p[1] * kk]), lw = Math.max(.5, er * .32);
+        pts.forEach((p, e) => { if (e) g += road(pts[e - 1], p, w[e - 1] && w[e], lw); });
+        const hr = Math.min(...ep.map(p => Math.hypot(p[0], p[1]))) * kk, cr = Math.max(2.5, Math.min(hr - er - Math.max(1.2, er * .5), rs * .3));   // always clear of the episodes
+        g += `<g ${big ? '' : `class="sz" data-s="${si}" data-q="${q}" style="cursor:pointer"`}><circle cx="${cx}" cy="${cy}" r="${cr.toFixed(1)}" fill="${sAll ? 'var(--gold)' : 'var(--white)'}"/><text x="${cx}" y="${cy}" dy=".36em" text-anchor="middle" font-size="${(cr * (q + 1 > 9 ? .9 : 1.05)).toFixed(1)}" font-weight="900" fill="${sAll ? '#fff' : '#000'}">${q + 1}</text></g>`;
+        pts.forEach((p, e) => {
+            g += `<circle class="ep" data-s="${si}" data-q="${q}" data-e="${e}" cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${er.toFixed(2)}" fill="${fillOf(e)}"/>`;
+            if (big) g += `<text x="${p[0].toFixed(1)}" y="${p[1].toFixed(1)}" dy=".36em" text-anchor="middle" font-size="${(er * .8).toFixed(1)}" font-weight="900" fill="${w[e] || sAll || (e === next && q === nextS) ? '#000' : '#fff'}" pointer-events="none">${e + 1}</text>`;
+            g += `<circle class="ep" data-s="${si}" data-q="${q}" data-e="${e}" cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${Math.max(er, dm * kk * .5).toFixed(2)}" fill="transparent"/>`; });
+        return g;
+    }
+    function drawShow(S, si) {
+        const W = Math.min(innerWidth, 560), SZ = W - 16, C = SZ / 2, RS = C - 34;        // the series ring
+        const n = S.seasons.length, total = S.seasons.reduce((a, b) => a + b, 0), seen = S.w.flat().filter(Boolean).length, all = seen === total;
+        // the seasons as a path round the inside of the series ring: their places, then each season's ring as big
+        // as fits between its neighbours and inside the series ring (room left for its own name and count)
+        // the seasons as a path round the inside of the series ring, clockwise from the top, each season ring as big
+        // as fits (t: a season ring plus its name and count round it, as a share of its radius)
+        const E = 6; let place, rs;      // E: a little room round each season ring
+        if (n === 1) { place = [[C, C]]; rs = RS * .8; }
+        else if (n >= 6) {      // 6 or more: season 1 in the middle
+            // lots of seasons: a spiral winding out from the middle, like a cluster past 8, as big as fits
+            // lots of seasons: season 1 in the middle, then rings round it, each one step further out (6 on the first,
+            // 12 on the next...), the path going round each ring clockwise from the top and stepping out to the next.
+            // The last ring spreads its seasons evenly all the way round.
+            const sp = rings(n, true, 0).map(p => [p[0], p[1]]);
+            // centred on the spiral's own middle (the smallest circle round it), so it sits evenly in the series ring
+            { let cx0 = 0, cy0 = 0; for (let it = 0; it < 200; it++) { let far = sp[0], fd = -1; sp.forEach(p => { const d = Math.hypot(p[0] - cx0, p[1] - cy0); if (d > fd) { fd = d; far = p; } }); cx0 += (far[0] - cx0) * .05; cy0 += (far[1] - cy0) * .05; }
+              sp.forEach(p => { p[0] -= cx0; p[1] -= cy0; }); }
+            let dm = 1e9; for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) dm = Math.min(dm, Math.hypot(sp[a][0] - sp[b][0], sp[a][1] - sp[b][1]));
+            const ext = Math.max(...sp.map(p => Math.hypot(p[0], p[1])));
+            let lo = 1, hi = RS; for (let it = 0; it < 40; it++) { const q = (lo + hi) / 2, r = dm * q / 2 - E / 2; if (ext * q + r + E <= RS) lo = q; else hi = q; }
+            rs = dm * lo / 2 - E / 2; place = sp.map(p => [C + p[0] * lo, C + p[1] * lo]); }
+        else { const sn = Math.sin(Math.PI / n); rs = Math.min(RS * .42, (2 * sn * (RS - E) - 2 * E - 6) / (2 * sn + 2)); const Rc = Math.min(RS - rs - E, (rs + E) / sn + 4);
+            place = Array.from({ length: n }, (_, q) => [C + Rc * Math.cos(UP + q * TAU / n), C + Rc * Math.sin(UP + q * TAU / n)]); }
+        let g = '', top = '';
+        // the series ring and its text
+        g += `<circle cx="${C}" cy="${C}" r="${RS + 6}" fill="none" stroke="${all ? 'var(--gold)' : 'rgba(255,255,255,.14)'}" stroke-width="5"/>`;
+        if (!all) g += `<circle cx="${C}" cy="${C}" r="${RS + 6}" fill="none" stroke="rgba(255,255,255,.42)" stroke-width="5" pathLength="1" stroke-dasharray="${(seen / total).toFixed(3)} 2" transform="rotate(-90 ${C} ${C})" stroke-linecap="round"/>`;
+        top += ringText(C, C, RS + 8, S.name.toUpperCase(), all ? '•COMPLETE•' : `•${pad(seen, total)} OF ${total} EPISODES•`, 15, all ? 'var(--gold)' : 'rgba(255,255,255,.85)', all ? 'var(--gold)' : 'rgba(255,255,255,.7)');
+        // in the middle: what's up next
+        const fS = S.w.findIndex(w => w.some(x => !x));
+        if (n > 2 && n < 6) { const fe = fS >= 0 ? S.w[fS].findIndex(x => !x) : -1, mid = RS - 2 * (rs + E) - 10;
+            if (mid > 50) top += all ? `<text x="${C}" y="${C + 6}" text-anchor="middle" font-size="18" font-weight="900" fill="var(--gold)">✓</text>`
+                : `<text x="${C}" y="${C - 4}" text-anchor="middle" font-size="9" font-weight="800" letter-spacing="1" fill="rgba(255,255,255,.55)">UP NEXT</text><text x="${C}" y="${C + 14}" text-anchor="middle" font-size="${Math.min(18, mid / 4).toFixed(1)}" font-weight="900" fill="#fff">S${fS + 1} · E${pad(fe + 1, S.seasons[fS])}</text>`; }
+        // the road from season to season, edge to edge: solid once the season before is finished
+        const sDone = S.w.map(w => w.every(Boolean));
+        for (let q = 1; q < n; q++) { const a = place[q - 1], b = place[q], d = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / d, uy = (b[1] - a[1]) / d, e = rs;   // ends on the season rings (under their stroke), no gap
+            g += road([a[0] + ux * e, a[1] + uy * e], [b[0] - ux * e, b[1] - uy * e], sDone[q - 1] && (sDone[q] || S.w[q].some(Boolean)), Math.max(.8, rs * .06)); }
+        // each season: its ring, and its episodes as a path inside (an even ring, or a spiral past 8)
+        const nextS = sDone.findIndex(x => !x);
+        // the whole series one way or the other: every season compact if any one's episodes would be too small to read
+        const epSize = ne => { const ep = rings(ne, false, 2.1); let dm = 1e9; for (let a = 0; a < ne; a++) for (let b = a + 1; b < ne; b++) dm = Math.min(dm, Math.hypot(ep[a][0] - ep[b][0], ep[a][1] - ep[b][1]));
+            const ext = Math.max(...ep.map(p => Math.hypot(p[0], p[1]))) || 1, kk = (rs * .78) / (ext + dm * .4); return Math.min(rs * .2, dm * kk * .36); };
+        const compact = false;      // always the episode dots, sized to fit
+        S.seasons.forEach((ne, q) => { g += drawSeason(S, si, q, place[q][0], place[q][1], rs, nextS, false, compact); });
+        return `<div class="series"><svg width="${SZ}" height="${SZ}" viewBox="0 0 ${SZ} ${SZ}">${g}${top}</svg></div>`;
+    }
+
+    return { drawShow, drawSeason };
+})();
+
+// ===== TRAKT =====
+// Lookup needs only the app's Client ID. Signing in (to sync what you've watched) also needs the Client Secret;
+// both live only on this device. Sign-in is Trakt's device code: the app shows a code, you enter it on trakt.tv.
+const T = {
+    api: 'https://api.trakt.tv',
+    ok: () => !!DB.settings.cid,
+    on: () => !!(DB.settings.cid && DB.settings.token),
+    async req(path, opts = {}) {
+        const s = DB.settings, h = { 'Content-Type': 'application/json', 'trakt-api-version': '2', 'trakt-api-key': s.cid };
+        if (opts.auth) { await T.fresh(); if (s.token) h.Authorization = 'Bearer ' + s.token; }
+        const r = await fetch(T.api + path, { method: opts.method || 'GET', headers: h, body: opts.body ? JSON.stringify(opts.body) : undefined });
+        if (r.status === 401 && opts.auth) { s.token = ''; save(); throw new Error('Trakt sign-in expired. Sign in again in Settings.'); }
+        if (!r.ok) throw new Error('Trakt said ' + r.status + (r.status === 403 ? ' (check the Client ID)' : ''));
+        return r.status === 204 ? null : r.json();
+    },
+    async fresh() {      // swap an old token for a new one before it runs out
+        const s = DB.settings; if (!s.refresh || !s.expires || Date.now() < s.expires - 86400e3) return;
+        try { const r = await fetch(T.api + '/oauth/token', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ refresh_token: s.refresh, client_id: s.cid, client_secret: s.secret, redirect_uri: 'urn:ietf:wg:oauth:2.0:oob', grant_type: 'refresh_token' }) });
+            if (r.ok) { const j = await r.json(); s.token = j.access_token; s.refresh = j.refresh_token; s.expires = (j.created_at + j.expires_in) * 1000; save(); } } catch (e) {}
+    },
+    search: q => T.req('/search/show?limit=15&query=' + encodeURIComponent(q)),
+    async seasons(id) {
+        const all = await T.req('/shows/' + id + '/seasons?extended=episodes');
+        return all.filter(s => s.number > 0).sort((a, b) => a.number - b.number)
+            .map(s => ({ n: s.number, eps: (s.episodes || []).sort((a, b) => a.number - b.number).map(e => ({ t: e.title || '', w: 0, n: e.number })) }))
+            .filter(s => s.eps.length);
+    },
+    progress: id => T.req('/shows/' + id + '/progress/watched?specials=false', { auth: true }),
+    // ticks wait a moment and go to Trakt together
+    queue: { add: [], remove: [] }, qt: null,
+    send(S, q, e, w) { if (!T.on() || !S.trakt) return; const ep = S.seasons[q].eps[e];
+        T.queue[w ? 'add' : 'remove'].push({ show: S.trakt, season: S.seasons[q].n, number: ep.n || e + 1 });
+        clearTimeout(T.qt); T.qt = setTimeout(T.flush, 1500); },
+    async flush() {
+        for (const kind of ['add', 'remove']) { const items = T.queue[kind]; if (!items.length) continue; T.queue[kind] = [];
+            const shows = {}; items.forEach(it => { const sh = shows[it.show] = shows[it.show] || { ids: { trakt: it.show }, seasons: {} }; (sh.seasons[it.season] = sh.seasons[it.season] || []).push({ number: it.number }); });
+            const body = { shows: Object.values(shows).map(sh => ({ ids: sh.ids, seasons: Object.entries(sh.seasons).map(([n, eps]) => ({ number: +n, episodes: eps })) })) };
+            try { await T.req(kind === 'add' ? '/sync/history' : '/sync/history/remove', { method: 'POST', body, auth: true }); }
+            catch (err) { toast('Trakt sync: ' + err.message); } }
+    }
+};
+// Trakt's watched episodes onto a show here (Trakt wins for anything it has marked watched)
+async function pullShow(S, quiet) {
+    if (!T.on() || !S.trakt) return false;
+    try { const p = await T.progress(S.trakt); let changed = 0;
+        (p.seasons || []).forEach(ps => { const s = S.seasons.find(x => x.n === ps.number); if (!s) return;
+            (ps.episodes || []).forEach(pe => { const ep = s.eps.find(x => (x.n || 0) === pe.number) || s.eps[pe.number - 1]; if (ep && pe.completed && !ep.w) { ep.w = 1; changed++; } }); });
+        if (changed) { S.updated = Date.now(); save(); }
+        if (!quiet) toast(changed ? 'Pulled ' + changed + ' watched from Trakt' : 'Up to date with Trakt');
+        return changed > 0;
+    } catch (e) { if (!quiet) toast(e.message); return false; }
+}
+
+// ===== SCREENS =====
+// main: tab main | data | settings.  series: id, build (true = BUILD mode); mode list | map
+let screen = { name: 'main', tab: 'main' }, q = '', filter = 'ALL', mode = 'list', openS = new Set(), zoom = null, sure = null, acting = null;
+const FILTERS = ['ALL', 'WATCHING', 'NOT STARTED', 'COMPLETE'];
+const app = $('app');
+function go(s) { screen = s; zoom = null; sure = null; acting = null; if (s.name === 'series') openS = new Set(); window.scrollTo(0, 0); render(); }
+function render() {
+    if (screen.name === 'main') return renderMain();
+    const S = DB.shows.find(x => x.id === screen.id); if (!S) return go({ name: 'main', tab: 'main' });
+    screen.build ? renderBuild(S) : renderView(S);
+}
+const topTabs = (act, list) => `<div class="gt-top">${list.map(([id, label, color]) => `<div class="gt-tab ${id === act ? 'active' : ''}" data-tab="${id}" style="--tab-color:${color}"><span>${label}</span></div>`).join('')}</div>`;
+
+// ----- main window -----
+function renderMain() {
+    const tab = screen.tab || 'main';
+    let body = '';
+    if (tab === 'main') {
+        const st = S => { const n = total(S), w = seen(S); return n && w === n ? 'COMPLETE' : w ? 'WATCHING' : 'NOT STARTED'; };
+        const list = DB.shows.filter(S => (!q || S.name.toLowerCase().includes(q.toLowerCase())) && (filter === 'ALL' || st(S) === filter));
+        body = DB.shows.length ? (list.map(S => { const n = total(S), w = seen(S), done = n && w === n;
+            return `<div class="nest-card ${done ? 'done' : ''} ${acting === S.id ? 'acting' : ''}" data-card="${S.id}" style="${cv(S.color)}">
+                ${done ? '' : `<div class="fill" style="width:${n ? (w / n * 100).toFixed(1) : 0}%"></div>`}
+                <div class="nm" data-open="${S.id}">${esc(S.name)}</div><div class="ct">${done ? 'DONE' : pad(w, n) + '/' + n}</div>
+                <div class="acts"><div class="sq" data-mv="-1">${ic('up', 18)}</div><div class="ed" data-a="edit">Edit</div><div class="cn" data-a="cancel">Cancel</div>
+                <div class="dl ${sure === 'del:' + S.id ? 'sure' : ''}" data-a="del">${sure === 'del:' + S.id ? 'Sure?' : 'Delete'}</div><div class="mo" data-a="more">More</div><div class="sq" data-mv="1">${ic('down', 18)}</div></div></div>`; }).join('')
+                || '<div class="empty">NO SERIES MATCH</div>')
+            : '<div class="empty">NOTHING HERE YET — TAP ADD NEW</div>';
+    } else if (tab === 'data') body = dataPage();
+    else body = settingsPage();
+    app.innerHTML = `<div class="fix-top">${topTabs(tab, [['main', 'Main', 'var(--color-1)'], ['data', 'Data', '#8a6a3f'], ['settings', 'Settings', '#2b5752']])}
+        ${tab === 'main' ? `<div class="gt-row2"><div class="gt-sort"><div class="mag">${ic('mag', 13)}</div><input id="q" placeholder="Search series" value="${esc(q)}"><div class="flt" data-a="filter">FILTER BY:<b>${filter}</b></div></div></div>` : ''}</div>
+        <div class="page" style="${tab === 'main' ? '' : 'padding-top:calc(env(safe-area-inset-top) + 54px)'}">${body}</div>
+        ${tab === 'main' ? '<div class="fix-foot"><div class="gt-foot"><div class="gt-add" data-a="add">+ Add New</div></div></div>' : ''}`;
+    const qi = $('q'); if (qi) qi.oninput = () => { q = qi.value; const p = qi.selectionStart; renderMain(); const n = $('q'); n.focus(); n.setSelectionRange(p, p); };
+    if (tab === 'settings') wireSettings(); if (tab === 'data') wireData();
+    app.querySelectorAll('.nest-card').forEach(swipe);
+}
+// swipe a series card sideways for its actions (like a nest card); a long press works too
+function swipe(el) {
+    let x0 = null, y0 = 0, done = false;
+    el.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; done = false; }, { passive: true });
+    el.addEventListener('touchmove', e => { if (x0 === null || done) return; const dx = e.touches[0].clientX - x0, dy = Math.abs(e.touches[0].clientY - y0);
+        if (Math.abs(dx) > 45 && dy < Math.abs(dx) * .3) { done = true; acting = acting === el.dataset.card ? null : el.dataset.card; sure = null; renderMain(); } }, { passive: true });
+    el.addEventListener('contextmenu', e => { e.preventDefault(); acting = el.dataset.card; sure = null; renderMain(); });
+}
+
+// ----- a series: view -----
+function renderView(S) {
+    const nx = nextEp(S); let body;
+    if (mode === 'map') {
+        const V = view(S);
+        body = V.seasons.length ? `<div class="mapbox">${drawShow(V, 0)}</div>` : '<div class="empty">NO EPISODES YET — TAP THE BUILD BUTTON</div>';
+    } else body = S.seasons.length ? S.seasons.map((s, k) => { const c = s.eps.filter(e => e.w).length, all = s.eps.length && c === s.eps.length, open = openS.has(k);
+        return `<div class="lc ${open ? 'open' : ''} ${all ? 'all' : ''}"><div class="top"><div class="chk" data-sall="${k}">${all ? ic('check', 13) : c ? ic('star', 16) : ''}</div>
+            <div class="tt" data-season="${k}"><span>${esc(sName(s, k))}</span><i>${pad(c, s.eps.length)}/${s.eps.length}</i></div><div class="ar" data-season="${k}">${ic(open ? 'up' : 'down')}</div></div>
+            <div class="dd">${open ? (s.eps.length ? s.eps.map((e, ee) => `<div class="it ${e.w ? 'w' : ''} ${nx && nx[0] === k && nx[1] === ee ? 'next' : ''}" data-ep="${k}:${ee}"><div class="bx">${e.w ? ic('check', 10) : ''}</div>
+                <div class="tx"><i>E${pad(ee + 1, s.eps.length)}</i><span>${esc(e.t || 'Episode ' + (ee + 1))}</span></div></div>`).join('') : '<div class="note">No episodes yet.</div>') : ''}</div></div>`; }).join('')
+        : '<div class="empty">NO SEASONS YET — TAP THE BUILD BUTTON</div>';
+    app.innerHTML = `<div class="fix-top"><div class="nh"><div class="sqb l" data-a="back">${ic('back', 18)}</div><div class="ttl"><span>${esc(S.name)}</span></div><div class="sqb r" data-a="build">${ic('edit', 18)}</div></div>
+        ${topTabs(mode, [['list', 'List', 'var(--color-5)'], ['map', 'Map', 'var(--color-5)']])}</div>
+        <div class="page nest tabs">${body}</div>
+        <div class="fix-foot"><div class="gt-foot"><div class="gt-add ${nx ? '' : 'off'}" data-a="next">${nx ? `Watched S${pad(S.seasons[nx[0]].n || nx[0] + 1, 10)}·E${pad(nx[1] + 1, 10)}` : 'All watched'}</div></div></div>`;
+    drawZoom(S);
+}
+function drawZoom(S) {
+    const zb = $('zoom'); if (zoom === null || !S) { zb.style.display = 'none'; return; }
+    const V = view(S), qq = zoom; if (!V.seasons[qq]) { zoom = null; zb.style.display = 'none'; return; }
+    const W = Math.min(innerWidth, 560) - 24, C = W / 2, sDone = V.w.map(x => x.every(Boolean));
+    zb.style.display = 'flex';
+    zb.innerHTML = `<div class="zh"><span>${esc(sName(S.seasons[V.idx[qq]], V.idx[qq]))}</span><b data-a="zclose">${ic('x', 14)}</b></div><svg width="${W}" height="${W}">${drawSeason(V, 0, qq, C, C, C - 14, sDone.findIndex(x => !x), true)}</svg>
+        <div class="zc">${pad(V.w[qq].filter(Boolean).length, V.seasons[qq])} OF ${V.seasons[qq]} WATCHED · TAP AN EPISODE</div>`;
+}
+function tick(S, k, ee, to) { const ep = S.seasons[k].eps[ee], v = to === undefined ? !ep.w : to; if (!!ep.w === v) return; ep.w = v ? 1 : 0; S.updated = Date.now(); save(); T.send(S, k, ee, v); }
+
+// ----- a series: BUILD -----
+function renderBuild(S) {
+    const body = S.seasons.map((s, k) => { const open = openS.has(k);
+        return `<div class="bc ${open ? 'open' : ''}" style="${cv(S.color)}"><div class="top"><div class="tg" data-season="${k}">${open ? ic('minus', 14) : s.eps.length || ic('plus', 14)}</div>
+            <div class="ti"><input data-stitle="${k}" value="${esc(s.title || '')}" placeholder="Season ${s.n || k + 1}"><div class="ctl"><button data-smv="${k}:-1">${ic('up')}</button><button data-smv="${k}:1">${ic('down')}</button>
+            <button class="del ${sure === 's' + k ? 'sure' : ''}" data-sdel="${k}">${ic('x')}</button></div></div></div>
+            <div class="dd">${open ? s.eps.map((e, ee) => `<div class="bi"><i>E${pad(ee + 1, s.eps.length)}</i><input data-et="${k}:${ee}" value="${esc(e.t)}" placeholder="Episode ${ee + 1}">
+                <div class="ctl"><button data-emv="${k}:${ee}:-1">${ic('up', 12)}</button><button data-emv="${k}:${ee}:1">${ic('down', 12)}</button><button class="del ${sure === 'e' + k + ':' + ee ? 'sure' : ''}" data-edel="${k}:${ee}">${ic('x', 12)}</button></div></div>`).join('')
+                + `<div class="addrow"><button data-eadd="${k}:1">+ Add Episode</button><button data-eadd="${k}:10">+ Add 10</button></div>` : ''}</div></div>`; }).join('');
+    app.innerHTML = `<div class="fix-top"><div class="nh"><div class="sqb l" data-a="back">${ic('back', 18)}</div><div class="ttl"><input id="sname" value="${esc(S.name)}" placeholder="Series name"></div><div class="sqb r go" data-a="done">${ic('fwd', 18)}</div></div></div>
+        <div class="page nest">${body || '<div class="empty">TAP + ADD SEASON BELOW</div>'}</div>
+        <div class="fix-foot"><div class="gt-foot"><div class="gt-add" data-a="sadd" style="${cv(S.color)};background:var(--c)">+ Add Season</div></div></div>`;
+    $('sname').onchange = () => { const v = $('sname').value.trim(); if (v) { S.name = v; S.updated = Date.now(); save(); } };
+    app.querySelectorAll('[data-stitle]').forEach(el => el.onchange = () => { S.seasons[+el.dataset.stitle].title = el.value.trim(); save(); });
+    app.querySelectorAll('[data-et]').forEach(el => el.onchange = () => { const [k, ee] = el.dataset.et.split(':').map(Number); S.seasons[k].eps[ee].t = el.value.trim(); save(); });
+    drawZoom(null);
+}
+const renumber = S => S.seasons.forEach(s => s.eps.forEach((e, k) => { if (!S.trakt) e.n = k + 1; }));
+const moveIn = (arr, i, d) => { const j = i + d; if (i < 0 || j < 0 || j >= arr.length) return false; [arr[i], arr[j]] = [arr[j], arr[i]]; return true; };
+
+// ===== TAPS =====
+document.addEventListener('click', ev => {
+    if (ev.target.closest('#win')) return;
+    const el = ev.target.closest('[data-a],[data-tab],[data-open],[data-mv],[data-season],[data-ep],[data-sall],[data-smv],[data-sdel],[data-emv],[data-edel],[data-eadd],.sz,.ep[data-s]'); if (!el) return;
+    const d = el.dataset, a = d.a, S = screen.name === 'series' ? DB.shows.find(x => x.id === screen.id) : null;
+    if (!(d.sdel !== undefined || d.edel !== undefined || a === 'del')) sure = null;
+    // main window
+    if (d.tab) { if (screen.name === 'main') { screen.tab = d.tab; acting = null; window.scrollTo(0, 0); } else { mode = d.tab; zoom = null; } return render(); }
+    if (d.open) { if (acting) { acting = null; return render(); } return go({ name: 'series', id: d.open }); }
+    if (d.mv) { const i = DB.shows.findIndex(x => x.id === acting); if (moveIn(DB.shows, i, +d.mv)) save(); return render(); }
+    if (a === 'filter') { filter = FILTERS[(FILTERS.indexOf(filter) + 1) % FILTERS.length]; return render(); }
+    if (a === 'add') return openAdd();
+    if (a === 'cancel') { acting = null; return render(); }
+    if (a === 'edit') { const id = acting; return go({ name: 'series', id, build: true }); }
+    if (a === 'del') { const id = acting; if (sure !== 'del:' + id) { sure = 'del:' + id; return render(); }
+        DB.shows = DB.shows.filter(x => x.id !== id); save(); acting = sure = null; return render(); }
+    if (a === 'more') { const X = DB.shows.find(x => x.id === acting); acting = null; render(); return openMore(X); }
+    // a series
+    if (a === 'back') return go({ name: 'main', tab: 'main' });
+    if (a === 'build') return go({ name: 'series', id: S.id, build: true });
+    if (a === 'done') { const v = $('sname').value.trim(); if (v) S.name = v; save(); return go({ name: 'series', id: S.id }); }
+    if (a === 'zclose') { zoom = null; return render(); }
+    if (a === 'next') { const nx = nextEp(S); if (nx) { tick(S, nx[0], nx[1], true); openS.add(nx[0]); toast('Watched S' + (S.seasons[nx[0]].n || nx[0] + 1) + '·E' + (nx[1] + 1)); } return render(); }
+    if (d.season !== undefined) { const k = +d.season; openS.has(k) ? openS.delete(k) : openS.add(k); return render(); }
+    if (d.ep) { const [k, ee] = d.ep.split(':').map(Number); tick(S, k, ee); return render(); }
+    if (d.sall !== undefined) { const k = +d.sall, s = S.seasons[k], v = !s.eps.every(e => e.w); s.eps.forEach((e, ee) => tick(S, k, ee, v)); return render(); }
+    if (el.classList.contains('sz')) { zoom = +d.q; return render(); }
+    if (el.classList.contains('ep') && d.s !== undefined) { const V = view(S); tick(S, V.idx[+d.q], +d.e); return render(); }
+    // BUILD
+    if (a === 'sadd') { const last = S.seasons[S.seasons.length - 1], n = last ? (last.n || S.seasons.length) + 1 : 1;
+        S.seasons.push({ n, title: '', eps: [] }); openS = new Set([S.seasons.length - 1]); save(); render();
+        return setTimeout(() => window.scrollTo(0, document.body.scrollHeight), 30); }
+    if (d.smv) { const [k, dd] = d.smv.split(':').map(Number); if (moveIn(S.seasons, k, dd)) { if (!S.trakt) S.seasons.forEach((s, i) => s.n = i + 1); const o = openS.has(k); openS.delete(k); if (o) openS.add(k + dd); save(); } return render(); }
+    if (d.sdel !== undefined) { const k = +d.sdel; if (sure !== 's' + k) { sure = 's' + k; return render(); } S.seasons.splice(k, 1); if (!S.trakt) S.seasons.forEach((s, i) => s.n = i + 1); sure = null; openS = new Set(); save(); return render(); }
+    if (d.emv) { const [k, ee, dd] = d.emv.split(':').map(Number); if (moveIn(S.seasons[k].eps, ee, dd)) { renumber(S); save(); } return render(); }
+    if (d.edel) { if (sure !== 'e' + d.edel) { sure = 'e' + d.edel; return render(); } const [k, ee] = d.edel.split(':').map(Number); S.seasons[k].eps.splice(ee, 1); renumber(S); sure = null; save(); return render(); }
+    if (d.eadd) { const [k, c] = d.eadd.split(':').map(Number), s = S.seasons[k]; for (let i = 0; i < c; i++) s.eps.push({ t: '', w: 0, n: s.eps.length + 1 }); save(); return render(); }
+});
+
+// ===== ADD NEW (like the Create New window) =====
+const win = $('win');
+const closeWin = () => { win.classList.remove('on'); win.innerHTML = ''; win.onclick = null; };
+let add = {};
+function openAdd(tab) { add = { tab: tab || 'manual', color: COLORS[DB.shows.length % COLORS.length], pick: null, how: 'build', found: [], term: '', name: '', eps: '10', seasons: 1 }; win.onclick = addClick; drawAdd(); win.classList.add('on'); }
+function drawAdd() {
+    const t = add.tab, ok = t === 'manual' ? !!add.name.trim() : t === 'trakt' ? add.pick !== null : false;
+    const colors = `<div class="dv">Colors</div><div class="cols">${COLORS.map(c => `<div class="${c === add.color ? 'on' : ''}" data-col="${c}" style="${cv(c)}"><i></i></div>`).join('')}</div>`;
+    let body = '';
+    if (t === 'manual') body = `<div class="seg"><div class="${add.how === 'build' ? 'on' : ''}" data-how="build"><b>Build</b><small>Add seasons yourself</small></div><div class="${add.how === 'quick' ? 'on' : ''}" data-how="quick"><b>Quick</b><small>Seasons and episode counts</small></div></div>
+        <div class="dv">Entry Name</div><input class="fld" id="an" placeholder="Enter name..." value="${esc(add.name)}">${colors}
+        ${add.how === 'quick' ? `<div class="dv">Seasons</div><div class="wheelbox"><div class="wheel" id="wheel"></div></div>
+            <div class="dv">Episodes per season</div><input class="fld mono" id="ae" inputmode="numeric" value="${esc(add.eps)}" placeholder="10  or  8, 10, 13">
+            <div class="note">One number for every season, or one per season separated by commas.</div>` : '<div class="note">Create opens the series in BUILD, where you add its seasons and episodes.</div>'}`;
+    else if (t === 'trakt') body = T.ok() ? `<div class="dv">Search Trakt</div><input class="fld" id="ts" placeholder="Show name..." value="${esc(add.term)}" autocomplete="off">${colors}
+            <div class="dv">Select Series</div><div id="tr">${add.found.length ? add.found.map((x, k) => `<div class="tpl ${add.pick === k ? 'on' : ''}" data-pick="${k}"><b>${esc(x.show.title)}</b><small>${x.show.year || 'Year unknown'}</small></div>`).join('') : `<div class="note">${esc(add.msg || 'Type a name to search.')}</div>`}</div>`
+        : `<div class="note" style="margin-top:14px">To look series up on Trakt, add your Trakt Client ID in <b>Settings</b> on the main window.</div>`;
+    else body = `<div class="dv">Load a backup</div><div class="note">Load a Series Map backup file. It replaces the ${DB.shows.length} series here.</div>
+        <div class="btn" data-x="loadb">Choose file</div><input type="file" id="bf" accept=".json,application/json" style="display:none">`;
+    win.innerHTML = `<div class="fix-top">${topTabs(t, [['manual', 'Manual', 'var(--color-5)'], ['trakt', 'Trakt', 'var(--color-5)'], ['import', 'Import', 'var(--color-5)']])}</div>
+        <div class="body">${body}</div>
+        <div class="gt-foot"><div class="gt-add red" data-x="cancel">Cancel</div><div class="gt-add ${ok && !add.busy ? '' : 'off'}" data-x="create">${add.busy ? 'Loading…' : 'Create'}</div></div>`;
+    const an = $('an'); if (an) an.oninput = () => { add.name = an.value; win.querySelector('[data-x=create]').classList.toggle('off', !add.name.trim()); };
+    const ae = $('ae'); if (ae) ae.oninput = () => add.eps = ae.value;
+    if ($('wheel')) makeWheel($('wheel'), 60, add.seasons, n => add.seasons = n);
+    const ts = $('ts'); if (ts) { ts.oninput = () => { add.term = ts.value; clearTimeout(add.tt); const v = ts.value.trim(); if (v.length < 2) return;
+        add.tt = setTimeout(async () => { try { const r = await T.search(v); if (add.term.trim() !== v) return; add.found = r; add.pick = null; add.msg = r.length ? '' : 'Nothing found.'; }
+            catch (e) { add.found = []; add.msg = e.message + (e.message.includes('fetch') ? ' — Trakt could not be reached.' : ''); }
+            if (!win.classList.contains('on') || add.tab !== 'trakt') return;
+            drawAdd(); const n = $('ts'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 450); }; }
+    const bf = $('bf'); if (bf) bf.onchange = () => loadBackup(bf.files[0]);
+}
+async function addClick(ev) {
+    const el = ev.target.closest('[data-tab],[data-col],[data-how],[data-pick],[data-x]'); if (!el) return;
+    const d = el.dataset;
+    if (d.tab) { add.tab = d.tab; return drawAdd(); }
+    if (d.col) { add.color = d.col; return drawAdd(); }
+    if (d.how) { add.how = d.how; return drawAdd(); }
+    if (d.pick !== undefined) { add.pick = +d.pick; return drawAdd(); }
+    if (d.x === 'cancel') return closeWin();
+    if (d.x === 'loadb') return $('bf').click();
+    if (d.x !== 'create') return;
+    if (add.tab === 'manual') { const name = add.name.trim(); if (!name) return;
+        let seasons = [];
+        if (add.how === 'quick') { const list = String(add.eps).split(/[,\s]+/).map(x => parseInt(x)).filter(x => x > 0); if (!list.length) return toast('Episodes per season?');
+            seasons = Array.from({ length: add.seasons }, (_, k) => ({ n: k + 1, title: '', eps: Array.from({ length: list[Math.min(k, list.length - 1)] }, (_, e) => ({ t: '', w: 0, n: e + 1 })) })); }
+        const S = newShow({ name, seasons }); closeWin(); return go({ name: 'series', id: S.id, build: add.how === 'build' }); }
+    if (add.tab === 'trakt' && add.pick !== null && !add.busy) { const sh = add.found[add.pick].show;
+        if (DB.shows.some(S => S.trakt === sh.ids.trakt)) return toast('Already in your series');
+        add.busy = true; drawAdd();
+        try { const seasons = await T.seasons(sh.ids.trakt); add.busy = false; if (!seasons.length) { drawAdd(); return toast('Trakt lists no episodes for it'); }
+            const S = newShow({ name: sh.title, year: sh.year, trakt: sh.ids.trakt, slug: sh.ids.slug, seasons }); closeWin(); go({ name: 'series', id: S.id });
+            if (T.on()) pullShow(S).then(ch => { if (ch) render(); });
+        } catch (e) { add.busy = false; drawAdd(); toast(e.message); } }
+}
+function newShow(o) {
+    const S = { id: uid(), name: o.name, year: o.year || null, color: add.color, trakt: o.trakt || null, slug: o.slug || null, seasons: o.seasons, added: Date.now(), updated: Date.now() };
+    DB.shows.push(S); save(); return S;
+}
+// the number wheel: swipe sideways, the number in the box is the pick
+function makeWheel(box, max, start, onPick) {
+    box.innerHTML = '<div class="pad"></div>' + Array.from({ length: max }, (_, k) => `<div class="num" data-n="${k + 1}">${k + 1}</div>`).join('') + '<div class="pad"></div>';
+    const nums = [...box.querySelectorAll('.num')];
+    const pick = () => { const mid = box.scrollLeft + box.clientWidth / 2; let best = nums[0], bd = 1e9;
+        nums.forEach(el => { const d = Math.abs(el.offsetLeft + el.offsetWidth / 2 - mid); if (d < bd) { bd = d; best = el; } });
+        nums.forEach(el => el.classList.toggle('on', el === best)); onPick(+best.dataset.n); };
+    box.addEventListener('scroll', pick);
+    nums.forEach(el => el.onclick = () => box.scrollTo({ left: el.offsetLeft + el.offsetWidth / 2 - box.clientWidth / 2, behavior: 'smooth' }));
+    requestAnimationFrame(() => { const el = nums[start - 1]; box.scrollLeft = el.offsetLeft + el.offsetWidth / 2 - box.clientWidth / 2; pick(); });
+}
+
+// ===== MORE (from a series card's actions) =====
+function openMore(S) {
+    if (!S) return;
+    win.innerHTML = `<div class="fix-top"><div class="nh"><div class="ttl"><span>${esc(S.name)}</span></div></div></div><div class="body">
+        <div class="dv">Color</div><div class="cols">${COLORS.map(c => `<div class="${c === S.color ? 'on' : ''}" data-mc="${c}" style="${cv(c)}"><i></i></div>`).join('')}</div>
+        ${S.trakt && T.ok() ? `<div class="dv">Trakt</div>${T.on() ? '<div class="btn" data-m="pull">Pull watched from Trakt</div>' : ''}<div class="btn" data-m="refresh">Update episodes from Trakt</div>` : ''}
+        <div class="dv">Progress</div><div class="btn" data-m="unwatch">Unmark every episode</div></div>
+        <div class="gt-foot"><div class="gt-add" data-m="close">Done</div></div>`;
+    win.classList.add('on');
+    win.onclick = async ev => { const el = ev.target.closest('[data-mc],[data-m]'); if (!el) return; const m = el.dataset.m;
+        if (el.dataset.mc) { S.color = el.dataset.mc; save(); return openMore(S); }
+        if (m === 'close') { closeWin(); return render(); }
+        if (m === 'unwatch') { if (!confirm('Unmark every episode of ' + S.name + '?')) return; S.seasons.forEach(s => s.eps.forEach(e => e.w = 0)); save(); toast('Unmarked'); return; }
+        if (m === 'pull') { await pullShow(S); return; }
+        if (m === 'refresh') { toast('Updating from Trakt…');
+            try { const fresh = await T.seasons(S.trakt); let added = 0;
+                fresh.forEach(fs => { let s = S.seasons.find(x => x.n === fs.n); if (!s) { S.seasons.push(fs); added += fs.eps.length; return; }
+                    fs.eps.forEach((fe, k) => { if (s.eps[k]) { s.eps[k].t = fe.t || s.eps[k].t; s.eps[k].n = fe.n; } else { s.eps.push(fe); added++; } }); });
+                S.seasons.sort((a, b) => a.n - b.n); save(); toast(added ? added + ' new episodes' : 'Episodes up to date'); }
+            catch (e) { toast(e.message); } }
+    };
+}
+
+// ===== DATA tab: backups and Trakt import =====
+function dataPage() {
+    return `<div class="dv" style="--dv:#000">Backup</div><div class="note">${DB.shows.length} series. Save a backup file, or load one (it replaces what's here).</div>
+        <div class="brow"><div class="btn" data-x="saveb">Save backup</div><div class="btn" data-x="loadb">Load backup</div></div><input type="file" id="bf" accept=".json,application/json" style="display:none">
+        ${T.on() ? `<div class="dv" style="--dv:#000">Trakt</div><div class="note">Bring in every show you've watched on Trakt, with what you've seen ticked.</div><div class="btn olive" data-x="importall">Import my watched shows</div>` : ''}`;
+}
+function wireData() {
+    const on = (x, f) => { const b = app.querySelector(`[data-x=${x}]`); if (b) b.onclick = f; };
+    on('saveb', () => { const b = new Blob([JSON.stringify({ app: 'Series Map', version: 1, saved: new Date().toISOString(), shows: DB.shows }, null, 1)], { type: 'application/json' });
+        const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'series-map-backup-' + new Date().toISOString().slice(0, 10) + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); });
+    on('loadb', () => $('bf').click());
+    $('bf').onchange = () => loadBackup($('bf').files[0]);
+    on('importall', async () => { toast('Getting your watched shows…', 8000);
+        try { const ws = await T.req('/sync/watched/shows?extended=noseasons', { auth: true }); let added = 0;
+            for (const x of ws) { const id = x.show.ids.trakt; let S = DB.shows.find(z => z.trakt === id);
+                if (!S) { const seasons = await T.seasons(id); if (!seasons.length) continue;
+                    S = { id: uid(), name: x.show.title, year: x.show.year, color: COLORS[DB.shows.length % COLORS.length], trakt: id, slug: x.show.ids.slug, seasons, added: Date.now(), updated: Date.now() }; DB.shows.push(S); added++; }
+                await pullShow(S, true); }
+            save(); toast(added ? 'Imported ' + added + ' series' : 'Already up to date'); render(); }
+        catch (e) { toast(e.message); } });
+}
+function loadBackup(f) {
+    if (!f) return; const r = new FileReader();
+    r.onload = () => { try { const j = JSON.parse(r.result); if (!Array.isArray(j.shows)) throw 0;
+            if (!confirm('Replace your ' + DB.shows.length + ' series with the ' + j.shows.length + ' in this backup?')) return;
+            DB.shows = j.shows; DB.shows.forEach((S, k) => { if (!S.color) S.color = COLORS[k % COLORS.length]; }); save(); toast('Loaded ' + j.shows.length + ' series'); closeWin(); go({ name: 'main', tab: 'main' }); }
+        catch (e) { toast('That file is not a Series Map backup'); } }; r.readAsText(f);
+}
+
+// ===== SETTINGS tab: Trakt =====
+function settingsPage() {
+    const s = DB.settings;
+    return `<div class="dv" style="--dv:#000">Trakt</div>
+        <div class="note">Make a free app at trakt.tv/oauth/applications (any name; redirect URI <b>urn:ietf:wg:oauth:2.0:oob</b>), then paste its Client ID here to look series up. Add the Client Secret too to sign in and sync what you've watched. Both stay on this device only.</div>
+        <div class="lbl">Client ID</div><input class="fld mono" id="cid" value="${esc(s.cid || '')}" autocomplete="off">
+        <div class="lbl">Client Secret</div><input class="fld mono" id="sec" type="password" value="${esc(s.secret || '')}" autocomplete="off">
+        <div class="brow"><div class="btn" data-x="savek">Save</div>${s.token ? '<div class="btn red" data-x="signout">Sign out</div>' : '<div class="btn olive" data-x="signin">Sign in</div>'}</div>
+        <div id="dev"></div>${s.token ? `<div class="note">Signed in${s.user ? ' as <b>' + esc(s.user) + '</b>' : ''}. Ticks you make here are sent to Trakt.</div>` : ''}`;
+}
+function wireSettings() {
+    const s = DB.settings, on = (x, f) => { const b = app.querySelector(`[data-x=${x}]`); if (b) b.onclick = f; };
+    const keep = () => { s.cid = $('cid').value.trim(); s.secret = $('sec').value.trim(); save(); };
+    $('cid').onchange = $('sec').onchange = keep;
+    on('savek', () => { keep(); toast('Saved'); });
+    on('signout', () => { s.token = s.refresh = s.user = ''; s.expires = 0; save(); render(); });
+    on('signin', async () => { keep(); if (!s.cid || !s.secret) return toast('Add both the Client ID and Client Secret first');
+        const dev = $('dev'); dev.innerHTML = '<div class="note">Asking Trakt for a code…</div>';
+        try { const r = await fetch(T.api + '/oauth/device/code', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ client_id: s.cid }) });
+            if (!r.ok) throw new Error('Trakt said ' + r.status);
+            const d = await r.json(), until = Date.now() + d.expires_in * 1000;
+            dev.innerHTML = `<div class="note">Go to <b>${esc(d.verification_url)}</b> and enter:</div><div class="code">${esc(d.user_code)}</div>
+                <a class="btn olive" href="${esc(d.verification_url)}" target="_blank" rel="noopener">Open Trakt</a><div class="note" id="devs">Waiting for you to approve…</div>`;
+            const poll = async () => { if (!$('devs')) return; if (Date.now() > until) { $('devs').textContent = 'The code ran out. Tap Sign in again.'; return; }
+                const t = await fetch(T.api + '/oauth/device/token', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: d.device_code, client_id: s.cid, client_secret: s.secret }) });
+                if (t.status === 200) { const j = await t.json(); s.token = j.access_token; s.refresh = j.refresh_token; s.expires = (j.created_at + j.expires_in) * 1000; save();
+                    try { const me = await T.req('/users/me', { auth: true }); s.user = me.username; save(); } catch (e) {}
+                    toast('Signed in to Trakt'); render(); return; }
+                if (t.status === 400 || t.status === 429) return setTimeout(poll, (d.interval || 5) * 1000 + (t.status === 429 ? 2000 : 0));
+                $('devs').textContent = t.status === 418 ? 'Sign-in was denied.' : t.status === 410 ? 'The code ran out. Tap Sign in again.' : 'Trakt said ' + t.status + '. Check the Client Secret.'; };
+            setTimeout(poll, (d.interval || 5) * 1000);
+        } catch (e) { dev.innerHTML = `<div class="note">${esc(e.message)}${e.message.includes('fetch') ? ' — Trakt could not be reached.' : ''}</div>`; } });
+}
+
+// a series opened while signed in picks up what's been watched on Trakt
+let lastPull = '';
+const _render = render;
+render = function () { _render(); if (screen.name === 'series' && !screen.build && screen.id !== lastPull) { lastPull = screen.id; const S = DB.shows.find(x => x.id === screen.id); if (S && T.on()) pullShow(S, true).then(ch => { if (ch) _render(); }); } };
+addEventListener('resize', () => { if (mode === 'map' && screen.name === 'series') render(); });
+render();
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+window.__SM = { DB, save, render: () => render(), go };
+})();
+</script>
+</body>
+</html>
