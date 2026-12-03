@@ -63,6 +63,17 @@
     .sh-head h2 { flex: 1; margin: 0; height: 42px; padding-right: 25%; display: flex; align-items: center; justify-content: center; background: var(--bg-1); color: #fff; font: 700 min(.78rem, 3.05vw) Arial, sans-serif; text-transform: uppercase; }
     .win.sp { background: var(--bg-1); }
     .win.sp .body { padding: 0 var(--margin) 20px; }
+    .apg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 6px 0 14px; }
+    .ap { cursor: pointer; text-align: center; }
+    .ap .ap-i { position: relative; border: var(--border-width) solid #000; border-radius: 8px; overflow: hidden; display: grid; place-items: center; }
+    .ap.tall .ap-i { aspect-ratio: 2 / 3; } .ap.sq .ap-i { aspect-ratio: 1; }
+    .ap .ap-i img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .ap .ap-i b { position: relative; font: 800 .7rem Arial, sans-serif; color: #fff; letter-spacing: .5px; }
+    .ap .ap-i b.badge { padding: 3px 6px; background: rgba(0,0,0,.7); border-radius: 4px; }
+    .ap span { display: block; margin-top: 4px; font: 700 .58rem/1.2 Arial, sans-serif; color: rgba(255,255,255,.75); text-transform: uppercase; }
+    .ap.on .ap-i { border-color: #c8910f; box-shadow: 0 0 0 2px #c8910f; } .ap.on span { color: #f0cf6e; }
+    .nh .sqb.art { position: relative; overflow: hidden; padding: 0; }
+    .nh .sqb.art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
     .sp .ldv { display: flex; align-items: center; gap: 12px; height: 26px; margin: 2px 0; font: 700 .95rem Georgia, 'Times New Roman', serif; letter-spacing: .06em; text-transform: uppercase; color: #fff; }
     .sp .ldv::before, .sp .ldv::after { content: ''; flex: 1; height: var(--border-width); background: #000; border-radius: 2px; }
     .sp .views { display: flex; height: 36px; margin-bottom: var(--margin); gap: 0; border: var(--border-width) solid #000; border-radius: var(--card-radius); overflow: hidden; }
@@ -972,10 +983,11 @@ function itArt(S) {                          // the series' art: iTunes has no s
 const traktArt = S => S.trakt ? `https://media.trakt.tv/shows/${S.trakt}/thumb/poster.webp` : '';
 // a Trakt poster that failed is remembered on the series (S.tpx) for 30 days, so it isn't tried, failed and swapped every launch
 const traktMissed = S => S.tpx && Date.now() - S.tpx < 30 * 86400e3;
-const artSrc = S => { const b = traktMissed(S) ? '' : traktArt(S), a = itArt(S); if (!b && itStale(S)) itWant(S); return [b || a, b && a ? a : '']; };
+const artSrc = S => { const pk = S.pick && S.pick.p; if (pk) return pk === 'none' ? ['', ''] : [pk, '']; const b = traktMissed(S) ? '' : traktArt(S), a = itArt(S); if (!b && itStale(S)) itWant(S); return [b || a, b && a ? a : '']; };
 // every series' art is fetched and decoded once, up front, and held here: a card drawn later paints it in the same frame
 const ARTMEM = new Map();
 function warmArt(S) {
+    const pq = S.pick && S.pick.q; if (pq && pq !== 'none' && !ARTMEM.has(pq)) { const pi = new Image(); pi.referrerPolicy = 'no-referrer'; pi.src = pq; ARTMEM.set(pq, pi); }
     Object.values((S.it && S.it.s) || {}).forEach(a => { if (ARTMEM.has(a)) return; const sq = new Image(); sq.referrerPolicy = 'no-referrer'; sq.src = a; ARTMEM.set(a, sq); sq.decode().catch(() => {}); });
     const [src] = artSrc(S); if (!src || ARTMEM.has(src)) return; const im = new Image(); im.referrerPolicy = 'no-referrer'; im.decoding = 'async';
     im.onload = artStatLive;
@@ -988,6 +1000,7 @@ function poster(S, sn) {                    // the Trakt poster first; iTunes (l
 }
 // the square art for season cards: that season's iTunes art (or the series' if iTunes lacks the season) first (looked up now if it hasn't been), the Trakt poster cropped if not
 function sqArt(S, sn) {
+    const pk = S.pick && S.pick.q; if (pk) return pk === 'none' ? '' : `<img src="${esc(pk)}" data-art="${S.id}" data-fb="" alt="" decoding="sync" referrerpolicy="no-referrer" onerror="artFail(this)">`;
     if (itStale(S)) itWant(S, true);
     const a = (sn != null && S.it && S.it.s[sn]) || itArt(S), b = traktMissed(S) ? '' : traktArt(S), src = a || b;
     return src ? `<img src="${esc(src)}" data-art="${S.id}" data-fb="${a && b ? esc(b) : ''}" alt="" decoding="sync" referrerpolicy="no-referrer" onerror="artFail(this)">` : '';
@@ -1033,7 +1046,7 @@ function itGot(S, res) {
         g.yr = Math.min(g.yr, y); if (n && !g.s[n]) g.s[n] = itSize(r.artworkUrl100); });
     const gs = Object.values(groups).sort((a, b) => S.year ? Math.abs(a.yr - S.year) - Math.abs(b.yr - S.year) : a.yr - b.yr);
     const g = gs[0] && (!S.year || gs[0].yr === 9999 || Math.abs(gs[0].yr - S.year) <= 1) ? gs[0] : null;
-    S.it = { at: Date.now(), v: 2, s: g ? g.s : {}, id: g ? g.id : null }; save(); artStatLive();
+    S.it = { at: Date.now(), v: 2, s: g ? g.s : {}, id: g ? g.id : null }; save(); artStatLive(); if (!g && artWinFor === S.id) openArtWin(S);
     if (g && S.seasons.some((x, k) => !g.s[x.n || k + 1])) return g.id;
     itShow(S); return null;
 }
@@ -1043,6 +1056,7 @@ function itSeasons(S, artist, res) {
     save(); itShow(S);
 }
 function itShow(S) {
+    if (artWinFor === S.id) openArtWin(S);
     if (!Object.keys(S.it.s).length) return;
     warmArt(S);
     document.querySelectorAll(`.sqa[data-sq="${S.id}"]`).forEach(q => { q.innerHTML = sqArt(S, +q.dataset.sn); });
@@ -1105,7 +1119,7 @@ function renderView(S) {
             <div class="dd">${open ? (s.eps.length ? s.eps.map((e, ee) => `<div class="it ${e.w ? 'w' : ''} ${!e.w && !aired(e) ? 'soon' : ''} ${nx && nx[0] === k && nx[1] === ee ? 'next' : ''}" data-ep="${k}:${ee}"><div class="bx">${e.w ? ic('check', 10) : ''}</div>
                 <div class="tx"><i>E${pad(ee + 1, s.eps.length)}</i><span>${esc(e.t || 'Episode ' + (ee + 1))}</span>${!e.w && !aired(e) ? `<b>${airDay(e.a)}</b>` : e.w && e.wa ? `<b class="wd">${airDay(e.wa)}</b>` : ''}</div></div>`).join('') : '<div class="note">No episodes yet.</div>') : ''}</div></div>`; }).join('')
         : '<div class="empty">NO SEASONS YET — TAP THE BUILD BUTTON</div>';
-    app.innerHTML = `<div class="fix-top"><div class="nh"><div class="sqb l" data-a="back">${ic('back', 18)}</div><div class="ttl"><span>${esc(S.name)}</span></div><div class="sqb r" data-a="build">${ic('edit', 18)}</div></div>
+    app.innerHTML = `<div class="fix-top"><div class="nh"><div class="sqb l" data-a="back">${ic('back', 18)}</div><div class="ttl"><span>${esc(S.name)}</span></div><div class="sqb r art" data-a="art" aria-label="Artwork" style="background:var(--${S.color})">${sqArt(S, (S.seasons[0] || {}).n || 1)}</div><div class="sqb r" data-a="build">${ic('edit', 18)}</div></div>
         ${topTabs(mode, [['list', 'List', 'var(--color-5)'], ['map', 'Map', 'var(--color-5)']])}</div>
         <div class="page nest tabs">${body}</div>
         <div class="fix-foot"><div class="gt-foot"><div class="gt-add ${nx ? '' : 'off'}" data-a="next">${nx ? `Watched S${pad(S.seasons[nx[0]].n || nx[0] + 1, 10)}·E${pad(nx[1] + 1, 10)}` : S.seasons.some(x => x.eps.some(e => !e.w)) ? 'Next airs ' + airDay(nextAir(S)) : 'All watched'}</div></div></div>`;
@@ -1163,6 +1177,7 @@ document.addEventListener('click', ev => {
     // a series
     if (a === 'back') return go({ name: 'main', tab: 'main' });
     if (a === 'build') return go({ name: 'series', id: S.id, build: true });
+    if (a === 'art') return openArtWin(S);
     if (a === 'done') { const v = $('sname').value.trim(); if (v) S.name = v; save(); return go({ name: 'series', id: S.id }); }
     if (a === 'zclose') { zoom = null; return render(); }
     if (a === 'sw') { const X = DB.shows.find(x => x.id === d.id), nx = X && nextEp(X); if (!nx) return;
@@ -1273,6 +1288,33 @@ function openSortWin() {
         if (d.f) L.filter = d.f;
         if (d.s) { const srt = SORTS.find(x => x[0] === d.s); if (L.sort === d.s) { if (srt[3]) L.desc = !L.desc; } else { L.sort = d.s; L.desc = false; } }
         save(); render(); const top = win.querySelector('.body').scrollTop; openSortWin(); win.querySelector('.body').scrollTop = top; };
+}
+
+// ===== ARTWORK PICKER (the art button in a series' header) =====
+// Every image found for the series: each iTunes season's square art, and Trakt's poster and fanart. One pick for the
+// poster on the list cards (Upcoming, Simple), one for the square on the season cards; Auto leaves it to the usual order.
+let artWinFor = null;
+function openArtWin(S) {
+    artWinFor = S.id; if (itStale(S)) itWant(S, true);
+    const cands = [];
+    Object.entries((S.it && S.it.s) || {}).sort((a, b) => a[0] - b[0]).forEach(([n, u]) => cands.push([u, 'iTunes · Season ' + n]));
+    if (S.trakt) { cands.push([traktArt(S), 'Trakt poster']); cands.push([`https://media.trakt.tv/shows/${S.trakt}/thumb/fanart.webp`, 'Trakt fanart']); }
+    const pk = S.pick || {}, look = itBusy.has(S.id) ? 'Looking up iTunes…' : S.it && !Object.keys(S.it.s).length ? 'Not on iTunes.' : '';
+    const saved = S.pick; delete S.pick; const autoArt = { p: artSrc(S)[0], q: itArt(S) || (traktMissed(S) ? '' : traktArt(S)) }; if (saved) S.pick = saved;
+    const tiles = (k, shape) => [['', 'Auto'], ...cands, ['none', 'Colour only']].map(([u, label]) => {
+        const on = (pk[k] || '') === u;
+        const img = x => `<img src="${esc(x)}" alt="" referrerpolicy="no-referrer" onerror="${u ? "this.closest('.ap').remove()" : 'this.remove()'}">`;
+        const pic = u === 'none' ? '' : u ? img(u) : (autoArt[k] ? img(autoArt[k]) : '') + '<b class="badge">AUTO</b>';
+        return `<div class="ap ${shape} ${on ? 'on' : ''}" data-k="${k}" data-u="${esc(u)}"><div class="ap-i" style="background:var(--${S.color})">${pic}</div><span>${esc(label)}</span></div>`; }).join('');
+    win.className = 'win sp on';
+    win.innerHTML = `<div class="sh-head"><div class="bk" data-x="back">Back</div><h2>Artwork</h2></div><div class="body">
+        ${look ? `<div class="note">${look}</div>` : ''}
+        <div class="ldv">Card poster</div><div class="note">On the Upcoming and Simple cards.</div><div class="apg">${tiles('p', 'tall')}</div>
+        <div class="ldv">Season square</div><div class="note">On this series' season cards. Auto gives each season its own.</div><div class="apg">${tiles('q', 'sq')}</div></div>`;
+    win.onclick = ev => { const el = ev.target.closest('[data-x],[data-k]'); if (!el) return;
+        if (el.dataset.x === 'back') { artWinFor = null; win.className = 'win'; closeWin(); return render(); }
+        const k = el.dataset.k, u = el.dataset.u; S.pick = { ...(S.pick || {}), [k]: u || undefined }; if (!S.pick.p && !S.pick.q) delete S.pick;
+        save(); warmArt(S); const top = win.querySelector('.body').scrollTop; openArtWin(S); win.querySelector('.body').scrollTop = top; };
 }
 
 // ===== MORE (from a series card's actions) =====
