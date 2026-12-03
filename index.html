@@ -957,6 +957,7 @@ function poster(S, sn) {
     return src ? `<img src="${esc(src)}" data-art="${S.id}" data-sn="${sn}" data-fb="${a && b ? esc(b) : ''}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onload="this.classList.add('on')" onerror="artFail(this)">` : '';
 }
 function artFail(img) { const fb = img.dataset.fb; if (fb) { img.dataset.fb = ''; img.src = fb; } else img.remove(); }
+window.artFail = artFail;   // called from the images' own onerror
 function itWant(S) { if (itBusy.has(S.id)) return; itBusy.add(S.id); itQ.push(S.id); if (!itTimer) itNext(); }
 function itNext() {
     const id = itQ.shift(); if (!id) { itTimer = 0; return; }
