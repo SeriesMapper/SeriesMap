@@ -99,6 +99,31 @@
     .field .cl svg * { pointer-events: none; }
     .field .cl.big { z-index: 2; }
     .field .cl.big .sz, .field .cl.big .sz * { pointer-events: all; }   /* grown: its seasons can be tapped open */
+    /* simple cards, after Pod Tracer's */
+    .simple { --panel: #fff; --unread: #e3e3e3; --ink: #1e1e1e; --muted: #6b7280; }
+    .oc { position: relative; display: flex; margin-bottom: var(--margin); background: var(--panel); color: var(--ink); border-radius: 8px; overflow: hidden; cursor: pointer; }
+    .oc::after { content: ''; position: absolute; inset: 0; z-index: 3; pointer-events: none; border: 3px solid #000; border-radius: 8px; }
+    .oc .ell { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .v5 { height: 45px; flex-direction: row; }
+    .v5 .art-sec { flex: none; align-self: stretch; width: 45px; border-right: 3px solid #000; display: flex; align-items: center; justify-content: center; padding-left: 3px; }
+    .v5 .art-sec b { font: 800 17px var(--sans); color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.4); }
+    .v5 .bd { flex: 1; min-width: 0; display: grid; grid-template-rows: auto 1fr auto; padding: 4px 8px 4px 9px; line-height: 1.1; }
+    .v5 .bd > .et { align-self: center; }
+    .v5 .k { font: 700 .6rem/1.1 Arial, sans-serif; letter-spacing: .6px; text-transform: uppercase; color: var(--muted); }
+    .v5 .mt { font: 700 .6rem/1.1 Arial, sans-serif; letter-spacing: .6px; text-transform: uppercase; color: var(--muted); }
+    .v5 .et { font: 700 .8rem/1.1 Georgia, serif; color: var(--ink); }
+    .v5 .et.cu-say { font-style: italic; color: rgba(30,30,30,.72); }
+    .v5 .cks { flex: none; width: 45px; padding: 0 3px 0 0; border-left: 3px solid #000; display: grid; place-items: center;
+        background: linear-gradient(to top, var(--cloth) calc(3px + (100% - 6px) * var(--f, 0)), var(--unread) 0); background-origin: border-box; }
+    .v5 .rnd { width: 24px; height: 24px; padding: 0; box-sizing: border-box; display: grid; place-items: center; border: 3px solid #000; border-radius: 50%; background: var(--panel); color: var(--ink); cursor: pointer; }
+    .v5 .rnd.fresh { color: #2f8a45; }
+    .v5 .ck { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 3.6; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+    .v5 .cks.gold { background: var(--cloth); cursor: default; }
+    .v5 .cks.gold .rnd { background: #000; border: 2px solid #fff; color: #f0cf6e; cursor: default; }
+    .v5 .cks.gold .ck2 { width: 17px; height: 17px; stroke-width: 1.8; color: #fff; }
+    .simple .list-divider { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 4px; }
+    .simple .list-divider::before, .simple .list-divider::after { content: ''; flex: 1; height: 3px; background: #000; border-radius: 2px; }
+    .simple .list-divider span { font: 600 .9rem Georgia, serif; text-transform: uppercase; letter-spacing: .5px; color: #fff; }
     /* rings view */
     .ringgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--margin); }
     .rt { position: relative; padding: 8px 4px 6px; text-align: center; background: var(--bg-2); border: var(--border-width) solid #000; border-radius: var(--card-radius); cursor: pointer; }
@@ -690,7 +715,7 @@ const SORTS = [
     ['left', 'Episodes left', 'Fewest aired episodes left first', 'Most aired episodes left first', (a, b) => leftOf(a) - leftOf(b)],
     ['airs', 'Next airing', 'Soonest new episode first; none last', 'Latest new episode first; none last', null],
     ['year', 'Year', 'Oldest first; no year last', 'Newest first; no year last', null]];
-const VIEWS = [['cards', 'Cards'], ['compact', 'Compact'], ['rings', 'Rings'], ['clusters', 'Clusters']];
+const VIEWS = [['cards', 'Cards'], ['simple', 'Simple'], ['compact', 'Compact'], ['rings', 'Rings'], ['clusters', 'Clusters']];
 // ----- the Clusters view: every series' map, all the same size, fitted together on the page -----
 // A honeycomb: rows of maps, every other row shifted half a step, so each sits in the nook of the row above with
 // the same small gap all round. As many across as suits the width (about 140px each); in the order picked.
@@ -813,7 +838,7 @@ function fillClusters() {
 }
 // the card's one line has room only for short names
 const SHORT = { all: 'All', watching: 'Watching', fresh: 'Unstarted', caught: 'Caught up', done: 'Complete',
-    clusters: 'Clusters', manual: 'Manual', name: 'Name', recent: 'Recent', added: 'Added', progress: 'Progress', left: 'Left', airs: 'Airing', year: 'Year' };
+    clusters: 'Clusters', simple: 'Simple', manual: 'Manual', name: 'Name', recent: 'Recent', added: 'Added', progress: 'Progress', left: 'Left', airs: 'Airing', year: 'Year' };
 function libList() {
     const L = LIB(), f = L.filter, srt = SORTS.find(x => x[0] === L.sort) || SORTS[0];
     let list = DB.shows.filter(S => (!q || S.name.toLowerCase().includes(q.toLowerCase())) && (f === 'all' || stateOf(S) === f));
@@ -853,6 +878,7 @@ function renderMain() {
                 <circle cx="${C}" cy="${C}" r="27" fill="${done ? 'var(--gold)' : 'var(--c)'}" stroke="#000" stroke-width="3"/><text x="${C}" y="${C}" dy=".36em" text-anchor="middle" font-size="26" font-weight="800" fill="#fff">${S.seasons.length}</text></svg>
                 <div class="rn">${esc(S.name)}</div><div class="rc">${done ? 'COMPLETE' : pad(w, n) + ' / ' + n}</div></div>`; };
         body = !DB.shows.length ? '<div class="empty">NOTHING HERE YET — TAP ADD NEW</div>' : !list.length ? '<div class="empty">NO SERIES MATCH</div>'
+            : L.view === 'simple' ? simpleCards(list)
             : L.view === 'clusters' ? `<div class="fieldbox" id="fieldslot"></div>`
             : L.view === 'rings' ? `<div class="ringgrid">${list.map(tile).join('')}</div>` : `<div class="${L.view === 'compact' ? 'compact' : ''}">${list.map(card).join('')}</div>`;
     } else if (tab === 'data') body = dataPage();
@@ -871,7 +897,7 @@ function renderMain() {
     drawZoom(big && DB.shows.find(x => x.id === big)); drawNextBox(false);
     app.querySelectorAll('.nest-card').forEach(swipe);
     if (document.querySelector('.cl[data-fill]')) fillClusters();
-    app.querySelectorAll('.rt').forEach(el => el.addEventListener('contextmenu', e => { e.preventDefault(); openMore(DB.shows.find(x => x.id === el.dataset.tile)); }));
+    app.querySelectorAll('.rt, .oc').forEach(el => el.addEventListener('contextmenu', e => { e.preventDefault(); openMore(DB.shows.find(x => x.id === el.dataset.tile)); }));
 }
 // swipe a series card sideways for its actions (like a nest card); a long press works too
 function swipe(el) {
@@ -880,6 +906,31 @@ function swipe(el) {
     el.addEventListener('touchmove', e => { if (x0 === null || done) return; const dx = e.touches[0].clientX - x0, dy = Math.abs(e.touches[0].clientY - y0);
         if (Math.abs(dx) > 45 && dy < Math.abs(dx) * .3) { done = true; acting = acting === el.dataset.card ? null : el.dataset.card; sure = null; renderMain(); } }, { passive: true });
     el.addEventListener('contextmenu', e => { e.preventDefault(); acting = el.dataset.card; sure = null; renderMain(); });
+}
+
+// ----- Simple cards, as Pod Tracer has them -----
+// One 45px card per series: a colour square with its seasons on the left; the series name, the next episode's title
+// and a line of details in the middle; on the right a square that fills from the bottom in the series' colour as you
+// watch, with a round check that marks the next episode watched. Series with something to watch come first; then
+// Caught Up (all aired watched, more to come: a gold check) and Completed (every episode: a gold and white double check).
+const CHK = '<svg class="ck" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+const CHK2 = '<svg class="ck ck2" viewBox="0 0 24 24"><path d="M2.6 12.6l3.9 3.9L14.6 8.2" stroke="#f0cf6e"/><path d="M8.4 12.6l3.9 3.9L20.4 8.2" stroke="rgba(0,0,0,.4)" transform="translate(-.8 .8)"/><path d="M8.4 12.6l3.9 3.9L20.4 8.2"/></svg>';
+// the fill: a sliver as soon as anything's watched, nearly full only near the end
+const fillHeight = f => f <= 0 ? 0 : f >= 1 ? 1 : f <= .01 ? f / .01 * .03 : f >= .95 ? .9 + (f - .95) / .05 * .1 : .03 + (f - .01) / .94 * .87;
+const ago = t => { const d = Math.floor((Date.now() - t) / 86400e3); return d < 1 ? 'TODAY' : d < 30 ? d + 'D AGO' : d < 365 ? Math.floor(d / 30) + 'MO AGO' : Math.floor(d / 365) + 'Y AGO'; };
+function simpleCards(list) {
+    const card = S => { const n = total(S), w = seen(S), nx = nextEp(S), left = leftOf(S), lw = lastWatched(S);
+        const art = `<span class="art-sec" style="background:var(--${S.color})"><b>${S.seasons.length}</b></span>`;
+        if (nx) { const s = S.seasons[nx[0]], ep = s.eps[nx[1]], fresh = ep.a && Date.now() - Date.parse(ep.a) < 14 * 86400e3;   // aired in the last two weeks: a green check
+            return `<div class="oc v5" data-open="${S.id}" data-tile="${S.id}" style="--cloth:var(--${S.color})">${art}
+                <div class="bd"><span class="k ell">${esc(S.name)}</span><span class="et ell">${esc(ep.t || 'Episode ' + (nx[1] + 1))}</span><span class="mt ell">S${pad(s.n || nx[0] + 1, 10)} · E${pad(nx[1] + 1, 10)}${ep.a && ep.a.slice(0, 4) !== '1970' ? ' · ' + airDay(ep.a) : ''} · ${w}/${n} (${left})</span></div>
+                <span class="cks" style="--f:${fillHeight(n ? w / n : 0).toFixed(4)}"><button type="button" class="rnd ${fresh ? 'fresh' : ''}" data-a="sw" data-id="${S.id}" aria-label="Mark watched">${CHK}</button></span></div>`; }
+        const done = n && w === n, say = done ? 'Completed' : 'Coming soon…';
+        return `<div class="oc v5 cu" data-open="${S.id}" data-tile="${S.id}" style="--cloth:var(--${S.color})">${art}
+            <div class="bd"><span class="k ell">${esc(S.name)}</span><span class="et ell cu-say">${say}</span><span class="mt ell">${done ? 'Complete' : 'Caught up · next airs ' + airDay(nextAir(S))} · ${w}/${n} (0)${lw ? ' · ' + ago(lw) : ''}</span></div>
+            <span class="cks gold" aria-label="${done ? 'Every episode watched' : 'Caught up'}"><span class="rnd">${done ? CHK2 : CHK}</span></span></div>`; };
+    const go = list.filter(S => nextEp(S)), rest = list.filter(S => !nextEp(S)), cu = rest.filter(S => !(total(S) && seen(S) === total(S))), fin = rest.filter(S => total(S) && seen(S) === total(S));
+    return `<div class="simple">${go.map(card).join('')}${cu.length ? '<div class="list-divider"><span>Caught Up</span></div>' + cu.map(card).join('') : ''}${fin.length ? '<div class="list-divider"><span>Completed</span></div>' + fin.map(card).join('') : ''}</div>`;
 }
 
 // ----- a series: view -----
@@ -959,6 +1010,8 @@ document.addEventListener('click', ev => {
     if (a === 'build') return go({ name: 'series', id: S.id, build: true });
     if (a === 'done') { const v = $('sname').value.trim(); if (v) S.name = v; save(); return go({ name: 'series', id: S.id }); }
     if (a === 'zclose') { zoom = null; return render(); }
+    if (a === 'sw') { const X = DB.shows.find(x => x.id === d.id), nx = X && nextEp(X); if (!nx) return;
+        tick(X, nx[0], nx[1], true); toast('Watched ' + X.name + ' S' + (X.seasons[nx[0]].n || nx[0] + 1) + '·E' + (nx[1] + 1)); return render(); }
     if (a === 'bwatch') { const nx = S && nextEp(S); if (!nx) return; tick(S, nx[0], nx[1], true); toast('Watched S' + (S.seasons[nx[0]].n || nx[0] + 1) + '·E' + (nx[1] + 1));
         const g = app.querySelector(`.cl[data-open="${S.id}"]`), d = drawShow(view(S), 0, true); CLCACHE.set(S.id, { key: clKey(S), g: d.g });
         if (g) g.innerHTML = svgOf(d.g); FIELD.keys.set(S.id, clKey(S)); return drawNextBox(false); }
