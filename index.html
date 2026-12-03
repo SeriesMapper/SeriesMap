@@ -585,9 +585,14 @@ function swipe(el) {
 }
 
 // ----- a series: view -----
+// a Trakt series saved before air dates were kept: its episodes would draw as aired, then change once the dates
+// arrive, so it waits for them instead (unless Trakt can't be reached)
+const noDates = new Set();
+const needsDates = S => !!(S.trakt && T.ok() && !noDates.has(S.id) && S.seasons.some(s => s.eps.some(e => e.a === undefined)));
 function renderView(S) {
     const nx = nextEp(S); let body;
-    if (mode === 'map') {
+    if (needsDates(S)) body = '<div class="empty">LOADING EPISODES…</div>';
+    else if (mode === 'map') {
         const V = view(S);
         body = V.seasons.length ? `<div class="mapbox">${drawShow(V, 0)}</div>` : '<div class="empty">NO EPISODES YET — TAP THE BUILD BUTTON</div>';
     } else body = S.seasons.length ? S.seasons.map((s, k) => { const c = s.eps.filter(e => e.w).length, all = s.eps.length && c === s.eps.length, open = openS.has(k);
@@ -765,6 +770,8 @@ async function refreshShow(S) {
     const fresh = await T.seasons(S.trakt); let added = 0;
     fresh.forEach(fs => { let s = S.seasons.find(x => x.n === fs.n); if (!s) { S.seasons.push(fs); added += fs.eps.length; return; }
         fs.eps.forEach((fe, k) => { if (s.eps[k]) { s.eps[k].t = fe.t || s.eps[k].t; s.eps[k].n = fe.n; s.eps[k].a = fe.a; } else { s.eps.push(fe); added++; } }); });
+    // episodes Trakt doesn't list (added here by hand) count as aired
+    S.seasons.forEach(s => s.eps.forEach(e => { if (e.a === undefined) e.a = '1970-01-01T00:00:00Z'; }));
     S.seasons.sort((a, b) => a.n - b.n); S.checked = Date.now(); save(); return added;
 }
 
@@ -824,10 +831,15 @@ let lastPull = '';
 const _render = render;
 render = function () { _render(); if (screen.name === 'series' && !screen.build && screen.id !== lastPull) { lastPull = screen.id; const S = DB.shows.find(x => x.id === screen.id);
     // a Trakt series checks for new episodes and air dates at most twice a day, then picks up what's been watched
-    if (S && S.trakt && T.ok() && (!S.checked || Date.now() - S.checked > 12 * 3600e3)) refreshShow(S).then(() => _render()).catch(() => {});
+    if (S && S.trakt && T.ok() && (needsDates(S) || !S.checked || Date.now() - S.checked > 12 * 3600e3)) datesFor(S).then(() => _render());
     if (S && T.on()) pullShow(S, true).then(ch => { if (ch) _render(); }); } };
+// one refresh at a time per series; a failure leaves it drawn as it is
+const busy = new Map();
+const datesFor = S => busy.get(S.id) || (busy.set(S.id, refreshShow(S).catch(() => { noDates.add(S.id); }).finally(() => busy.delete(S.id))), busy.get(S.id));
 addEventListener('resize', () => { if (mode === 'map' && screen.name === 'series') render(); });
 render();
+// series saved before air dates were kept get theirs quietly, one after another, so they're ready when opened
+(async () => { for (const S of DB.shows.slice()) if (needsDates(S)) await datesFor(S); })();
 T.finish();
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 window.__SM = { DB, save, render: () => render(), go };
