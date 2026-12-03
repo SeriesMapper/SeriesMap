@@ -65,6 +65,8 @@
     .win.sp .body { padding: 0 var(--margin) 20px; }
     .apg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 6px 0 14px; }
     .ap { cursor: pointer; text-align: center; }
+    .aph { margin: 4px 2px 0; font: 800 .62rem Arial, sans-serif; letter-spacing: 1px; text-transform: uppercase; color: rgba(255,255,255,.6); }
+    .ap .ap-i img[src*="/logo."], .ap .ap-i img[src*="/clearart."], .ap .ap-i img[src*="/banner."] { object-fit: contain; }
     .ap .ap-i { position: relative; border: var(--border-width) solid #000; border-radius: 8px; overflow: hidden; display: grid; place-items: center; }
     .ap.tall .ap-i { aspect-ratio: 2 / 3; } .ap.sq .ap-i { aspect-ratio: 1; }
     .ap .ap-i img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -74,6 +76,7 @@
     .ap.on .ap-i { border-color: #c8910f; box-shadow: 0 0 0 2px #c8910f; } .ap.on span { color: #f0cf6e; }
     .nh .sqb.art { position: relative; overflow: hidden; padding: 0; }
     .nh .sqb.art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .lc .sqa img[src*="/logo."], .lc .sqa img[src*="/clearart."], .lc .sqa img[src*="/banner."], .oc.v5 .art-sec img[src*="/logo."], .oc.v5 .art-sec img[src*="/clearart."], .oc.v5 .art-sec img[src*="/banner."] { object-fit: contain; }
     .sp .ldv { display: flex; align-items: center; gap: 12px; height: 26px; margin: 2px 0; font: 700 .95rem Georgia, 'Times New Roman', serif; letter-spacing: .06em; text-transform: uppercase; color: #fff; }
     .sp .ldv::before, .sp .ldv::after { content: ''; flex: 1; height: var(--border-width); background: #000; border-radius: 2px; }
     .sp .views { display: flex; height: 36px; margin-bottom: var(--margin); gap: 0; border: var(--border-width) solid #000; border-radius: var(--card-radius); overflow: hidden; }
@@ -1011,6 +1014,7 @@ function artFail(img) {
     const fb = img.dataset.fb; if (fb) { img.dataset.fb = ''; img.src = fb; } else img.remove();
 }
 window.artFail = artFail;   // called from the images' own onerror
+const itFull = new Set();      // series the picker wants every iTunes image for (the show's own listing, not just the search)
 function itWant(S, first) { if (itBusy.has(S.id)) { if (first && itQ.includes(S.id)) { itQ.splice(itQ.indexOf(S.id), 1); itQ.unshift(S.id); } return; } itBusy.add(S.id); first ? itQ.unshift(S.id) : itQ.push(S.id); if (!itTimer) itNext(); }
 // an iTunes season's number from its title: "Show, Season 3", "Series 2", "Staffel 4", "Show 4", or just "Show" (season 1);
 // box sets, specials and the like give none and are skipped
@@ -1031,7 +1035,7 @@ function itNext() {
     const done = r => { delete window[cb]; tag.remove();
         if (r && !job.artist) { const more = itGot(S, r.results || []); if (more) { itQ.unshift({ id, artist: more }); return artStatLive(); } }   // step 2: every season
         else if (r && job.artist) itSeasons(S, job.artist, r.results || []);
-        itBusy.delete(id); if (!itBusy.size) itNow = ''; artStatLive(); };
+        itBusy.delete(id); if (!itBusy.size) itNow = ''; artStatLive(); if (artWinFor === id) openArtWin(S); };
     window[cb] = done; tag.onerror = () => done(null); setTimeout(() => window[cb] && done(null), 15000);
     tag.src = job.artist ? `https://itunes.apple.com/lookup?id=${job.artist}&entity=tvSeason&limit=200&country=US&callback=${cb}`
         : `https://itunes.apple.com/search?term=${encodeURIComponent(S.name)}&media=tvShow&entity=tvSeason&limit=200&country=US&callback=${cb}`;
@@ -1041,19 +1045,20 @@ function itNext() {
 // and gives what seasons it happened to list; if any of the series' seasons is missing, step 2 looks up the show itself
 function itGot(S, res) {
     const want = normName(S.name), groups = {};
-    res.forEach(r => { if (!r.artworkUrl100 || normName(r.artistName) !== want) return; const g = groups[r.artistId] = groups[r.artistId] || { id: r.artistId, yr: 9999, s: {} };
+    res.forEach(r => { if (!r.artworkUrl100 || normName(r.artistName) !== want) return; const g = groups[r.artistId] = groups[r.artistId] || { id: r.artistId, yr: 9999, s: {}, all: [] };
         const n = itSeasonNo(r.collectionName, r.artistName), y = +(r.releaseDate || '').slice(0, 4) || 9999;
-        g.yr = Math.min(g.yr, y); if (n && !g.s[n]) g.s[n] = itSize(r.artworkUrl100); });
+        g.yr = Math.min(g.yr, y); const u = itSize(r.artworkUrl100); if (n && !g.s[n]) g.s[n] = u; if (!g.all.some(a => a[1] === u)) g.all.push([n || 0, u, r.collectionName || '']); });
     const gs = Object.values(groups).sort((a, b) => S.year ? Math.abs(a.yr - S.year) - Math.abs(b.yr - S.year) : a.yr - b.yr);
     const g = gs[0] && (!S.year || gs[0].yr === 9999 || Math.abs(gs[0].yr - S.year) <= 1) ? gs[0] : null;
-    S.it = { at: Date.now(), v: 2, s: g ? g.s : {}, id: g ? g.id : null }; save(); artStatLive(); if (!g && artWinFor === S.id) openArtWin(S);
-    if (g && S.seasons.some((x, k) => !g.s[x.n || k + 1])) return g.id;
+    S.it = { at: Date.now(), v: 2, s: g ? g.s : {}, id: g ? g.id : null, all: g ? g.all : [] }; save(); artStatLive(); if (!g && artWinFor === S.id) openArtWin(S);
+    if (g && (itFull.has(S.id) || S.seasons.some((x, k) => !g.s[x.n || k + 1]))) { itFull.delete(S.id); return g.id; }
+    itFull.delete(S.id);
     itShow(S); return null;
 }
 function itSeasons(S, artist, res) {
     res.forEach(r => { if (r.wrapperType !== 'collection' || !r.artworkUrl100) return; const n = itSeasonNo(r.collectionName, r.artistName || S.name);
-        if (n && !S.it.s[n]) S.it.s[n] = itSize(r.artworkUrl100); });
-    save(); itShow(S);
+        const u = itSize(r.artworkUrl100), all = S.it.all = S.it.all || []; if (n && !S.it.s[n]) S.it.s[n] = u; if (!all.some(a => a[1] === u)) all.push([n || 0, u, r.collectionName || '']); });
+    S.it.full = 1; save(); itShow(S);
 }
 function itShow(S) {
     if (artWinFor === S.id) openArtWin(S);
@@ -1295,22 +1300,32 @@ function openSortWin() {
 // poster on the list cards (Upcoming, Simple), one for the square on the season cards; Auto leaves it to the usual order.
 let artWinFor = null;
 function openArtWin(S) {
-    artWinFor = S.id; if (itStale(S)) itWant(S, true);
-    const cands = [];
-    Object.entries((S.it && S.it.s) || {}).sort((a, b) => a[0] - b[0]).forEach(([n, u]) => cands.push([u, 'iTunes · Season ' + n]));
-    if (S.trakt) { cands.push([traktArt(S), 'Trakt poster']); cands.push([`https://media.trakt.tv/shows/${S.trakt}/thumb/fanart.webp`, 'Trakt fanart']); }
+    artWinFor = S.id;
+    if (itStale(S) || (S.it && S.it.id && !S.it.full)) { if (!itBusy.has(S.id)) { itFull.add(S.id); if (S.it) S.it.v = 0; } itWant(S, true); }
+    // Trakt's season ids, once, for its season posters
+    if (S.trakt && T.ok() && !S.tsid && !openArtWin.busy) { openArtWin.busy = 1; T.req('/shows/' + S.trakt + '/seasons').then(r => { S.tsid = {}; (r || []).forEach(x => { if (x.number > 0) S.tsid[x.number] = x.ids.trakt; }); save(); })
+        .catch(() => { S.tsid = {}; }).finally(() => { openArtWin.busy = 0; if (artWinFor === S.id) openArtWin(S); }); }
+    const groupsC = [], it = [], ts = [], tw = [];
+    ((S.it && S.it.all) || Object.entries((S.it && S.it.s) || {}).map(([n, u]) => [+n, u, ''])).slice().sort((a, b) => (a[0] || 99) - (b[0] || 99))
+        .forEach(([n, u, t]) => { const rest = t.replace(new RegExp('^' + S.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '[,:\\s-]*', 'i'), '').trim(); it.push([u, rest || (n ? 'Season ' + n : 'Other')]); });
+    Object.entries(S.tsid || {}).sort((a, b) => a[0] - b[0]).forEach(([n, id]) => ts.push([`https://media.trakt.tv/seasons/${id}/thumb/poster.webp`, 'Season ' + n]));
+    if (S.trakt) [['poster', 'thumb', 'Poster'], ['fanart', 'thumb', 'Fanart'], ['thumb', 'thumb', 'Thumb'], ['banner', 'medium', 'Banner'], ['logo', 'medium', 'Logo'], ['clearart', 'medium', 'Clear art']]
+        .forEach(([slot, size, l]) => tw.push([`https://media.trakt.tv/shows/${S.trakt}/${size}/${slot}.webp`, l]));
+    if (it.length) groupsC.push(['iTunes', it]); if (ts.length) groupsC.push(['Trakt seasons', ts]); if (tw.length) groupsC.push(['Trakt show', tw]);
+    const cands = groupsC.flatMap(g => g[1]);
     const pk = S.pick || {}, look = itBusy.has(S.id) ? 'Looking up iTunes…' : S.it && !Object.keys(S.it.s).length ? 'Not on iTunes.' : '';
     const saved = S.pick; delete S.pick; const autoArt = { p: artSrc(S)[0], q: itArt(S) || (traktMissed(S) ? '' : traktArt(S)) }; if (saved) S.pick = saved;
-    const tiles = (k, shape) => [['', 'Auto'], ...cands, ['none', 'Colour only']].map(([u, label]) => {
-        const on = (pk[k] || '') === u;
+    const tile = (k, shape, u, label) => { const on = (pk[k] || '') === u;
         const img = x => `<img src="${esc(x)}" alt="" referrerpolicy="no-referrer" onerror="${u ? "this.closest('.ap').remove()" : 'this.remove()'}">`;
         const pic = u === 'none' ? '' : u ? img(u) : (autoArt[k] ? img(autoArt[k]) : '') + '<b class="badge">AUTO</b>';
-        return `<div class="ap ${shape} ${on ? 'on' : ''}" data-k="${k}" data-u="${esc(u)}"><div class="ap-i" style="background:var(--${S.color})">${pic}</div><span>${esc(label)}</span></div>`; }).join('');
+        return `<div class="ap ${shape} ${on ? 'on' : ''}" data-k="${k}" data-u="${esc(u)}"><div class="ap-i" style="background:var(--${S.color})">${pic}</div><span>${esc(label)}</span></div>`; };
+    const tiles = (k, shape) => `<div class="apg">${tile(k, shape, '', 'Auto')}${tile(k, shape, 'none', 'Colour only')}</div>`
+        + groupsC.map(([g, list]) => `<div class="aph">${g} · ${list.length}</div><div class="apg">${list.map(([u, l]) => tile(k, shape, u, l)).join('')}</div>`).join('');
     win.className = 'win sp on';
     win.innerHTML = `<div class="sh-head"><div class="bk" data-x="back">Back</div><h2>Artwork</h2></div><div class="body">
         ${look ? `<div class="note">${look}</div>` : ''}
-        <div class="ldv">Card poster</div><div class="note">On the Upcoming and Simple cards.</div><div class="apg">${tiles('p', 'tall')}</div>
-        <div class="ldv">Season square</div><div class="note">On this series' season cards. Auto gives each season its own.</div><div class="apg">${tiles('q', 'sq')}</div></div>`;
+        <div class="ldv">Card poster</div><div class="note">On the Upcoming and Simple cards.</div>${tiles('p', 'tall')}
+        <div class="ldv">Season square</div><div class="note">On this series' season cards. Auto gives each season its own.</div>${tiles('q', 'sq')}</div>`;
     win.onclick = ev => { const el = ev.target.closest('[data-x],[data-k]'); if (!el) return;
         if (el.dataset.x === 'back') { artWinFor = null; win.className = 'win'; closeWin(); return render(); }
         const k = el.dataset.k, u = el.dataset.u; S.pick = { ...(S.pick || {}), [k]: u || undefined }; if (!S.pick.p && !S.pick.q) delete S.pick;
