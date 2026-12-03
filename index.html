@@ -132,17 +132,21 @@
     .v5 .art-sec b.se { font: 800 .62rem/1.15 Arial, sans-serif; text-align: center; }
     .v5 .cks.un { background: var(--unread); font: 800 .72rem Arial, sans-serif; color: var(--ink); cursor: default; }
     /* list cards: a real black outline with the squares inside it, so no colour shows past the rounded ends */
-    .oc.v5 { height: 58px; border: 3px solid #000; border-radius: 10px; background: #000; gap: 3px; }
+    .oc.v5 { height: 66px; border: 3px solid #000; border-radius: 10px; background: #000; gap: 3px; }
     .oc.v5::after { display: none; }
     .oc.v5 .art-sec, .oc.v5 .cks { width: 52px; border: 0; padding: 0; }
+    .oc.v5 .art-sec, .oc.v5 .cks { width: 40px; }   /* poster shaped: 2:3 of the card's inner height; the right square matches */
     .oc.v5 .cks:not(.un):not(.gold) { background: linear-gradient(to top, var(--cloth) calc(100% * var(--f, 0)), var(--unread) 0); }
     .oc.v5 .bd { background: var(--panel); padding: 6px 10px; }
     .oc.v5 .art-sec { position: relative; overflow: hidden; }
-    .oc.v5 .art-sec img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 20%; background: inherit; opacity: 0; transition: opacity .2s; }
+    .oc.v5 .art-sec img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center; background: inherit; opacity: 0; transition: opacity .2s; }
     .oc.v5 .art-sec img.on { opacity: 1; }
     .oc.v5 .art-sec b.se { font-size: .78rem; }
     .oc.v5 .et { font-size: .92rem; }
-    .oc.v5 .cks.un { font-size: .85rem; }
+    .oc.v5 .cks.un { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; line-height: 1; }
+    .oc.v5 .cks.un .un-n { font: 800 1.2rem/1 Arial, sans-serif; }
+    .oc.v5 .cks.un .un-u { font: 800 .5rem/1 Arial, sans-serif; letter-spacing: .3px; color: var(--muted); }
+    .oc.v5 .cks.un.tba { font: 800 .75rem Arial, sans-serif; }
     .oc.v5 .rnd { width: 28px; height: 28px; }
     /* rings view */
     .ringgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--margin); }
@@ -939,7 +943,7 @@ const CHK2 = '<svg class="ck ck2" viewBox="0 0 24 24"><path d="M2.6 12.6l3.9 3.9
 // the fill: a sliver as soon as anything's watched, nearly full only near the end
 const fillHeight = f => f <= 0 ? 0 : f >= 1 ? 1 : f <= .01 ? f / .01 * .03 : f >= .95 ? .9 + (f - .95) / .05 * .1 : .03 + (f - .01) / .94 * .87;
 const ago = t => { const d = Math.floor((Date.now() - t) / 86400e3); return d < 1 ? 'TODAY' : d < 30 ? d + 'D AGO' : d < 365 ? Math.floor(d / 30) + 'MO AGO' : Math.floor(d / 365) + 'Y AGO'; };
-// ----- artwork: square iTunes series art first, the Trakt poster if iTunes has none, else the colour square -----
+// ----- artwork: the Trakt poster first, iTunes series art if Trakt has none, else the colour square -----
 // iTunes is searched once per series by name (JSONP: the Search API allows ~20 calls a minute, so one every 3.2s),
 // and what it finds is kept on the series as S.it = { at, s: { seasonNumber: artURL } }. A miss is kept too, and tried
 // again after 30 days (a new season may have reached the store).
@@ -951,12 +955,17 @@ function itArt(S) {                          // the series' art: iTunes has no s
     const m = S.it && S.it.s; if (!m) return ''; const ks = Object.keys(m).map(Number).sort((a, b) => a - b); return ks.length ? m[ks[0]] : '';
 }
 const traktArt = S => S.trakt ? `https://media.trakt.tv/shows/${S.trakt}/thumb/poster.webp` : '';
-function poster(S, sn) {
-    if (itStale(S)) itWant(S);
-    const a = itArt(S), b = traktArt(S), src = a || b;
-    return src ? `<img src="${esc(src)}" data-art="${S.id}" data-sn="${sn}" data-fb="${a && b ? esc(b) : ''}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onload="this.classList.add('on')" onerror="artFail(this)">` : '';
+const traktMiss = new Set();                 // series whose Trakt poster failed this session
+function poster(S, sn) {                    // the Trakt poster first; iTunes (looked up only once Trakt has none) as backup
+    const b = traktMiss.has(S.id) ? '' : traktArt(S), a = itArt(S), src = b || a;
+    if (!b && itStale(S)) itWant(S);
+    return src ? `<img src="${esc(src)}" data-art="${S.id}" data-sn="${sn}" data-fb="${b && a ? esc(a) : ''}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onload="this.classList.add('on')" onerror="artFail(this)">` : '';
 }
-function artFail(img) { const fb = img.dataset.fb; if (fb) { img.dataset.fb = ''; img.src = fb; } else img.remove(); }
+function artFail(img) {
+    const id = img.dataset.art, S = DB.shows.find(x => x.id === id);
+    if (S && img.src.includes('media.trakt.tv')) { traktMiss.add(id); if (itStale(S)) itWant(S); }
+    const fb = img.dataset.fb; if (fb) { img.dataset.fb = ''; img.src = fb; } else img.remove();
+}
 window.artFail = artFail;   // called from the images' own onerror
 function itWant(S) { if (itBusy.has(S.id)) return; itBusy.add(S.id); itQ.push(S.id); if (!itTimer) itNext(); }
 function itNext() {
@@ -978,7 +987,6 @@ function itGot(S, res) {
     const g = gs[0] && (!S.year || gs[0].yr === 9999 || Math.abs(gs[0].yr - S.year) <= 1) ? gs[0] : null;
     S.it = { at: Date.now(), s: g ? g.s : {} }; save();
     if (!g) return;
-    document.querySelectorAll(`img[data-art="${S.id}"]`).forEach(img => { const a = itArt(S); if (a && img.getAttribute('src') !== a) { img.dataset.fb = traktArt(S); img.src = a; } });
     document.querySelectorAll(`.art-sec[data-art-for="${S.id}"]`).forEach(sec => { if (!sec.querySelector('img')) sec.insertAdjacentHTML('beforeend', poster(S, +sec.dataset.sn)); });
 }
 function simpleCards(list) {
@@ -1009,10 +1017,11 @@ function upcomingPage() {
     items.sort((a, b) => a.t - b.t || a.S.name.localeCompare(b.S.name));
     const day = t => { const d = new Date(t), a = new Date(); a.setHours(0, 0, 0, 0); const n = Math.round((new Date(d).setHours(0, 0, 0, 0) - a) / 86400e3);
         return n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: d.getFullYear() !== a.getFullYear() ? 'numeric' : undefined }); };
-    const until = t => { const m = Math.round((t - now) / 60000); return m < 60 ? m + 'M' : m < 1440 ? Math.round(m / 60) + 'H' : Math.round((new Date(t).setHours(0, 0, 0, 0) - new Date(now).setHours(0, 0, 0, 0)) / 864e5) + 'D'; };
+    const until = t => { const m = Math.round((t - now) / 60000), [n, u] = m < 60 ? [m, 'MIN'] : m < 1440 ? [Math.round(m / 60), 'HOUR'] : [Math.round((new Date(t).setHours(0, 0, 0, 0) - new Date(now).setHours(0, 0, 0, 0)) / 864e5), 'DAY'];
+        return `<span class="un-n">${n}</span><span class="un-u">${u}${n === 1 || u === 'MIN' ? '' : 'S'}</span>`; };
     const card = (x, when) => `<div class="oc v5 up" data-open="${x.S.id}" style="--cloth:var(--${x.S.color})"><span class="art-sec" data-art-for="${x.S.id}" data-sn="${x.s.n || x.q + 1}" style="background:var(--${x.S.color})"><b class="se">S${x.s.n || x.q + 1}<br>E${x.k + 1}</b>${poster(x.S, x.s.n || x.q + 1)}</span>
         <div class="bd"><span class="k ell">${esc(x.S.name)}</span><span class="et ell">${esc(x.e.t || 'Episode ' + (x.k + 1))}</span><span class="mt ell">S${pad(x.s.n || x.q + 1, 10)} · E${pad(x.k + 1, 10)}${when ? ' · ' + when : ''}</span></div>
-        <span class="cks un">${x.t ? until(x.t) : 'TBA'}</span></div>`;
+        <span class="cks un${x.t ? '' : ' tba'}">${x.t ? until(x.t) : 'TBA'}</span></div>`;
     let h = '', last = '';
     items.forEach(x => { const d = day(x.t); if (d !== last) { h += `<div class="sdiv"><span>${d}</span></div>`; last = d; }
         h += card(x, new Date(x.t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })); });
