@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#6b4a32">
+<meta name="theme-color" content="#1e1e1e">
 <title>Series Map</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
@@ -12,12 +12,13 @@
     /* The Joystick Journal's look: Stack Tracker colours, 3px black edges, 8px corners */
     :root {
         --margin: 4px; --card-height: 45px; --square-section: 28px; --border-width: 3px; --border-color: #000; --card-radius: 8px;
-        --bg-1: #7a746a; --bg-2: #2b2620; --bg-3: #6b4a32; --bg-4: #8f7658; --bg-5: #4a3f35;
-        --color-1: #7a2f2b; --color-2: #9a5b2e; --color-3: #8a710f; --color-4: #5b6633; --color-11: #2e6560; --color-5: #303d66; --color-6: #66304c; --color-7: #8c4f66;
-        --color-1-3: #491c1a; --color-2-3: #5c371c; --color-3-3: #534409; --color-4-3: #373d1f; --color-11-3: #1c3d3a; --color-5-3: #1d253d; --color-6-3: #3d1d2e; --color-7-3: #542f3d;
-        --color-9: #7a746a; --color-10: #fff; --accent: var(--color-4); --gold: #9a6b09; --font-color-2: #8a8378;
+        /* the GT50 colours: charcoal, black edges, the rainbow accents */
+        --bg-1: #1e1e1e; --bg-2: #252525; --bg-3: #2e2e2e; --bg-4: #3a3a3a; --bg-5: #444; --ink: #1e1e1e;
+        --color-1: #C85A5A; --color-2: #C7824A; --color-3: #d4c956; --color-4: #48a971; --color-11: #4aa3a0; --color-5: #5A8DB8; --color-6: #8a7ca8; --color-7: #B87390;
+        --color-1-3: #783636; --color-2-3: #774e2c; --color-3-3: #7f7934; --color-4-3: #2b6544; --color-11-3: #2c6260; --color-5-3: #36556e; --color-6-3: #534a65; --color-7-3: #6e4556;
+        --color-9: #6b7280; --color-10: #fff; --accent: var(--color-4); --gold: #c8910f; --font-color-2: #6b7280;
         /* the map */
-        --done: #7f8f45; --white: #fff; --later: #4a3f35; --road: #a08a68;
+        --done: #48a971; --white: #fff; --later: #3a3a3a; --road: #5A8DB8;
         --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif; --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -42,17 +43,17 @@
         border: var(--border-width) solid #000; border-radius: 6px; cursor: pointer; user-select: none; -webkit-user-select: none;
         background: linear-gradient(to right, var(--l) 0 27px, #fff 27px calc(100% - 27px), var(--r) calc(100% - 27px)) border-box; }
     #sort-card .sk, #sort-card .sv { font: 700 min(.74rem, 2.7vw) Arial, sans-serif; text-transform: uppercase; white-space: nowrap; color: var(--font-color-2); }
-    #sort-card .sv { color: #2b2620; overflow: hidden; text-overflow: ellipsis; }
+    #sort-card .sv { color: var(--ink); overflow: hidden; text-overflow: ellipsis; }
     #sort-card .sv + .sk { margin-left: 2px; }
     #sort-card .dir { display: inline-block; width: 9px; height: 9px; margin-right: 3px; }
     #sort-card .dir svg { display: block; width: 100%; height: 100%; }
     #sort-search, #sort-close { position: absolute; top: 0; bottom: 0; width: 24px; display: flex; align-items: center; justify-content: center; }
-    #sort-search { left: 0; border-right: var(--border-width) solid #000; color: #2b2620; }
+    #sort-search { left: 0; border-right: var(--border-width) solid #000; color: var(--ink); }
     #sort-close { right: 0; border-left: var(--border-width) solid #000; display: none; color: #fff; }
     #sort-search .ico, #sort-close .ico { width: 12px; height: 12px; }
     #sort-q { position: absolute; left: 24px; right: 24px; top: 0; bottom: 0; display: none; margin: 0; padding: 0 6px; border: 0; outline: 0; background: transparent; -webkit-appearance: none; appearance: none;
-        font: 700 min(.74rem, 2.95vw) Arial, sans-serif; text-transform: uppercase; color: #2b2620; }
-    #sort-card.searching { --l: #2b2620; --r: var(--color-1); cursor: text; }
+        font: 700 min(.74rem, 2.95vw) Arial, sans-serif; text-transform: uppercase; color: var(--ink); }
+    #sort-card.searching { --l: var(--ink); --r: var(--color-1); cursor: text; }
     #sort-card.searching .sk, #sort-card.searching .sv { visibility: hidden; }
     #sort-card.searching #sort-search { color: #fff; }
     #sort-card.searching #sort-close, #sort-card.searching #sort-q { display: flex; }
@@ -65,13 +66,13 @@
     .sp .ldv { display: flex; align-items: center; gap: 12px; height: 26px; margin: 2px 0; font: 700 .95rem Georgia, 'Times New Roman', serif; letter-spacing: .06em; text-transform: uppercase; color: #fff; }
     .sp .ldv::before, .sp .ldv::after { content: ''; flex: 1; height: var(--border-width); background: #000; border-radius: 2px; }
     .sp .views { display: flex; height: 36px; margin-bottom: var(--margin); gap: 0; border: var(--border-width) solid #000; border-radius: var(--card-radius); overflow: hidden; }
-    .sp .views div { flex: 1; display: flex; align-items: center; justify-content: center; text-align: center; background: #fff; color: #2b2620; font: 700 .78rem/1.1 Arial, sans-serif; text-transform: uppercase; cursor: pointer; }
+    .sp .views div { flex: 1; display: flex; align-items: center; justify-content: center; text-align: center; background: #fff; color: var(--ink); font: 700 .78rem/1.1 Arial, sans-serif; text-transform: uppercase; cursor: pointer; }
     .sp .views div + div { border-left: var(--border-width) solid #000; }
-    .sp .views div.on { background: #2b2620; color: #fff; }
+    .sp .views div.on { background: var(--ink); color: #fff; }
     .so { position: relative; height: 36px; margin-bottom: var(--margin); padding: 0 36px 0 8px; display: flex; flex-direction: column; justify-content: center; background: #fff; border: var(--border-width) solid #000; border-radius: var(--card-radius); cursor: pointer; }
-    .so b { font: 700 .78rem/1.15 Arial, sans-serif; letter-spacing: .3px; text-transform: uppercase; color: #2b2620; }
+    .so b { font: 700 .78rem/1.15 Arial, sans-serif; letter-spacing: .3px; text-transform: uppercase; color: var(--ink); }
     .so span { font: 400 .58rem/1.2 Arial, sans-serif; letter-spacing: .3px; text-transform: uppercase; color: var(--font-color-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .so.on { background: #2b2620; } .so.on b { color: #fff; } .so.on span { color: #cfc8ba; }
+    .so.on { background: var(--ink); } .so.on b { color: #fff; } .so.on span { color: #b9bec7; }
     .so i { position: absolute; right: 8px; top: 50%; width: 18px; height: 18px; margin-top: -9px; display: none; color: #fff; }
     .so.on i { display: block; }
     .so i svg { display: block; width: 100%; height: 100%; }
@@ -81,6 +82,11 @@
     .compact .nest-card { height: 32px; }
     .compact .nest-card .nm { font-size: 13px; }
     .compact .nest-card .acts > div { font-size: 11px; }
+    /* clusters view: one field of every series' map */
+    .fieldbox { margin-top: 2px; }
+    .fieldbox svg { display: block; font-family: var(--sans); }
+    .fieldbox .cl { cursor: pointer; }
+    .fieldbox .cl * { pointer-events: none; } .fieldbox .cl > circle:first-child { pointer-events: all; }
     /* rings view */
     .ringgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--margin); }
     .rt { position: relative; padding: 8px 4px 6px; text-align: center; background: var(--bg-2); border: var(--border-width) solid #000; border-radius: var(--card-radius); cursor: pointer; }
@@ -175,11 +181,11 @@
     .addrow button { flex: 1; height: 32px; background: #fff; border: var(--border-width) solid #000; border-radius: var(--card-radius); font-size: 12px; font-weight: 600; color: var(--color-9); cursor: pointer; }
 
     /* ===== the map ===== */
-    .mapbox { padding: 6px 0; background: var(--bg-2); border: var(--border-width) solid #000; border-radius: var(--card-radius); --gold: #c08a1a; }
+    .mapbox { padding: 6px 0; background: var(--bg-2); border: var(--border-width) solid #000; border-radius: var(--card-radius); }
     .series { margin: 4px 0; }
     .series svg { display: block; margin: 0 auto; }
     .series text, #zoom text { font-family: var(--sans); }
-    #zoom { position: fixed; inset: 0; z-index: 40; background: rgba(43,38,32,.97); display: none; flex-direction: column; align-items: center; justify-content: center; gap: 10px; --gold: #c08a1a; }
+    #zoom { position: fixed; inset: 0; z-index: 40; background: rgba(30,30,30,.97); display: none; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
     #zoom .zh { display: flex; align-items: center; gap: 12px; font: 700 15px Arial, sans-serif; text-transform: uppercase; }
     #zoom .zh b { cursor: pointer; background: #fff; color: #000; border: var(--border-width) solid #000; border-radius: var(--card-radius); width: 40px; height: 34px; display: flex; align-items: center; justify-content: center; }
     #zoom .zc { font: 12px var(--mono); color: rgba(255,255,255,.6); }
@@ -222,7 +228,7 @@
     .wheel { position: relative; z-index: 1; display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
     .wheel::-webkit-scrollbar { display: none; }
     .wheel .pad { flex: 0 0 calc(50% - 22px); }
-    .wheel .num { flex: 0 0 44px; height: 42px; display: flex; align-items: center; justify-content: center; scroll-snap-align: center; font: 700 16px Arial, sans-serif; color: #b5aea3; cursor: pointer; }
+    .wheel .num { flex: 0 0 44px; height: 42px; display: flex; align-items: center; justify-content: center; scroll-snap-align: center; font: 700 16px Arial, sans-serif; color: #8a8a8a; cursor: pointer; }
     .wheel .num.on { color: #fff; font-size: 20px; }
     .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 72px); transform: translateX(-50%); z-index: 60; background: #fff; color: #000; border: var(--border-width) solid #000; border-radius: var(--card-radius); padding: 8px 14px; font: 700 13px Arial, sans-serif; display: none; max-width: 90vw; text-align: center; }
     .toast.on { display: block; }
@@ -449,8 +455,10 @@ const { drawShow, drawSeason } = (() => {
             g += `<circle class="ep" data-s="${si}" data-q="${q}" data-e="${e}" cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${Math.max(er, dm * kk * .5).toFixed(2)}" fill="transparent"/>`; });
         return g;
     }
-    function drawShow(S, si) {
-        const W = Math.min(innerWidth, 560), SZ = W - 16, C = SZ / 2, RS = C - 34;        // the series ring
+    function drawShow(S, si, raw) {      // raw: just the drawing at a set size, for the Clusters view to place
+        const W = raw ? 416 : Math.min(innerWidth, 560), SZ = W - 16, C = SZ / 2, RS = C - (raw ? 52 : 34);
+        // drawn small among others (raw): a thicker outer ring and bigger, brighter words round it
+        const RW = raw ? 12 : 5, FS = raw ? 34 : 15;        // the series ring
         const n = S.seasons.length, total = S.seasons.reduce((a, b) => a + b, 0), seen = S.w.flat().filter(Boolean).length, all = seen === total;
         // the seasons as a path round the inside of the series ring: their places, then each season's ring as big
         // as fits between its neighbours and inside the series ring (room left for its own name and count)
@@ -475,9 +483,9 @@ const { drawShow, drawSeason } = (() => {
             place = Array.from({ length: n }, (_, q) => [C + Rc * Math.cos(UP + q * TAU / n), C + Rc * Math.sin(UP + q * TAU / n)]); }
         let g = '', top = '';
         // the series ring and its text
-        g += `<circle cx="${C}" cy="${C}" r="${RS + 6}" fill="none" stroke="${all ? 'var(--gold)' : 'rgba(255,255,255,.14)'}" stroke-width="5"/>`;
-        if (!all) g += `<circle cx="${C}" cy="${C}" r="${RS + 6}" fill="none" stroke="rgba(255,255,255,.42)" stroke-width="5" pathLength="1" stroke-dasharray="${(seen / total).toFixed(3)} 2" transform="rotate(-90 ${C} ${C})" stroke-linecap="round"/>`;
-        top += ringText(C, C, RS + 8, S.name.toUpperCase(), all ? '•COMPLETE•' : `•${pad(seen, total)} OF ${total} EPISODES•`, 15, all ? 'var(--gold)' : 'rgba(255,255,255,.85)', all ? 'var(--gold)' : 'rgba(255,255,255,.7)');
+        g += `<circle cx="${C}" cy="${C}" r="${RS + 6}" fill="none" stroke="${all ? 'var(--gold)' : 'rgba(255,255,255,.14)'}" stroke-width="${RW}"/>`;
+        if (!all) g += `<circle cx="${C}" cy="${C}" r="${RS + 6}" fill="none" stroke="rgba(255,255,255,${raw ? .6 : .42})" stroke-width="${RW}" pathLength="1" stroke-dasharray="${(seen / total).toFixed(3)} 2" transform="rotate(-90 ${C} ${C})" stroke-linecap="round"/>`;
+        top += ringText(C, C, RS + 6 + RW / 2 + 2, S.name.toUpperCase(), all ? '•COMPLETE•' : raw ? `•${seen} OF ${total}•` : `•${pad(seen, total)} OF ${total} EPISODES•`, FS, all ? 'var(--gold)' : raw ? '#fff' : 'rgba(255,255,255,.85)', all ? 'var(--gold)' : raw ? 'rgba(255,255,255,.85)' : 'rgba(255,255,255,.7)');
         // in the middle: what's up next
         const fS = S.w.findIndex(w => w.some(x => !x));
         if (n > 2 && n < 6) { const fe = fS >= 0 ? S.w[fS].findIndex(x => !x) : -1, mid = RS - 2 * (rs + E) - 10;
@@ -495,6 +503,7 @@ const { drawShow, drawSeason } = (() => {
             const ext = Math.max(...ep.map(p => Math.hypot(p[0], p[1]))) || 1, kk = (rs * .78) / (ext + dm * .4); return Math.min(rs * .2, dm * kk * .36); };
         const compact = false;      // always the episode dots, sized to fit
         S.seasons.forEach((ne, q) => { g += drawSeason(S, si, q, place[q][0], place[q][1], rs, nextS, false, compact); });
+        if (raw) return { g: g + top, SZ };
         return `<div class="series"><svg width="${SZ}" height="${SZ}" viewBox="0 0 ${SZ} ${SZ}">${g}${top}</svg></div>`;
     }
 
@@ -645,10 +654,27 @@ const SORTS = [
     ['left', 'Episodes left', 'Fewest aired episodes left first', 'Most aired episodes left first', (a, b) => leftOf(a) - leftOf(b)],
     ['airs', 'Next airing', 'Soonest new episode first; none last', 'Latest new episode first; none last', null],
     ['year', 'Year', 'Oldest first; no year last', 'Newest first; no year last', null]];
-const VIEWS = [['cards', 'Cards'], ['compact', 'Compact'], ['rings', 'Rings']];
+const VIEWS = [['cards', 'Cards'], ['compact', 'Compact'], ['rings', 'Rings'], ['clusters', 'Clusters']];
+// ----- the Clusters view: every series' map, all the same size, fitted together on the page -----
+// A honeycomb: rows of maps, every other row shifted half a step, so each sits in the nook of the row above with
+// the same small gap all round. As many across as suits the width (about 140px each); in the order picked.
+const CLCACHE = new Map();
+function clusterField(list, width) {
+    if (!list.length) return '';
+    const cols = Math.max(2, Math.round(width / 140)), GAP = 4, r = (width - GAP * (cols - 1)) / (2 * cols);
+    const step = 2 * r + GAP, rowH = step * Math.sqrt(3) / 2;       // shifted rows hold one fewer, so they sit inside the full ones
+    const pos = []; for (let i = 0, row = 0; i < list.length; row++) { const shift = row % 2, n = shift ? cols - 1 : cols;
+        for (let k = 0; k < n && i < list.length; k++, i++) pos.push([r + (shift ? step / 2 : 0) + k * step, r + row * rowH]); }
+    const H = Math.max(...pos.map(p => p[1])) + r;
+    return `<svg class="field" width="${width}" height="${H.toFixed(0)}" viewBox="0 0 ${width} ${H.toFixed(1)}">` + list.map((S, i) => {
+        const key = S.updated + ':' + total(S) + ':' + seen(S) + ':' + S.name + ':' + S.seasons.length + ':' + (S.checked || 0);
+        let c = CLCACHE.get(S.id); if (!c || c.key !== key) { const d = drawShow(view(S), 0, true); c = { key, g: d.g, SZ: d.SZ }; CLCACHE.set(S.id, c); }
+        const [x, y] = pos[i];
+        return `<g class="cl" data-open="${S.id}" data-tile="${S.id}" transform="translate(${(x - r).toFixed(1)} ${(y - r).toFixed(1)}) scale(${(2 * r / c.SZ).toFixed(4)})"><circle cx="${c.SZ / 2}" cy="${c.SZ / 2}" r="${c.SZ / 2}" fill="transparent"/>${c.g}</g>`; }).join('') + '</svg>';
+}
 // the card's one line has room only for short names
 const SHORT = { all: 'All', watching: 'Watching', fresh: 'Unstarted', caught: 'Caught up', done: 'Complete',
-    manual: 'Manual', name: 'Name', recent: 'Recent', added: 'Added', progress: 'Progress', left: 'Left', airs: 'Airing', year: 'Year' };
+    clusters: 'Clusters', manual: 'Manual', name: 'Name', recent: 'Recent', added: 'Added', progress: 'Progress', left: 'Left', airs: 'Airing', year: 'Year' };
 function libList() {
     const L = LIB(), f = L.filter, srt = SORTS.find(x => x[0] === L.sort) || SORTS[0];
     let list = DB.shows.filter(S => (!q || S.name.toLowerCase().includes(q.toLowerCase())) && (f === 'all' || stateOf(S) === f));
@@ -687,12 +713,13 @@ function renderMain() {
                 <circle cx="${C}" cy="${C}" r="27" fill="${done ? 'var(--gold)' : 'var(--c)'}" stroke="#000" stroke-width="3"/><text x="${C}" y="${C}" dy=".36em" text-anchor="middle" font-size="26" font-weight="800" fill="#fff">${S.seasons.length}</text></svg>
                 <div class="rn">${esc(S.name)}</div><div class="rc">${done ? 'COMPLETE' : pad(w, n) + ' / ' + n}</div></div>`; };
         body = !DB.shows.length ? '<div class="empty">NOTHING HERE YET — TAP ADD NEW</div>' : !list.length ? '<div class="empty">NO SERIES MATCH</div>'
+            : L.view === 'clusters' ? `<div class="fieldbox">${clusterField(list, Math.min(innerWidth, 680) - 8)}</div>`
             : L.view === 'rings' ? `<div class="ringgrid">${list.map(tile).join('')}</div>` : `<div class="${L.view === 'compact' ? 'compact' : ''}">${list.map(card).join('')}</div>`;
     } else if (tab === 'data') body = dataPage();
     else body = settingsPage();
     const srt = SORTS.find(x => x[0] === L.sort) || SORTS[0];      // the sort's way round, as Stack Tracker shows it: ▲ or ▼
-    const dirMark = srt[3] ? `<i class="dir"><svg viewBox="0 0 40 40"><polygon points="${L.desc ? '10.4,11 29.6,11 20,27.6' : '10.4,29 29.6,29 20,12.4'}" fill="#2b2620" stroke="#2b2620" stroke-width="5" stroke-linejoin="round"/></svg></i>` : '';
-    app.innerHTML = `<div class="fix-top">${topTabs(tab, [['main', 'Main', 'var(--color-1)'], ['data', 'Data', '#8a6a3f'], ['settings', 'Settings', '#2b5752']])}
+    const dirMark = srt[3] ? `<i class="dir"><svg viewBox="0 0 40 40"><polygon points="${L.desc ? '10.4,11 29.6,11 20,27.6' : '10.4,29 29.6,29 20,12.4'}" fill="var(--ink)" stroke="var(--ink)" stroke-width="5" stroke-linejoin="round"/></svg></i>` : '';
+    app.innerHTML = `<div class="fix-top">${topTabs(tab, [['main', 'Main', 'var(--color-1)'], ['data', 'Data', 'var(--color-2)'], ['settings', 'Settings', 'var(--color-5)']])}
         ${tab === 'main' ? `<div class="gt-row2"><div id="sort-card" class="${searching ? 'searching' : ''}" data-a="sortwin"><span id="sort-search" data-a="search">${ic('mag', 12)}</span><input id="sort-q" value="${esc(q)}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Search series"><span id="sort-close" data-a="unsearch">${ic('x', 12)}</span>
             <span class="sk">Filter:</span><span class="sv">${SHORT[L.filter] || 'All'}</span><span class="sk">• Sort:</span><span class="sv">${dirMark}${SHORT[srt[0]]}</span><span class="sk">• View:</span><span class="sv">${esc((VIEWS.find(x => x[0] === L.view) || VIEWS[0])[1])}</span></div></div>` : ''}</div>
         <div class="page" style="${tab === 'main' ? '' : 'padding-top:calc(env(safe-area-inset-top) + 54px)'}">${body}</div>
@@ -701,7 +728,7 @@ function renderMain() {
         qi.onkeydown = e => { if (e.key === 'Enter') qi.blur(); }; }
     if (tab === 'settings') wireSettings(); if (tab === 'data') wireData();
     app.querySelectorAll('.nest-card').forEach(swipe);
-    app.querySelectorAll('.rt').forEach(el => el.addEventListener('contextmenu', e => { e.preventDefault(); openMore(DB.shows.find(x => x.id === el.dataset.tile)); }));
+    app.querySelectorAll('.rt, .cl').forEach(el => el.addEventListener('contextmenu', e => { e.preventDefault(); openMore(DB.shows.find(x => x.id === el.dataset.tile)); }));
 }
 // swipe a series card sideways for its actions (like a nest card); a long press works too
 function swipe(el) {
