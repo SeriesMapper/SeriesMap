@@ -523,7 +523,9 @@ const T = {
     async seasons(id) {
         // with each episode's first air date (a); null when Trakt has none yet
         const all = await T.req('/shows/' + id + '/seasons?extended=full,episodes');
-        return all.filter(s => s.number > 0).sort((a, b) => a.number - b.number)
+        // specials (season 0) are left out, unless they're all a show has
+        const keep = all.some(s => s.number > 0 && (s.episodes || []).length) ? all.filter(s => s.number > 0) : all;
+        return keep.sort((a, b) => a.number - b.number)
             .map(s => ({ n: s.number, eps: (s.episodes || []).sort((a, b) => a.number - b.number).map(e => ({ t: e.title || '', w: 0, n: e.number, a: e.first_aired || null })) }))
             .filter(s => s.eps.length);
     },
@@ -792,10 +794,14 @@ async function refreshShow(S) {
 }
 
 // ===== DATA tab: backups and Trakt import =====
+let lastImport = null;      // what the last import did, shown on the Data tab
 function dataPage() {
     return `<div class="dv" style="--dv:#000">Backup</div><div class="note">${DB.shows.length} series. Save a backup file, or load one (it replaces what's here).</div>
         <div class="brow"><div class="btn" data-x="saveb">Save backup</div><div class="btn" data-x="loadb">Load backup</div></div><input type="file" id="bf" accept=".json,application/json" style="display:none">
-        ${T.on() ? `<div class="dv" style="--dv:#000">Trakt</div><div class="note">Bring in every show you've watched on Trakt, with what you've seen ticked.</div><div class="btn olive" data-x="importall">Import my watched shows</div>` : ''}`;
+        ${T.on() ? `<div class="dv" style="--dv:#000">Trakt</div><div class="note">Bring in every show you've watched on Trakt, with what you've seen ticked.</div><div class="btn olive" data-x="importall">Import my watched shows</div>` : ''}
+        ${lastImport ? `<div class="dv" style="--dv:#000">Last import</div><div class="note">${lastImport.error ? 'Stopped: ' + esc(lastImport.error) + '<br>' : ''}Trakt listed <b>${lastImport.sent}</b> watched shows · <b>${lastImport.added}</b> new · <b>${lastImport.had}</b> already here${
+            lastImport.empty.length ? `<br><br><b>No episodes on Trakt (${lastImport.empty.length}):</b> ${lastImport.empty.map(esc).join(', ')}` : ''}${
+            lastImport.failed.length ? `<br><br><b>Could not load (${lastImport.failed.length}):</b> ${lastImport.failed.map(esc).join(', ')}` : ''}</div>` : ''}`;
 }
 function wireData() {
     const on = (x, f) => { const b = app.querySelector(`[data-x=${x}]`); if (b) b.onclick = f; };
@@ -804,15 +810,20 @@ function wireData() {
     on('loadb', () => $('bf').click());
     $('bf').onchange = () => loadBackup($('bf').files[0]);
     on('importall', async () => { toast('Getting your watched shows…', 60000);
-        try { const ws = await T.all('/sync/watched/shows', { auth: true }); let added = 0, k = 0, failed = 0;
+        const R = lastImport = { sent: 0, added: 0, had: 0, empty: [], failed: [] };
+        try { const got = await T.all('/sync/watched/shows', { auth: true }), seenIds = new Set();
+            const ws = got.filter(x => x && x.show && x.show.ids && !seenIds.has(x.show.ids.trakt) && seenIds.add(x.show.ids.trakt));   // each show once
+            R.sent = ws.length; let k = 0;
             for (const x of ws) { const id = x.show.ids.trakt; let S = DB.shows.find(z => z.trakt === id);
                 toast('Importing ' + (++k) + ' of ' + ws.length + ': ' + x.show.title, 60000);
                 // one show that won't load doesn't stop the rest; each one is saved as it comes in
-                try { if (!S) { const seasons = await T.seasons(id); if (!seasons.length) continue;
-                        S = { id: uid(), name: x.show.title, year: x.show.year, color: COLORS[DB.shows.length % COLORS.length], trakt: id, slug: x.show.ids.slug, seasons, added: Date.now(), checked: Date.now(), updated: Date.now() }; DB.shows.push(S); added++; }
-                    await pullShow(S, true); save(); } catch (e) { failed++; } }
-            save(); toast((added ? 'Imported ' + added + ' series' : 'Already up to date') + (failed ? ' (' + failed + ' could not load)' : ''), 5000); render(); }
-        catch (e) { toast(e.message); } });
+                try { if (S) R.had++;
+                    else { const seasons = await T.seasons(id); if (!seasons.length) { R.empty.push(x.show.title); continue; }
+                        S = { id: uid(), name: x.show.title, year: x.show.year, color: COLORS[DB.shows.length % COLORS.length], trakt: id, slug: x.show.ids.slug, seasons, added: Date.now(), checked: Date.now(), updated: Date.now() }; DB.shows.push(S); R.added++; }
+                    await pullShow(S, true); save(); } catch (e) { R.failed.push(x.show.title + ' (' + e.message + ')'); } }
+            save(); toast('Imported ' + R.added + ' new series' + (R.failed.length + R.empty.length ? ' · ' + (R.failed.length + R.empty.length) + ' not imported' : ''), 5000); }
+        catch (e) { R.error = e.message; toast(e.message); }
+        render(); });
 }
 function loadBackup(f) {
     if (!f) return; const r = new FileReader();
