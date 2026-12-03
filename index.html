@@ -85,7 +85,8 @@
     /* clusters view: one field of every series' map */
     .fieldbox { margin-top: 2px; }
     .fieldbox svg { display: block; font-family: var(--sans); }
-    .fieldbox .cl { cursor: pointer; }
+    .fieldbox .cl { cursor: pointer; transform-box: view-box; transform-origin: 0 0; transition: transform .38s cubic-bezier(.2,.8,.2,1); }
+    .fieldbox .cl.big .sz, .fieldbox .cl.big .sz * { pointer-events: all; }   /* grown: its seasons can be tapped open */
     .fieldbox .cl * { pointer-events: none; } .fieldbox .cl > circle:first-child { pointer-events: all; }
     /* rings view */
     .ringgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--margin); }
@@ -469,10 +470,10 @@ const { drawShow, drawSeason } = (() => {
             g += `<circle class="ep" data-s="${si}" data-q="${q}" data-e="${e}" cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${Math.max(er, dm * kk * .5).toFixed(2)}" fill="transparent"/>`; });
         return g;
     }
-    function drawShow(S, si, raw) {      // raw: just the drawing at a set size, for the Clusters view to place
+    function drawShow(S, si, raw, size) {      // raw: just the drawing at a set size, for the Clusters view to place; size: how wide to draw it
         // the series is held in a double ring: the name and count sit in the band between the two, and the inner
         // ring alone shows progress. Drawn small among others (raw), the rings are thicker and the words bigger.
-        const W = raw ? 416 : Math.min(innerWidth, 560), SZ = W - 16, C = SZ / 2;
+        const W = raw ? 416 : size || Math.min(innerWidth, 560), SZ = W - 16, C = SZ / 2;
         const RW = raw ? 9 : 4, FS = raw ? 30 : 15, BAND = FS * 1.5;           // ring width, most text size, room for the text
         const RO = C - RW / 2 - 1, RI = RO - RW - BAND, RS = RI - 6;           // outer ring, inner ring, room for the seasons (inside the inner ring)
         const n = S.seasons.length, total = S.seasons.reduce((a, b) => a + b, 0), seen = S.w.flat().filter(Boolean).length, all = seen === total;
@@ -676,19 +677,44 @@ const VIEWS = [['cards', 'Cards'], ['compact', 'Compact'], ['rings', 'Rings'], [
 // A honeycomb: rows of maps, every other row shifted half a step, so each sits in the nook of the row above with
 // the same small gap all round. As many across as suits the width (about 140px each); in the order picked.
 const CLCACHE = new Map();
+// Tap a series and it grows to the full width of the field, in its place: the ones before it stay put, it gets a
+// row of its own, and the rest carry on below it; everything slides to its new place. Tap it again to shrink it back.
+let big = null;
+function fieldLayout(list, width) {
+    const cols = Math.max(2, Math.round(width / 140)), GAP = 4, r = (width - GAP * (cols - 1)) / (2 * cols);
+    const step = 2 * r + GAP, rowH = step * Math.sqrt(3) / 2, pos = new Array(list.length);       // shifted rows hold one fewer, so they sit inside the full ones
+    const bi = list.findIndex(S => S.id === big);
+    // a honeycomb from a given height for a run of the list
+    const comb = (from, to, top) => { let bottom = top; for (let i = from, row = 0; i < to; row++) { const shift = row % 2, n = shift ? cols - 1 : cols;
+        for (let k = 0; k < n && i < to; k++, i++) { pos[i] = [r + (shift ? step / 2 : 0) + k * step, top + r + row * rowH, r]; bottom = top + 2 * r + row * rowH; } } return bottom; };
+    let H;
+    if (bi < 0) H = comb(0, list.length, 0);
+    else { const above = comb(0, bi, 0), R = width / 2, top = bi ? above + GAP * 3 : 0;
+        pos[bi] = [width / 2, top + R, R]; H = bi + 1 < list.length ? comb(bi + 1, list.length, top + 2 * R + GAP * 3) : top + 2 * R; }
+    return { pos, H };
+}
+const SZ0 = 400;     // the size each series is drawn at, then scaled to its place
+const placeOf = p => `transform: translate(${(p[0] - p[2]).toFixed(1)}px, ${(p[1] - p[2]).toFixed(1)}px) scale(${(2 * p[2] / SZ0).toFixed(4)})`;
 function clusterField(list, width) {
     if (!list.length) return '';
-    const cols = Math.max(2, Math.round(width / 140)), GAP = 4, r = (width - GAP * (cols - 1)) / (2 * cols);
-    const step = 2 * r + GAP, rowH = step * Math.sqrt(3) / 2;       // shifted rows hold one fewer, so they sit inside the full ones
-    const pos = []; for (let i = 0, row = 0; i < list.length; row++) { const shift = row % 2, n = shift ? cols - 1 : cols;
-        for (let k = 0; k < n && i < list.length; k++, i++) pos.push([r + (shift ? step / 2 : 0) + k * step, r + row * rowH]); }
-    const H = Math.max(...pos.map(p => p[1])) + r;
+    if (big && !list.some(S => S.id === big)) big = null;
+    const { pos, H } = fieldLayout(list, width);
     // Only what's cached goes in now; the rest start as an empty double ring and are drawn a few at a time, the ones
     // on screen first, then the ones you scroll to (fillClusters), so the page never stalls on hundreds of maps at once.
-    const SZ = 400, sc = 2 * r / SZ;
     return `<svg class="field" width="${width}" height="${H.toFixed(0)}" viewBox="0 0 ${width} ${H.toFixed(1)}">` + list.map((S, i) => {
-        const c = CLCACHE.get(S.id), fresh = c && c.key === clKey(S), [x, y] = pos[i];
-        return `<g class="cl" data-open="${S.id}" data-tile="${S.id}" ${fresh ? '' : 'data-fill="1"'} transform="translate(${(x - r).toFixed(1)} ${(y - r).toFixed(1)}) scale(${sc.toFixed(4)})"><circle cx="${SZ / 2}" cy="${SZ / 2}" r="${SZ / 2}" fill="transparent"/>${fresh ? c.g : PLACEHOLDER}</g>`; }).join('') + '</svg>';
+        const c = CLCACHE.get(S.id), fresh = c && c.key === clKey(S);
+        return `<g class="cl ${S.id === big ? 'big' : ''}" data-open="${S.id}" data-tile="${S.id}" ${fresh ? '' : 'data-fill="1"'} style="${placeOf(pos[i])}"><circle cx="${SZ0 / 2}" cy="${SZ0 / 2}" r="${SZ0 / 2}" fill="transparent"/>${fresh ? c.g : PLACEHOLDER}</g>`; }).join('') + '</svg>';
+}
+function growCluster(id) {
+    big = big === id ? null : id; zoom = null;
+    const svg = app.querySelector('.field'); if (!svg) return render();
+    const list = libList(), width = +svg.getAttribute('width'), { pos, H } = fieldLayout(list, width);
+    // grow the field first if it gets taller (so nothing slides off the end), shrink it once the slide is over
+    const setH = () => { svg.setAttribute('height', H.toFixed(0)); svg.setAttribute('viewBox', `0 0 ${width} ${H.toFixed(1)}`); };
+    if (H > +svg.getAttribute('height')) setH(); else setTimeout(setH, 400);
+    list.forEach((S, i) => { const g = svg.querySelector(`.cl[data-open="${S.id}"]`); if (!g) return; g.setAttribute('style', placeOf(pos[i])); g.classList.toggle('big', S.id === big); });
+    if (big) { const i = list.findIndex(S => S.id === big), top = svg.getBoundingClientRect().top + scrollY + pos[i][1] - pos[i][2];
+        setTimeout(() => window.scrollTo({ top: Math.max(0, top - 96), behavior: 'smooth' }), 60); }
 }
 const clKey = S => S.updated + ':' + total(S) + ':' + seen(S) + ':' + S.name + ':' + S.seasons.length + ':' + (S.checked || 0) + ':' + (S.color || '');
 const PLACEHOLDER = '<circle cx="200" cy="200" r="194.5" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="9"/><circle cx="200" cy="200" r="140.5" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="9"/>';
@@ -761,6 +787,7 @@ function renderMain() {
     const qi = $('sort-q'); if (qi) { qi.oninput = () => { clearTimeout(qi.t); qi.t = setTimeout(() => { q = qi.value; const p = qi.selectionStart; renderMain(); const n = $('sort-q'); n.focus(); n.setSelectionRange(p, p); }, 200); };
         qi.onkeydown = e => { if (e.key === 'Enter') qi.blur(); }; }
     if (tab === 'settings') wireSettings(); if (tab === 'data') wireData();
+    drawZoom(big && DB.shows.find(x => x.id === big));
     app.querySelectorAll('.nest-card').forEach(swipe);
     if (document.querySelector('.cl[data-fill]')) fillClusters();
     app.querySelectorAll('.rt, .cl').forEach(el => el.addEventListener('contextmenu', e => { e.preventDefault(); openMore(DB.shows.find(x => x.id === el.dataset.tile)); }));
@@ -831,11 +858,11 @@ const moveIn = (arr, i, d) => { const j = i + d; if (i < 0 || j < 0 || j >= arr.
 document.addEventListener('click', ev => {
     if (ev.target.closest('#win')) return;
     const el = ev.target.closest('#sort-search,#sort-close') || ev.target.closest('[data-a],[data-tab],[data-open],[data-mv],[data-season],[data-ep],[data-sall],[data-smv],[data-sdel],[data-emv],[data-edel],[data-eadd],.sz,.ep[data-s]'); if (!el) return;
-    const d = el.dataset, a = d.a, S = screen.name === 'series' ? DB.shows.find(x => x.id === screen.id) : null;
+    const d = el.dataset, a = d.a, S = DB.shows.find(x => x.id === (screen.name === 'series' ? screen.id : big));
     if (!(d.sdel !== undefined || d.edel !== undefined || a === 'del')) sure = null;
     // main window
     if (d.tab) { if (screen.name === 'main') { screen.tab = d.tab; acting = null; window.scrollTo(0, 0); } else { mode = d.tab; zoom = null; } return render(); }
-    if (d.open) { if (acting) { acting = null; return render(); } return go({ name: 'series', id: d.open }); }
+    if (d.open) { if (acting) { acting = null; return render(); } if (screen.name === 'main' && LIB().view === 'clusters' && el.classList.contains('cl')) return growCluster(d.open); return go({ name: 'series', id: d.open }); }
     if (d.mv) { const i = DB.shows.findIndex(x => x.id === acting); if (moveIn(DB.shows, i, +d.mv)) save(); return render(); }
     if (a === 'search') { ev.stopPropagation(); searching = true; render(); const n = $('sort-q'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); window.scrollTo(0, 0); return; }
     if (a === 'unsearch') { searching = false; q = ''; return render(); }
@@ -963,13 +990,14 @@ function openMore(S) {
         <div class="dv">Color</div><div class="cols">${COLORS.map(c => `<div class="${c === S.color ? 'on' : ''}" data-mc="${c}" style="${cv(c)}"><i></i></div>`).join('')}</div>
         ${S.trakt && T.ok() ? `<div class="dv">Trakt</div>${T.on() ? '<div class="btn" data-m="pull">Pull watched from Trakt</div>' : ''}<div class="btn" data-m="refresh">Update episodes from Trakt</div>` : ''}
         <div class="dv">Progress</div><div class="btn" data-m="unwatch">Unmark every episode</div>
-        <div class="dv">Series</div><div class="brow"><div class="btn" data-m="edit">Edit in Build</div><div class="btn red" data-m="del">${sure === 'mdel' ? 'Sure? Tap again' : 'Delete'}</div></div></div>
+        <div class="dv">Series</div><div class="btn olive" data-m="open">Open series</div><div class="brow"><div class="btn" data-m="edit">Edit in Build</div><div class="btn red" data-m="del">${sure === 'mdel' ? 'Sure? Tap again' : 'Delete'}</div></div></div>
         <div class="gt-foot"><div class="gt-add" data-m="close">Done</div></div>`;
     win.classList.add('on');
     win.onclick = async ev => { const el = ev.target.closest('[data-mc],[data-m]'); if (!el) return; const m = el.dataset.m;
         if (el.dataset.mc) { S.color = el.dataset.mc; save(); return openMore(S); }
         if (m === 'close') { closeWin(); return render(); }
         if (m === 'edit') { closeWin(); return go({ name: 'series', id: S.id, build: true }); }
+        if (m === 'open') { closeWin(); return go({ name: 'series', id: S.id }); }
         if (m === 'del') { if (sure !== 'mdel') { sure = 'mdel'; return openMore(S); } sure = null; DB.shows = DB.shows.filter(x => x !== S); save(); closeWin(); return render(); }
         if (m === 'unwatch') { if (!confirm('Unmark every episode of ' + S.name + '?')) return; S.seasons.forEach(s => s.eps.forEach(e => e.w = 0)); save(); toast('Unmarked'); return; }
         if (m === 'pull') { await pullShow(S); return; }
