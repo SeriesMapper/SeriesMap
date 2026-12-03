@@ -463,13 +463,29 @@ const T = {
     api: 'https://api.trakt.tv',
     ok: () => !!DB.settings.cid,
     on: () => !!(DB.settings.cid && DB.settings.token),
-    async req(path, opts = {}) {
+    async raw(path, opts = {}) {
         const s = DB.settings, h = { 'Content-Type': 'application/json', 'trakt-api-version': '2', 'trakt-api-key': s.cid };
         if (opts.auth) { await T.fresh(); if (s.token) h.Authorization = 'Bearer ' + s.token; }
-        const r = await fetch(T.api + path, { method: opts.method || 'GET', headers: h, body: opts.body ? JSON.stringify(opts.body) : undefined });
-        if (r.status === 401 && opts.auth) { s.token = ''; save(); throw new Error('Trakt sign-in expired. Sign in again in Settings.'); }
-        if (!r.ok) throw new Error('Trakt said ' + r.status + (r.status === 403 ? ' (check the Client ID)' : ''));
-        return r.status === 204 ? null : r.json();
+        for (let tries = 0; ; tries++) {
+            const r = await fetch(T.api + path, { method: opts.method || 'GET', headers: h, body: opts.body ? JSON.stringify(opts.body) : undefined });
+            // too many calls at once: wait as long as Trakt asks, then try again (a few times)
+            if (r.status === 429 && tries < 4) { await new Promise(ok => setTimeout(ok, (+r.headers.get('Retry-After') || 2) * 1000 + 300)); continue; }
+            if (r.status === 401 && opts.auth) { s.token = ''; save(); throw new Error('Trakt sign-in expired. Sign in again in Settings.'); }
+            if (!r.ok) throw new Error('Trakt said ' + r.status + (r.status === 403 ? ' (check the Client ID)' : ''));
+            return r;
+        }
+    },
+    async req(path, opts = {}) { const r = await T.raw(path, opts); return r.status === 204 ? null : r.json(); },
+    // every page of a list Trakt sends in pages (it sends only the first 100 unless asked for the rest)
+    async all(path, opts = {}) {
+        const out = [];
+        for (let page = 1; page <= 400; page++) {
+            const r = await T.raw(path + (path.includes('?') ? '&' : '?') + 'page=' + page + '&limit=250', opts), j = await r.json();
+            if (!Array.isArray(j) || !j.length) break;
+            out.push(...j);
+            const pc = +r.headers.get('X-Pagination-Page-Count'); if (pc && page >= pc) break;
+        }
+        return out;
     },
     auth: 'https://auth.trakt.tv',
     back: () => location.origin + location.pathname.replace(/index\.html$/, ''),   // the redirect uri: this page's address
@@ -787,13 +803,15 @@ function wireData() {
         const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'series-map-backup-' + new Date().toISOString().slice(0, 10) + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); });
     on('loadb', () => $('bf').click());
     $('bf').onchange = () => loadBackup($('bf').files[0]);
-    on('importall', async () => { toast('Getting your watched shows…', 8000);
-        try { const ws = await T.req('/sync/watched/shows?extended=noseasons', { auth: true }); let added = 0;
+    on('importall', async () => { toast('Getting your watched shows…', 60000);
+        try { const ws = await T.all('/sync/watched/shows', { auth: true }); let added = 0, k = 0, failed = 0;
             for (const x of ws) { const id = x.show.ids.trakt; let S = DB.shows.find(z => z.trakt === id);
-                if (!S) { const seasons = await T.seasons(id); if (!seasons.length) continue;
-                    S = { id: uid(), name: x.show.title, year: x.show.year, color: COLORS[DB.shows.length % COLORS.length], trakt: id, slug: x.show.ids.slug, seasons, added: Date.now(), updated: Date.now() }; DB.shows.push(S); added++; }
-                await pullShow(S, true); }
-            save(); toast(added ? 'Imported ' + added + ' series' : 'Already up to date'); render(); }
+                toast('Importing ' + (++k) + ' of ' + ws.length + ': ' + x.show.title, 60000);
+                // one show that won't load doesn't stop the rest; each one is saved as it comes in
+                try { if (!S) { const seasons = await T.seasons(id); if (!seasons.length) continue;
+                        S = { id: uid(), name: x.show.title, year: x.show.year, color: COLORS[DB.shows.length % COLORS.length], trakt: id, slug: x.show.ids.slug, seasons, added: Date.now(), checked: Date.now(), updated: Date.now() }; DB.shows.push(S); added++; }
+                    await pullShow(S, true); save(); } catch (e) { failed++; } }
+            save(); toast((added ? 'Imported ' + added + ' series' : 'Already up to date') + (failed ? ' (' + failed + ' could not load)' : ''), 5000); render(); }
         catch (e) { toast(e.message); } });
 }
 function loadBackup(f) {
