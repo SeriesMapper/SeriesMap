@@ -962,7 +962,7 @@ const artSrc = S => { const b = traktMissed(S) ? '' : traktArt(S), a = itArt(S);
 // every series' art is fetched and decoded once, up front, and held here: a card drawn later paints it in the same frame
 const ARTMEM = new Map();
 function warmArt(S) {
-    const a = itArt(S); if (a && !ARTMEM.has(a)) { const sq = new Image(); sq.referrerPolicy = 'no-referrer'; sq.src = a; ARTMEM.set(a, sq); sq.decode().catch(() => {}); }
+    Object.values((S.it && S.it.s) || {}).forEach(a => { if (ARTMEM.has(a)) return; const sq = new Image(); sq.referrerPolicy = 'no-referrer'; sq.src = a; ARTMEM.set(a, sq); sq.decode().catch(() => {}); });
     const [src] = artSrc(S); if (!src || ARTMEM.has(src)) return; const im = new Image(); im.referrerPolicy = 'no-referrer'; im.decoding = 'async';
     im.onerror = () => { ARTMEM.delete(src); if (src.includes('media.trakt.tv')) { S.tpx = Date.now(); save(); if (itStale(S)) itWant(S); warmArt(S); } };
     im.src = src; ARTMEM.set(src, im); im.decode().catch(() => {});
@@ -971,10 +971,10 @@ function poster(S, sn) {                    // the Trakt poster first; iTunes (l
     const [src, fb] = artSrc(S); if (src) warmArt(S);
     return src ? `<img src="${esc(src)}" data-art="${S.id}" data-sn="${sn}" data-fb="${esc(fb)}" alt="" decoding="sync" referrerpolicy="no-referrer" onerror="artFail(this)">` : '';
 }
-// the square series art for season cards: iTunes first (looked up now if it hasn't been), the Trakt poster cropped if not
-function sqArt(S) {
+// the square art for season cards: that season's iTunes art (or the series' if iTunes lacks the season) first (looked up now if it hasn't been), the Trakt poster cropped if not
+function sqArt(S, sn) {
     if (itStale(S)) itWant(S, true);
-    const a = itArt(S), b = traktMissed(S) ? '' : traktArt(S), src = a || b;
+    const a = (sn != null && S.it && S.it.s[sn]) || itArt(S), b = traktMissed(S) ? '' : traktArt(S), src = a || b;
     return src ? `<img src="${esc(src)}" data-art="${S.id}" data-fb="${a && b ? esc(b) : ''}" alt="" decoding="sync" referrerpolicy="no-referrer" onerror="artFail(this)">` : '';
 }
 function artFail(img) {
@@ -1004,7 +1004,7 @@ function itGot(S, res) {
     S.it = { at: Date.now(), s: g ? g.s : {} }; save();
     if (!g) return;
     warmArt(S);
-    document.querySelectorAll(`.sqa[data-sq="${S.id}"]`).forEach(q => { q.innerHTML = sqArt(S); });
+    document.querySelectorAll(`.sqa[data-sq="${S.id}"]`).forEach(q => { q.innerHTML = sqArt(S, +q.dataset.sn); });
     document.querySelectorAll(`.art-sec[data-art-for="${S.id}"]`).forEach(sec => { if (!sec.querySelector('img')) sec.insertAdjacentHTML('beforeend', poster(S, +sec.dataset.sn)); });
 }
 function simpleCards(list) {
@@ -1059,7 +1059,7 @@ function renderView(S) {
         const V = view(S);
         body = V.seasons.length ? `<div class="mapbox">${drawShow(V, 0)}</div>` : '<div class="empty">NO EPISODES YET — TAP THE BUILD BUTTON</div>';
     } else body = S.seasons.length ? S.seasons.map((s, k) => { const c = s.eps.filter(e => e.w).length, all = s.eps.length && c === s.eps.length, open = openS.has(k);
-        return `<div class="lc ${open ? 'open' : ''} ${all ? 'all' : ''}"><div class="top"><div class="sqa" data-season="${k}" data-sq="${S.id}" style="background:var(--${S.color})">${sqArt(S)}</div>
+        return `<div class="lc ${open ? 'open' : ''} ${all ? 'all' : ''}"><div class="top"><div class="sqa" data-season="${k}" data-sq="${S.id}" data-sn="${s.n || k + 1}" style="background:var(--${S.color})">${sqArt(S, s.n || k + 1)}</div>
             <div class="tt" data-season="${k}"><span>${esc(sName(s, k))}</span><i>${pad(c, s.eps.length)}/${s.eps.length}</i></div><div class="chk" data-sall="${k}">${all ? ic('check', 13) : c ? ic('star', 16) : ''}</div></div>
             <div class="dd">${open ? (s.eps.length ? s.eps.map((e, ee) => `<div class="it ${e.w ? 'w' : ''} ${!e.w && !aired(e) ? 'soon' : ''} ${nx && nx[0] === k && nx[1] === ee ? 'next' : ''}" data-ep="${k}:${ee}"><div class="bx">${e.w ? ic('check', 10) : ''}</div>
                 <div class="tx"><i>E${pad(ee + 1, s.eps.length)}</i><span>${esc(e.t || 'Episode ' + (ee + 1))}</span>${!e.w && !aired(e) ? `<b>${airDay(e.a)}</b>` : e.w && e.wa ? `<b class="wd">${airDay(e.wa)}</b>` : ''}</div></div>`).join('') : '<div class="note">No episodes yet.</div>') : ''}</div></div>`; }).join('')
