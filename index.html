@@ -104,6 +104,8 @@
     .it .tx i { font: normal 10px var(--mono); color: rgba(255,255,255,.7); }
     .it .tx span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
     .it.next .tx { background: var(--bg-3); }
+    .it.soon { opacity: .55; } .it.soon .bx { background: transparent; }
+    .it .tx b { margin-left: auto; flex: 0 0 auto; font: 700 9px Arial, sans-serif; letter-spacing: .5px; color: #fff; }
     .it.next .tx span::after { content: '  ◀ NEXT'; font-size: 9px; letter-spacing: 1px; color: rgba(255,255,255,.7); }
 
     /* ===== season cards: build ===== */
@@ -225,10 +227,14 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(DB)); } catc
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const total = S => S.seasons.reduce((a, s) => a + s.eps.length, 0);
 const seen = S => S.seasons.reduce((a, s) => a + s.eps.filter(e => e.w).length, 0);
-const nextEp = S => { for (let q = 0; q < S.seasons.length; q++) { const e = S.seasons[q].eps.findIndex(x => !x.w); if (e >= 0) return [q, e]; } return null; };
+// aired: a manual episode (no date kept) always is; a Trakt one once its first air date has passed (none yet: not aired)
+const aired = e => e.a === undefined || (!!e.a && Date.parse(e.a) <= Date.now());
+const nextEp = S => { for (let q = 0; q < S.seasons.length; q++) { const e = S.seasons[q].eps.findIndex(x => !x.w && aired(x)); if (e >= 0) return [q, e]; } return null; };
+const nextAir = S => { let t = null; S.seasons.forEach(s => s.eps.forEach(e => { if (!e.w && !aired(e) && e.a && (!t || e.a < t)) t = e.a; })); return t; };   // the soonest coming air date
+const airDay = a => { if (!a) return 'TBA'; const d = new Date(a), y = d.getFullYear() !== new Date().getFullYear(); return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: y ? 'numeric' : undefined }).toUpperCase(); };
 const sName = (s, q) => s.title || 'Season ' + (s.n || q + 1);
 // the map's view of a show: episode counts per season, and watched per episode (seasons with no episodes left out)
-const view = S => { const ss = S.seasons.filter(s => s.eps.length); return { name: S.name, seasons: ss.map(s => s.eps.length), w: ss.map(s => s.eps.map(e => !!e.w)), idx: ss.map(s => S.seasons.indexOf(s)) }; };
+const view = S => { const ss = S.seasons.filter(s => s.eps.length); return { name: S.name, seasons: ss.map(s => s.eps.length), w: ss.map(s => s.eps.map(e => !!e.w)), u: ss.map(s => s.eps.map(e => !aired(e))), idx: ss.map(s => S.seasons.indexOf(s)) }; };
 
 // ===== THE MAP (rings, paths and sizes, from the series map demo) =====
 const { drawShow, drawSeason } = (() => {
@@ -368,7 +374,8 @@ const { drawShow, drawSeason } = (() => {
     // tapping the season opens it up big.
     function drawSeason(S, si, q, cx, cy, rs, nextS, big, compact) {
         const ne = S.seasons[q], w = S.w[q], cnt = w.filter(Boolean).length, sAll = cnt === ne, rw = Math.max(2.2, rs * .08);
-        const next = w.findIndex(x => !x), fillOf = e => sAll ? 'var(--gold)' : w[e] ? 'var(--done)' : e === next && q === nextS ? 'var(--white)' : 'var(--later)';
+        const u = (S.u && S.u[q]) || [];      // u[e]: not aired yet
+        const next = w.findIndex((x, e) => !x && !u[e]), fillOf = e => sAll ? 'var(--gold)' : w[e] ? 'var(--done)' : u[e] ? 'none' : e === next && q === nextS ? 'var(--white)' : 'var(--later)';
         const ep = pack(ne); let dm = 1e9; for (let a = 0; a < ne; a++) for (let b = a + 1; b < ne; b++) dm = Math.min(dm, Math.hypot(ep[a][0] - ep[b][0], ep[a][1] - ep[b][1]));
         dm = Math.min(dm, Math.max(...ep.map(p => Math.hypot(p[0], p[1]))) * 1.25 / HOLE);   // a few episodes: sized like a full ring, not as big as the gaps
         const ext = Math.max(...ep.map(p => Math.hypot(p[0], p[1]))) || 1, kk = (rs * .84) / (ext + dm * .46), er = Math.min(rs * .2, dm * kk * .44, big ? 22 : 13);
@@ -390,8 +397,10 @@ const { drawShow, drawSeason } = (() => {
         const hr = Math.min(...ep.map(p => Math.hypot(p[0], p[1]))) * kk, cr = Math.max(2.5, Math.min(hr - er - Math.max(1.2, er * .5), rs * .3));   // always clear of the episodes
         g += `<g ${big ? '' : `class="sz" data-s="${si}" data-q="${q}" style="cursor:pointer"`}><circle cx="${cx}" cy="${cy}" r="${cr.toFixed(1)}" fill="${sAll ? 'var(--gold)' : 'var(--white)'}"/><text x="${cx}" y="${cy}" dy=".36em" text-anchor="middle" font-size="${(cr * (q + 1 > 9 ? .9 : 1.05)).toFixed(1)}" font-weight="900" fill="${sAll ? '#fff' : '#000'}">${q + 1}</text></g>`;
         pts.forEach((p, e) => {
-            g += `<circle class="ep" data-s="${si}" data-q="${q}" data-e="${e}" cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${er.toFixed(2)}" fill="${fillOf(e)}"/>`;
-            if (big) g += `<text x="${p[0].toFixed(1)}" y="${p[1].toFixed(1)}" dy=".36em" text-anchor="middle" font-size="${(er * .8).toFixed(1)}" font-weight="900" fill="${w[e] || sAll || (e === next && q === nextS) ? '#000' : '#fff'}" pointer-events="none">${e + 1}</text>`;
+            // not aired yet: an empty ring (just its outline), so it reads as still to come
+            g += !w[e] && !sAll && u[e] ? `<circle class="ep" data-s="${si}" data-q="${q}" data-e="${e}" cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${(er * .84).toFixed(2)}" fill="none" stroke="rgba(255,255,255,.34)" stroke-width="${Math.max(1.2, er * .3).toFixed(2)}"/>`
+                : `<circle class="ep" data-s="${si}" data-q="${q}" data-e="${e}" cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${er.toFixed(2)}" fill="${fillOf(e)}"/>`;
+            if (big) g += `<text x="${p[0].toFixed(1)}" y="${p[1].toFixed(1)}" dy=".36em" text-anchor="middle" font-size="${(er * .8).toFixed(1)}" font-weight="900" fill="${w[e] || sAll || (e === next && q === nextS) ? '#000' : u[e] ? 'rgba(255,255,255,.45)' : '#fff'}" pointer-events="none">${e + 1}</text>`;
             g += `<circle class="ep" data-s="${si}" data-q="${q}" data-e="${e}" cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${Math.max(er, dm * kk * .5).toFixed(2)}" fill="transparent"/>`; });
         return g;
     }
@@ -434,7 +443,7 @@ const { drawShow, drawSeason } = (() => {
         for (let q = 1; q < n; q++) { const a = place[q - 1], b = place[q], d = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / d, uy = (b[1] - a[1]) / d, e = rs;   // ends on the season rings (under their stroke), no gap
             g += road([a[0] + ux * e, a[1] + uy * e], [b[0] - ux * e, b[1] - uy * e], sDone[q - 1] && (sDone[q] || S.w[q].some(Boolean)), Math.max(.8, rs * .06)); }
         // each season: its ring, and its episodes in rings inside it
-        const nextS = sDone.findIndex(x => !x);
+        const nextS = S.w.findIndex((w, q) => w.some((x, e) => !x && !(S.u && S.u[q][e])));   // the season with the next aired, unwatched episode
         // the whole series one way or the other: every season compact if any one's episodes would be too small to read
         const epSize = ne => { const ep = pack(ne); let dm = 1e9; for (let a = 0; a < ne; a++) for (let b = a + 1; b < ne; b++) dm = Math.min(dm, Math.hypot(ep[a][0] - ep[b][0], ep[a][1] - ep[b][1]));
         dm = Math.min(dm, Math.max(...ep.map(p => Math.hypot(p[0], p[1]))) * 1.25 / HOLE);   // a few episodes: sized like a full ring, not as big as the gaps
@@ -496,9 +505,10 @@ const T = {
     },
     search: q => T.req('/search/show?limit=15&query=' + encodeURIComponent(q)),
     async seasons(id) {
-        const all = await T.req('/shows/' + id + '/seasons?extended=episodes');
+        // with each episode's first air date (a); null when Trakt has none yet
+        const all = await T.req('/shows/' + id + '/seasons?extended=full,episodes');
         return all.filter(s => s.number > 0).sort((a, b) => a.number - b.number)
-            .map(s => ({ n: s.number, eps: (s.episodes || []).sort((a, b) => a.number - b.number).map(e => ({ t: e.title || '', w: 0, n: e.number })) }))
+            .map(s => ({ n: s.number, eps: (s.episodes || []).sort((a, b) => a.number - b.number).map(e => ({ t: e.title || '', w: 0, n: e.number, a: e.first_aired || null })) }))
             .filter(s => s.eps.length);
     },
     progress: id => T.req('/shows/' + id + '/progress/watched?specials=false', { auth: true }),
@@ -583,13 +593,13 @@ function renderView(S) {
     } else body = S.seasons.length ? S.seasons.map((s, k) => { const c = s.eps.filter(e => e.w).length, all = s.eps.length && c === s.eps.length, open = openS.has(k);
         return `<div class="lc ${open ? 'open' : ''} ${all ? 'all' : ''}"><div class="top"><div class="chk" data-sall="${k}">${all ? ic('check', 13) : c ? ic('star', 16) : ''}</div>
             <div class="tt" data-season="${k}"><span>${esc(sName(s, k))}</span><i>${pad(c, s.eps.length)}/${s.eps.length}</i></div><div class="ar" data-season="${k}">${ic(open ? 'up' : 'down')}</div></div>
-            <div class="dd">${open ? (s.eps.length ? s.eps.map((e, ee) => `<div class="it ${e.w ? 'w' : ''} ${nx && nx[0] === k && nx[1] === ee ? 'next' : ''}" data-ep="${k}:${ee}"><div class="bx">${e.w ? ic('check', 10) : ''}</div>
-                <div class="tx"><i>E${pad(ee + 1, s.eps.length)}</i><span>${esc(e.t || 'Episode ' + (ee + 1))}</span></div></div>`).join('') : '<div class="note">No episodes yet.</div>') : ''}</div></div>`; }).join('')
+            <div class="dd">${open ? (s.eps.length ? s.eps.map((e, ee) => `<div class="it ${e.w ? 'w' : ''} ${!e.w && !aired(e) ? 'soon' : ''} ${nx && nx[0] === k && nx[1] === ee ? 'next' : ''}" data-ep="${k}:${ee}"><div class="bx">${e.w ? ic('check', 10) : ''}</div>
+                <div class="tx"><i>E${pad(ee + 1, s.eps.length)}</i><span>${esc(e.t || 'Episode ' + (ee + 1))}</span>${!e.w && !aired(e) ? `<b>${airDay(e.a)}</b>` : ''}</div></div>`).join('') : '<div class="note">No episodes yet.</div>') : ''}</div></div>`; }).join('')
         : '<div class="empty">NO SEASONS YET — TAP THE BUILD BUTTON</div>';
     app.innerHTML = `<div class="fix-top"><div class="nh"><div class="sqb l" data-a="back">${ic('back', 18)}</div><div class="ttl"><span>${esc(S.name)}</span></div><div class="sqb r" data-a="build">${ic('edit', 18)}</div></div>
         ${topTabs(mode, [['list', 'List', 'var(--color-5)'], ['map', 'Map', 'var(--color-5)']])}</div>
         <div class="page nest tabs">${body}</div>
-        <div class="fix-foot"><div class="gt-foot"><div class="gt-add ${nx ? '' : 'off'}" data-a="next">${nx ? `Watched S${pad(S.seasons[nx[0]].n || nx[0] + 1, 10)}·E${pad(nx[1] + 1, 10)}` : 'All watched'}</div></div></div>`;
+        <div class="fix-foot"><div class="gt-foot"><div class="gt-add ${nx ? '' : 'off'}" data-a="next">${nx ? `Watched S${pad(S.seasons[nx[0]].n || nx[0] + 1, 10)}·E${pad(nx[1] + 1, 10)}` : S.seasons.some(x => x.eps.some(e => !e.w)) ? 'Next airs ' + airDay(nextAir(S)) : 'All watched'}</div></div></div>`;
     drawZoom(S);
 }
 function drawZoom(S) {
@@ -746,13 +756,16 @@ function openMore(S) {
         if (m === 'close') { closeWin(); return render(); }
         if (m === 'unwatch') { if (!confirm('Unmark every episode of ' + S.name + '?')) return; S.seasons.forEach(s => s.eps.forEach(e => e.w = 0)); save(); toast('Unmarked'); return; }
         if (m === 'pull') { await pullShow(S); return; }
-        if (m === 'refresh') { toast('Updating from Trakt…');
-            try { const fresh = await T.seasons(S.trakt); let added = 0;
-                fresh.forEach(fs => { let s = S.seasons.find(x => x.n === fs.n); if (!s) { S.seasons.push(fs); added += fs.eps.length; return; }
-                    fs.eps.forEach((fe, k) => { if (s.eps[k]) { s.eps[k].t = fe.t || s.eps[k].t; s.eps[k].n = fe.n; } else { s.eps.push(fe); added++; } }); });
-                S.seasons.sort((a, b) => a.n - b.n); save(); toast(added ? added + ' new episodes' : 'Episodes up to date'); }
-            catch (e) { toast(e.message); } }
+        if (m === 'refresh') { toast('Updating from Trakt…'); try { const added = await refreshShow(S); toast(added ? added + ' new episodes' : 'Episodes up to date'); } catch (e) { toast(e.message); } }
     };
+}
+
+// new episodes, titles and air dates from Trakt; returns how many episodes are new
+async function refreshShow(S) {
+    const fresh = await T.seasons(S.trakt); let added = 0;
+    fresh.forEach(fs => { let s = S.seasons.find(x => x.n === fs.n); if (!s) { S.seasons.push(fs); added += fs.eps.length; return; }
+        fs.eps.forEach((fe, k) => { if (s.eps[k]) { s.eps[k].t = fe.t || s.eps[k].t; s.eps[k].n = fe.n; s.eps[k].a = fe.a; } else { s.eps.push(fe); added++; } }); });
+    S.seasons.sort((a, b) => a.n - b.n); S.checked = Date.now(); save(); return added;
 }
 
 // ===== DATA tab: backups and Trakt import =====
@@ -809,7 +822,10 @@ function wireSettings() {
 // a series opened while signed in picks up what's been watched on Trakt
 let lastPull = '';
 const _render = render;
-render = function () { _render(); if (screen.name === 'series' && !screen.build && screen.id !== lastPull) { lastPull = screen.id; const S = DB.shows.find(x => x.id === screen.id); if (S && T.on()) pullShow(S, true).then(ch => { if (ch) _render(); }); } };
+render = function () { _render(); if (screen.name === 'series' && !screen.build && screen.id !== lastPull) { lastPull = screen.id; const S = DB.shows.find(x => x.id === screen.id);
+    // a Trakt series checks for new episodes and air dates at most twice a day, then picks up what's been watched
+    if (S && S.trakt && T.ok() && (!S.checked || Date.now() - S.checked > 12 * 3600e3)) refreshShow(S).then(() => _render()).catch(() => {});
+    if (S && T.on()) pullShow(S, true).then(ch => { if (ch) _render(); }); } };
 addEventListener('resize', () => { if (mode === 'map' && screen.name === 'series') render(); });
 render();
 T.finish();
