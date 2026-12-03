@@ -139,8 +139,7 @@
     .oc.v5 .cks:not(.un):not(.gold) { background: linear-gradient(to top, var(--cloth) calc(100% * var(--f, 0)), var(--unread) 0); }
     .oc.v5 .bd { background: var(--panel); padding: 6px 10px; }
     .oc.v5 .art-sec { position: relative; overflow: hidden; }
-    .oc.v5 .art-sec img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center; background: inherit; opacity: 0; transition: opacity .2s; }
-    .oc.v5 .art-sec img.on { opacity: 1; }
+    .oc.v5 .art-sec img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center; background: inherit; }
     .oc.v5 .art-sec b.se { font-size: .78rem; }
     .oc.v5 .et { font-size: .92rem; }
     .oc.v5 .cks.un { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; line-height: 1; }
@@ -955,15 +954,23 @@ function itArt(S) {                          // the series' art: iTunes has no s
     const m = S.it && S.it.s; if (!m) return ''; const ks = Object.keys(m).map(Number).sort((a, b) => a - b); return ks.length ? m[ks[0]] : '';
 }
 const traktArt = S => S.trakt ? `https://media.trakt.tv/shows/${S.trakt}/thumb/poster.webp` : '';
-const traktMiss = new Set();                 // series whose Trakt poster failed this session
+// a Trakt poster that failed is remembered on the series (S.tpx) for 30 days, so it isn't tried, failed and swapped every launch
+const traktMissed = S => S.tpx && Date.now() - S.tpx < 30 * 86400e3;
+const artSrc = S => { const b = traktMissed(S) ? '' : traktArt(S), a = itArt(S); if (!b && itStale(S)) itWant(S); return [b || a, b && a ? a : '']; };
+// every series' art is fetched and decoded once, up front, and held here: a card drawn later paints it in the same frame
+const ARTMEM = new Map();
+function warmArt(S) {
+    const [src] = artSrc(S); if (!src || ARTMEM.has(src)) return; const im = new Image(); im.referrerPolicy = 'no-referrer'; im.decoding = 'async';
+    im.onerror = () => { ARTMEM.delete(src); if (src.includes('media.trakt.tv')) { S.tpx = Date.now(); save(); if (itStale(S)) itWant(S); warmArt(S); } };
+    im.src = src; ARTMEM.set(src, im); im.decode().catch(() => {});
+}
 function poster(S, sn) {                    // the Trakt poster first; iTunes (looked up only once Trakt has none) as backup
-    const b = traktMiss.has(S.id) ? '' : traktArt(S), a = itArt(S), src = b || a;
-    if (!b && itStale(S)) itWant(S);
-    return src ? `<img src="${esc(src)}" data-art="${S.id}" data-sn="${sn}" data-fb="${b && a ? esc(a) : ''}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onload="this.classList.add('on')" onerror="artFail(this)">` : '';
+    const [src, fb] = artSrc(S); if (src) warmArt(S);
+    return src ? `<img src="${esc(src)}" data-art="${S.id}" data-sn="${sn}" data-fb="${esc(fb)}" alt="" decoding="sync" referrerpolicy="no-referrer" onerror="artFail(this)">` : '';
 }
 function artFail(img) {
     const id = img.dataset.art, S = DB.shows.find(x => x.id === id);
-    if (S && img.src.includes('media.trakt.tv')) { traktMiss.add(id); if (itStale(S)) itWant(S); }
+    if (S && img.src.includes('media.trakt.tv')) { S.tpx = Date.now(); save(); if (itStale(S)) itWant(S); }
     const fb = img.dataset.fb; if (fb) { img.dataset.fb = ''; img.src = fb; } else img.remove();
 }
 window.artFail = artFail;   // called from the images' own onerror
@@ -987,6 +994,7 @@ function itGot(S, res) {
     const g = gs[0] && (!S.year || gs[0].yr === 9999 || Math.abs(gs[0].yr - S.year) <= 1) ? gs[0] : null;
     S.it = { at: Date.now(), s: g ? g.s : {} }; save();
     if (!g) return;
+    warmArt(S);
     document.querySelectorAll(`.art-sec[data-art-for="${S.id}"]`).forEach(sec => { if (!sec.querySelector('img')) sec.insertAdjacentHTML('beforeend', poster(S, +sec.dataset.sn)); });
 }
 function simpleCards(list) {
@@ -1380,6 +1388,7 @@ render = function () { _render(); if (screen.name === 'series' && !screen.build 
 const busy = new Map();
 const datesFor = S => busy.get(S.id) || (busy.set(S.id, refreshShow(S).catch(() => { noDates.add(S.id); }).finally(() => busy.delete(S.id))), busy.get(S.id));
 addEventListener('resize', () => { if (mode === 'map' && screen.name === 'series') render(); });
+DB.shows.forEach(warmArt);     // art for every series, loading and decoding before it's needed
 render();
 // series saved before air dates were kept get theirs quietly, one after another, so they're ready when opened
 (async () => { for (const S of DB.shows.slice()) if (needsDates(S)) await datesFor(S); })();
