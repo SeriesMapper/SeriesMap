@@ -214,7 +214,7 @@ const cv = c => `--c:var(--${c});--c3:var(--${c}-3)`;
 
 // ===== DATA =====
 // { shows: [{ id, name, year, color, trakt, slug, seasons: [{ n, title, eps: [{ t, w, n }] }], added, updated }],
-//   settings: { cid, secret, token, refresh, expires, user } }
+//   settings: { cid, token, refresh, expires, user } }
 const KEY = 'seriesmap.v1';
 let DB;
 try { DB = JSON.parse(localStorage.getItem(KEY)) || null; } catch (e) { DB = null; }
@@ -375,8 +375,8 @@ const { drawShow, drawSeason } = (() => {
 })();
 
 // ===== TRAKT =====
-// Lookup needs only the app's Client ID. Signing in (to sync what you've watched) also needs the Client Secret;
-// both live only on this device. Sign-in is Trakt's device code: the app shows a code, you enter it on trakt.tv.
+// Lookup and sign-in need only the app's Client ID (kept on this device). Sign-in is Trakt's PKCE: the app sends you
+// to auth.trakt.tv, you approve, Trakt sends you back here with a code, and the app swaps it for a token. No secret.
 const T = {
     api: 'https://api.trakt.tv',
     ok: () => !!DB.settings.cid,
@@ -389,11 +389,37 @@ const T = {
         if (!r.ok) throw new Error('Trakt said ' + r.status + (r.status === 403 ? ' (check the Client ID)' : ''));
         return r.status === 204 ? null : r.json();
     },
-    async fresh() {      // swap an old token for a new one before it runs out
+    auth: 'https://auth.trakt.tv',
+    back: () => location.origin + location.pathname.replace(/index\.html$/, ''),   // the redirect uri: this page's address
+    async token(body) {
+        const r = await fetch(T.auth + '/oauth/token', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(Object.assign({ client_id: DB.settings.cid, redirect_uri: T.back() }, body)) });
+        if (!r.ok) throw new Error('Trakt sign-in said ' + r.status);
+        const j = await r.json(), s = DB.settings; s.token = j.access_token; s.refresh = j.refresh_token; s.expires = (j.created_at + j.expires_in) * 1000; save();
+    },
+    async fresh() {      // swap an old token for a new one a day before it runs out
         const s = DB.settings; if (!s.refresh || !s.expires || Date.now() < s.expires - 86400e3) return;
-        try { const r = await fetch(T.api + '/oauth/token', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ refresh_token: s.refresh, client_id: s.cid, client_secret: s.secret, redirect_uri: 'urn:ietf:wg:oauth:2.0:oob', grant_type: 'refresh_token' }) });
-            if (r.ok) { const j = await r.json(); s.token = j.access_token; s.refresh = j.refresh_token; s.expires = (j.created_at + j.expires_in) * 1000; save(); } } catch (e) {}
+        try { await T.token({ refresh_token: s.refresh, grant_type: 'refresh_token' }); } catch (e) {}
+    },
+    async signIn() {     // off to Trakt with a PKCE challenge; the answer comes back to this page
+        const b64 = a => btoa(String.fromCharCode(...new Uint8Array(a))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+        const verifier = b64(crypto.getRandomValues(new Uint8Array(48))), state = b64(crypto.getRandomValues(new Uint8Array(16)));
+        const challenge = b64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
+        localStorage.setItem('seriesmap.pkce', JSON.stringify({ verifier, state }));
+        location.href = T.auth + '/oauth/authorize?' + new URLSearchParams({ response_type: 'code', client_id: DB.settings.cid, redirect_uri: T.back(), state, code_challenge: challenge, code_challenge_method: 'S256' });
+    },
+    async finish() {     // back from Trakt: check it's our sign-in, swap the code for a token, tidy the address
+        const u = new URL(location.href), code = u.searchParams.get('code'), err = u.searchParams.get('error');
+        if (!code && !err) return;
+        history.replaceState(null, '', T.back());
+        let p = null; try { p = JSON.parse(localStorage.getItem('seriesmap.pkce')); } catch (e) {} localStorage.removeItem('seriesmap.pkce');
+        screen = { name: 'main', tab: 'settings' };
+        if (err) return toast('Trakt sign-in was cancelled');
+        if (!p || p.state !== u.searchParams.get('state')) return toast('That sign-in did not start here. Tap Sign in again.');
+        try { await T.token({ code, code_verifier: p.verifier, grant_type: 'authorization_code' });
+            try { const me = await T.req('/users/me', { auth: true }); DB.settings.user = me.username; save(); } catch (e) {}
+            toast('Signed in to Trakt'); } catch (e) { toast(e.message); }
+        render();
     },
     search: q => T.req('/search/show?limit=15&query=' + encodeURIComponent(q)),
     async seasons(id) {
@@ -690,37 +716,21 @@ function settingsPage() {
     const s = DB.settings;
     return `<div class="dv" style="--dv:#000">Trakt</div>
         <div class="note">1. On trakt.tv/oauth/applications tap <b>New Application</b>. Name it anything, and fill in these two boxes (tap one to copy it):</div>
-        <div class="lbl">Redirect uri</div><div class="btn" data-copy="urn:ietf:wg:oauth:2.0:oob" style="text-transform:none;font-family:var(--mono)">urn:ietf:wg:oauth:2.0:oob</div>
+        <div class="lbl">Redirect uri</div><div class="btn" data-copy="${esc(T.back())}" style="text-transform:none;font-family:var(--mono)">${esc(T.back())}</div>
         <div class="lbl">Javascript (cors) origins</div><div class="btn" data-copy="${esc(location.origin)}" style="text-transform:none;font-family:var(--mono)">${esc(location.origin)}</div>
-        <div class="note">2. Save the app, then paste its Client ID and Client Secret below. They stay on this device only.</div>
+        <div class="note">2. Save the app, then paste its Client ID below. It stays on this device only.</div>
         <div class="lbl">Client ID</div><input class="fld mono" id="cid" value="${esc(s.cid || '')}" autocomplete="off">
-        <div class="lbl">Client Secret</div><input class="fld mono" id="sec" type="password" value="${esc(s.secret || '')}" autocomplete="off">
         <div class="brow"><div class="btn" data-x="savek">Save</div>${s.token ? '<div class="btn red" data-x="signout">Sign out</div>' : '<div class="btn olive" data-x="signin">Sign in</div>'}</div>
-        <div id="dev"></div>${s.token ? `<div class="note">Signed in${s.user ? ' as <b>' + esc(s.user) + '</b>' : ''}. Ticks you make here are sent to Trakt.</div>` : ''}`;
+        ${s.token ? `<div class="note">Signed in${s.user ? ' as <b>' + esc(s.user) + '</b>' : ''}. Ticks you make here are sent to Trakt.</div>` : ''}`;
 }
 function wireSettings() {
     const s = DB.settings, on = (x, f) => { const b = app.querySelector(`[data-x=${x}]`); if (b) b.onclick = f; };
-    const keep = () => { s.cid = $('cid').value.trim(); s.secret = $('sec').value.trim(); save(); };
-    $('cid').onchange = $('sec').onchange = keep;
+    const keep = () => { s.cid = $('cid').value.trim(); save(); };
+    $('cid').onchange = keep;
     app.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => navigator.clipboard.writeText(b.dataset.copy).then(() => toast('Copied'), () => toast('Could not copy')));
     on('savek', () => { keep(); toast('Saved'); });
     on('signout', () => { s.token = s.refresh = s.user = ''; s.expires = 0; save(); render(); });
-    on('signin', async () => { keep(); if (!s.cid || !s.secret) return toast('Add both the Client ID and Client Secret first');
-        const dev = $('dev'); dev.innerHTML = '<div class="note">Asking Trakt for a code…</div>';
-        try { const r = await fetch(T.api + '/oauth/device/code', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ client_id: s.cid }) });
-            if (!r.ok) throw new Error('Trakt said ' + r.status);
-            const d = await r.json(), until = Date.now() + d.expires_in * 1000;
-            dev.innerHTML = `<div class="note">Go to <b>${esc(d.verification_url)}</b> and enter:</div><div class="code">${esc(d.user_code)}</div>
-                <a class="btn olive" href="${esc(d.verification_url)}" target="_blank" rel="noopener">Open Trakt</a><div class="note" id="devs">Waiting for you to approve…</div>`;
-            const poll = async () => { if (!$('devs')) return; if (Date.now() > until) { $('devs').textContent = 'The code ran out. Tap Sign in again.'; return; }
-                const t = await fetch(T.api + '/oauth/device/token', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: d.device_code, client_id: s.cid, client_secret: s.secret }) });
-                if (t.status === 200) { const j = await t.json(); s.token = j.access_token; s.refresh = j.refresh_token; s.expires = (j.created_at + j.expires_in) * 1000; save();
-                    try { const me = await T.req('/users/me', { auth: true }); s.user = me.username; save(); } catch (e) {}
-                    toast('Signed in to Trakt'); render(); return; }
-                if (t.status === 400 || t.status === 429) return setTimeout(poll, (d.interval || 5) * 1000 + (t.status === 429 ? 2000 : 0));
-                $('devs').textContent = t.status === 418 ? 'Sign-in was denied.' : t.status === 410 ? 'The code ran out. Tap Sign in again.' : 'Trakt said ' + t.status + '. Check the Client Secret.'; };
-            setTimeout(poll, (d.interval || 5) * 1000);
-        } catch (e) { dev.innerHTML = `<div class="note">${esc(e.message)}${e.message.includes('fetch') ? ' — Trakt could not be reached.' : ''}</div>`; } });
+    on('signin', () => { keep(); if (!s.cid) return toast('Add the Client ID first'); T.signIn().catch(e => toast(e.message)); });
 }
 
 // a series opened while signed in picks up what's been watched on Trakt
@@ -729,6 +739,7 @@ const _render = render;
 render = function () { _render(); if (screen.name === 'series' && !screen.build && screen.id !== lastPull) { lastPull = screen.id; const S = DB.shows.find(x => x.id === screen.id); if (S && T.on()) pullShow(S, true).then(ch => { if (ch) _render(); }); } };
 addEventListener('resize', () => { if (mode === 'map' && screen.name === 'series') render(); });
 render();
+T.finish();
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 window.__SM = { DB, save, render: () => render(), go };
 })();
