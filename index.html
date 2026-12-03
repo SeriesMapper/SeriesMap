@@ -283,6 +283,20 @@
     .btn { display: flex; align-items: center; justify-content: center; height: 42px; margin-top: var(--margin); padding: 0 10px; background: #fff; color: #000; border: var(--border-width) solid #000; border-radius: var(--card-radius); font: 700 12px Arial, sans-serif; text-transform: uppercase; cursor: pointer; text-decoration: none; }
     .btn.olive { background: var(--color-4); color: #fff; } .btn.red { background: var(--color-1); color: #fff; }
     .brow { display: flex; gap: var(--margin); } .brow .btn { flex: 1; }
+    /* artwork status */
+    .st-card { background: var(--bg-3); border: var(--border-width) solid #000; border-radius: var(--card-radius); padding: 10px 12px; margin-bottom: var(--margin); }
+    .st-big { display: flex; align-items: baseline; gap: 8px; } .st-big b { font: 800 28px/1 var(--sans); color: #fff; } .st-big span { font-size: 13px; color: rgba(255,255,255,.8); }
+    .st-bar { height: 8px; margin-top: 8px; background: #000; border-radius: 4px; overflow: hidden; } .st-bar i { display: block; height: 100%; background: var(--color-4); border-radius: 4px; }
+    .st-h { font-size: 11px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: rgba(255,255,255,.6); margin-bottom: 4px; }
+    .st-row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; font-size: 14px; color: #fff; border-top: 1px solid rgba(255,255,255,.08); }
+    .st-h + .st-row { border-top: 0; }
+    .st-live { display: flex; align-items: center; gap: 10px; padding: 10px 12px; margin-bottom: var(--margin); border: var(--border-width) solid #000; border-radius: var(--card-radius); background: var(--bg-3); }
+    .st-live > i { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--color-4); }
+    .st-live.on { background: #3a3520; } .st-live.on > i { background: var(--color-3); animation: stpulse 1s ease-in-out infinite; }
+    .st-live b { display: block; font-size: 14px; color: #fff; } .st-live span { display: block; font-size: 12px; color: rgba(255,255,255,.75); margin-top: 2px; }
+    @keyframes stpulse { 50% { opacity: .25; transform: scale(.7); } }
+    .st-row b { font: 800 15px var(--sans); } .st-row b.good { color: var(--color-4); } .st-row b.bad { color: var(--color-1); } .st-row b.busy { color: var(--color-3); }
+    .st-list { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 4px; } .st-list span { font-size: 12px; padding: 3px 8px; background: var(--bg-4); border-radius: 6px; color: #fff; }
     .lbl { font-size: 12px; font-weight: 700; margin: 10px 2px 4px; color: rgba(255,255,255,.8); text-transform: uppercase; letter-spacing: .5px; }
     .page .lbl { color: #fff; }
     .code { font: 30px var(--mono); text-align: center; letter-spacing: 4px; padding: 10px; background: #fff; color: #000; border: var(--border-width) solid #000; border-radius: var(--card-radius); margin: 6px 0; user-select: all; }
@@ -949,7 +963,7 @@ const ago = t => { const d = Math.floor((Date.now() - t) / 86400e3); return d < 
 // and what it finds is kept on the series as S.it = { at, s: { seasonNumber: artURL } }. A miss is kept too, and tried
 // again after 30 days (a new season may have reached the store).
 const IT_SIZE = '300x300bb', itQ = [], itBusy = new Set();
-let itTimer = 0;
+let itTimer = 0, itNow = '';
 const normName = t => String(t || '').toLowerCase().replace(/&/g, 'and').replace(/\(\d{4}\)/g, '').replace(/[^a-z0-9]+/g, '');
 const itStale = S => !S.it || (!Object.keys(S.it.s).length && Date.now() - S.it.at > 30 * 86400e3);
 function itArt(S) {                          // the series' art: iTunes has no show-level art, so its first season's stands for it
@@ -964,7 +978,8 @@ const ARTMEM = new Map();
 function warmArt(S) {
     Object.values((S.it && S.it.s) || {}).forEach(a => { if (ARTMEM.has(a)) return; const sq = new Image(); sq.referrerPolicy = 'no-referrer'; sq.src = a; ARTMEM.set(a, sq); sq.decode().catch(() => {}); });
     const [src] = artSrc(S); if (!src || ARTMEM.has(src)) return; const im = new Image(); im.referrerPolicy = 'no-referrer'; im.decoding = 'async';
-    im.onerror = () => { ARTMEM.delete(src); if (src.includes('media.trakt.tv')) { S.tpx = Date.now(); save(); if (itStale(S)) itWant(S); warmArt(S); } };
+    im.onload = artStatLive;
+    im.onerror = () => { artStatLive(); ARTMEM.delete(src); if (src.includes('media.trakt.tv')) { S.tpx = Date.now(); save(); if (itStale(S)) itWant(S); warmArt(S); } };
     im.src = src; ARTMEM.set(src, im); im.decode().catch(() => {});
 }
 function poster(S, sn) {                    // the Trakt poster first; iTunes (looked up only once Trakt has none) as backup
@@ -986,10 +1001,11 @@ window.artFail = artFail;   // called from the images' own onerror
 function itWant(S, first) { if (itBusy.has(S.id)) { if (first && itQ.includes(S.id)) { itQ.splice(itQ.indexOf(S.id), 1); itQ.unshift(S.id); } return; } itBusy.add(S.id); first ? itQ.unshift(S.id) : itQ.push(S.id); if (!itTimer) itNext(); }
 function itNext() {
     const id = itQ.shift(); if (!id) { itTimer = 0; return; }
-    const S = DB.shows.find(x => x.id === id); itTimer = setTimeout(itNext, 3200);
+    const S = DB.shows.find(x => x.id === id); itTimer = setTimeout(itNext, 3200); artStatLive();
     if (!S) return itBusy.delete(id);
+    itNow = S.name;
     const cb = 'itcb' + Math.random().toString(36).slice(2), tag = document.createElement('script');
-    const done = r => { delete window[cb]; tag.remove(); itBusy.delete(id); if (r) itGot(S, r.results || []); };
+    const done = r => { delete window[cb]; tag.remove(); itBusy.delete(id); if (!itBusy.size) itNow = ''; artStatLive(); if (r) itGot(S, r.results || []); };
     window[cb] = done; tag.onerror = () => done(null); setTimeout(() => window[cb] && done(null), 15000);
     tag.src = `https://itunes.apple.com/search?term=${encodeURIComponent(S.name)}&media=tvShow&entity=tvSeason&limit=200&country=US&callback=${cb}`;
     document.head.appendChild(tag);
@@ -1001,7 +1017,7 @@ function itGot(S, res) {
         if (n === 1 || !m) g.yr = Math.min(g.yr, y); if (!g.s[n]) g.s[n] = r.artworkUrl100.replace(/\/\d+x\d+[a-z]*(\.\w+)$/, '/' + IT_SIZE + '$1'); });
     const gs = Object.values(groups).sort((a, b) => S.year ? Math.abs(a.yr - S.year) - Math.abs(b.yr - S.year) : a.yr - b.yr);
     const g = gs[0] && (!S.year || gs[0].yr === 9999 || Math.abs(gs[0].yr - S.year) <= 1) ? gs[0] : null;
-    S.it = { at: Date.now(), s: g ? g.s : {} }; save();
+    S.it = { at: Date.now(), s: g ? g.s : {} }; save(); artStatLive();
     if (!g) return;
     warmArt(S);
     document.querySelectorAll(`.sqa[data-sq="${S.id}"]`).forEach(q => { q.innerHTML = sqArt(S, +q.dataset.sn); });
@@ -1268,8 +1284,31 @@ async function refreshShow(S) {
 
 // ===== DATA tab: backups and Trakt import =====
 let lastImport = null;      // what the last import did, shown on the Data tab
+// artwork status: what each source has given, live while lookups run
+function artStat() {
+    const ok = u => { const im = u && ARTMEM.get(u); return im && im.complete && im.naturalWidth > 0; };
+    let tOk = 0, tMiss = 0, tWait = 0, tNone = 0, iHave = 0, iSeasons = 0, iNo = 0, iNot = 0; const bare = [];
+    DB.shows.forEach(S => {
+        if (!S.trakt) tNone++; else if (traktMissed(S)) tMiss++; else if (ok(traktArt(S))) tOk++; else tWait++;
+        const n = S.it ? Object.keys(S.it.s).length : -1; if (n > 0) { iHave++; iSeasons += n; } else if (n === 0) iNo++; else if (!itBusy.has(S.id)) iNot++;
+        if ((!S.trakt || traktMissed(S)) && n <= 0) bare.push(S.name); });
+    const q = itBusy.size;
+    const row = (label, n, tone) => `<div class="st-row"><span>${label}</span><b class="${tone || ''}">${n}</b></div>`, have = DB.shows.length - bare.length;
+    const busy = q || tWait, left = q ? Math.ceil(q * 3.2 / 60) : 0;
+    const live = busy ? `<div class="st-live on"><i></i><div><b>Updating artwork…</b><span>${q ? `Checking iTunes${itNow ? ': ' + esc(itNow) : ''} · ${q} left · about ${left} min` : ''}${q && tWait ? '<br>' : ''}${tWait ? `Loading ${tWait} Trakt poster${tWait === 1 ? '' : 's'}` : ''}</span></div></div>`
+        : `<div class="st-live"><i></i><div><b>Up to date</b><span>Not updating right now</span></div></div>`;
+    return `${live}<div class="st-card"><div class="st-big"><b>${have}</b><span>of ${DB.shows.length} series have artwork</span></div>
+            <div class="st-bar"><i style="width:${DB.shows.length ? (have / DB.shows.length * 100).toFixed(1) : 0}%"></i></div></div>
+        <div class="st-card"><div class="st-h">Posters from Trakt</div>${row('Found', tOk, 'good')}${tWait ? row('Loading', tWait) : ''}${row('Not on Trakt', tMiss, tMiss ? 'bad' : '')}${tNone ? row('Added without Trakt', tNone) : ''}</div>
+        <div class="st-card"><div class="st-h">Square art from iTunes</div>${row('Series found', iHave, 'good')}${row('Season images', iSeasons)}${row('Not on iTunes', iNo, iNo ? 'bad' : '')}${row('Not checked yet', iNot)}${q ? row('Checking now', q, 'busy') : ''}</div>
+        ${bare.length ? `<div class="st-card"><div class="st-h">No artwork yet (${bare.length})</div><div class="st-list">${bare.slice(0, 60).map(n => `<span>${esc(n)}</span>`).join('')}${bare.length > 60 ? `<span>+${bare.length - 60} more</span>` : ''}</div></div>` : ''}`;
+}
+let artStatT = 0;
+const artStatLive = () => { if (artStatT) return; artStatT = setTimeout(() => { artStatT = 0; const el = $('artStat'); if (el) el.innerHTML = artStat(); }, 300); };
 function dataPage() {
-    return `<div class="dv" style="--dv:#000">Backup</div><div class="note">${DB.shows.length} series. Save a backup file, or load one (it replaces what's here).</div>
+    return `<div class="dv" style="--dv:#000">Artwork</div><div id="artStat">${artStat()}</div>
+        <div class="brow"><div class="btn" data-x="artall">Look up all on iTunes</div><div class="btn" data-x="artretry">Retry missing</div></div>
+        <div class="dv" style="--dv:#000">Backup</div><div class="note">${DB.shows.length} series. Save a backup file, or load one (it replaces what's here).</div>
         <div class="brow"><div class="btn" data-x="saveb">Save backup</div><div class="btn" data-x="loadb">Load backup</div></div><input type="file" id="bf" accept=".json,application/json" style="display:none">
         ${T.on() ? `<div class="dv" style="--dv:#000">Trakt</div><div class="note">Bring in every show you've watched on Trakt, with what you've seen ticked.</div><div class="note">Changes on Trakt come in by themselves when the app opens.${DB.settings.syncAt ? ' Last checked ' + new Date(DB.settings.syncAt).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + '.' : ''}</div>
         <div class="btn" data-x="syncnow" ${syncing ? 'style="opacity:.5;pointer-events:none"' : ''}>${syncing ? 'Syncing…' : 'Sync now'}</div>
@@ -1286,6 +1325,8 @@ function wireData() {
     on('loadb', () => $('bf').click());
     $('bf').onchange = () => loadBackup($('bf').files[0]);
     on('importall', importAll);
+    on('artall', () => { DB.shows.forEach(S => { if (!S.it) itWant(S); }); artStatLive(); toast(itQ.length ? 'Looking up ' + itQ.length + ' series on iTunes (about ' + Math.ceil(itQ.length * 3.2 / 60) + ' min)' : 'Every series has been looked up'); });
+    on('artretry', () => { let n = 0; DB.shows.forEach(S => { if (S.tpx) { delete S.tpx; n++; } if (S.it && !Object.keys(S.it.s).length) { delete S.it; itWant(S); n++; } warmArt(S); }); save(); artStatLive(); toast(n ? 'Trying ' + n + ' again' : 'Nothing missing'); });
     on('syncnow', () => { autoSync(true); render(); });
 }
 // Import: one list from Trakt of every watched show WITH its watched episodes (in pages), so a show already here
