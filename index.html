@@ -93,10 +93,12 @@
     #nextbox .gt-add { flex: none; height: 44px; border-radius: 22px; font-size: min(.9rem, 3.6vw); }
     /* clusters view: one field of every series' map */
     .fieldbox { margin-top: 2px; }
-    .fieldbox svg { display: block; font-family: var(--sans); overflow: visible; }
-    .fieldbox .cl { cursor: pointer; transform-box: view-box; transform-origin: 0 0; transition: transform .38s cubic-bezier(.2,.8,.2,1); }
-    .fieldbox .cl.big .sz, .fieldbox .cl.big .sz * { pointer-events: all; }   /* grown: its seasons can be tapped open */
-    .fieldbox .cl * { pointer-events: none; } .fieldbox .cl > circle:first-child { pointer-events: all; }
+    .field { position: relative; }
+    .field .cl { position: absolute; left: 0; top: 0; transform-origin: 0 0; cursor: pointer; backface-visibility: hidden; }
+    .field .cl > svg { display: block; width: 100%; height: 100%; overflow: visible; font-family: var(--sans); }
+    .field .cl svg * { pointer-events: none; }
+    .field .cl.big { z-index: 2; }
+    .field .cl.big .sz, .field .cl.big .sz * { pointer-events: all; }   /* grown: its seasons can be tapped open */
     /* rings view */
     .ringgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--margin); }
     .rt { position: relative; padding: 8px 4px 6px; text-align: center; background: var(--bg-2); border: var(--border-width) solid #000; border-radius: var(--card-radius); cursor: pointer; }
@@ -166,6 +168,7 @@
     .it .tx span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
     .it.next .tx { background: var(--bg-3); }
     .it.soon { opacity: .55; } .it.soon .bx { background: transparent; }
+    .it .tx b.wd { font-weight: 400; color: rgba(255,255,255,.55); }
     .it .tx b { margin-left: auto; flex: 0 0 auto; font: 700 9px Arial, sans-serif; letter-spacing: .5px; color: #fff; }
     .it.next .tx span::after { content: '  ◀ NEXT'; font-size: 9px; letter-spacing: 1px; color: rgba(255,255,255,.7); }
 
@@ -624,10 +627,11 @@ const T = {
     progress: id => T.req('/shows/' + id + '/progress/watched?specials=false', { auth: true }),
     // ticks wait a moment and go to Trakt together
     queue: { add: [], remove: [] }, qt: null,
+    pending: () => T.queue.add.length + T.queue.remove.length > 0 || !!T.qt,
     send(S, q, e, w) { if (!T.on() || !S.trakt) return; const ep = S.seasons[q].eps[e];
         T.queue[w ? 'add' : 'remove'].push({ show: S.trakt, season: S.seasons[q].n, number: ep.n || e + 1 });
         clearTimeout(T.qt); T.qt = setTimeout(T.flush, 1500); },
-    async flush() {
+    async flush() { T.qt = null;
         for (const kind of ['add', 'remove']) { const items = T.queue[kind]; if (!items.length) continue; T.queue[kind] = [];
             const shows = {}; items.forEach(it => { const sh = shows[it.show] = shows[it.show] || { ids: { trakt: it.show }, seasons: {} }; (sh.seasons[it.season] = sh.seasons[it.season] || []).push({ number: it.number }); });
             const body = { shows: Object.values(shows).map(sh => ({ ids: sh.ids, seasons: Object.entries(sh.seasons).map(([n, eps]) => ({ number: +n, episodes: eps })) })) };
@@ -637,11 +641,15 @@ const T = {
 };
 // Trakt's watched episodes onto a show here (Trakt wins for anything it has marked watched)
 // a watched-shows entry (with its seasons) onto a show here: ticks what Trakt has watched since any reset
-function applyWatched(S, x) {
-    let changed = 0; const reset = x.reset_at ? Date.parse(x.reset_at) : 0;
+// a watched-shows entry (with its seasons) onto a show here: ticks what Trakt has watched since any reset, keeping
+// when (wa). exact: also unticks what Trakt doesn't have (a full compare), unless a tick of ours is still on its way
+function applyWatched(S, x, exact) {
+    let changed = 0; const reset = x.reset_at ? Date.parse(x.reset_at) : 0, has = new Set();
     (x.seasons || []).forEach(ps => { const s = S.seasons.find(z => z.n === ps.number); if (!s) return;
         (ps.episodes || []).forEach(pe => { if (reset && pe.last_watched_at && Date.parse(pe.last_watched_at) < reset) return;
-            const ep = s.eps.find(z => (z.n || 0) === pe.number) || s.eps[pe.number - 1]; if (ep && !ep.w) { ep.w = 1; changed++; } }); });
+            const ep = s.eps.find(z => (z.n || 0) === pe.number) || s.eps[pe.number - 1]; if (!ep) return; has.add(ep);
+            if (!ep.w) { ep.w = 1; changed++; } if (pe.last_watched_at && ep.wa !== pe.last_watched_at) ep.wa = pe.last_watched_at; }); });
+    if (exact && !T.pending()) S.seasons.forEach(s => s.eps.forEach(ep => { if (ep.w && !has.has(ep)) { ep.w = 0; delete ep.wa; changed++; } }));
     S.lw = x.last_watched_at || S.lw; if (changed) S.updated = Date.now();
     return changed;
 }
@@ -703,17 +711,34 @@ function fieldLayout(list, width) {
         pos[bi] = [tx, ty, geo.R]; }
     return { pos, H };
 }
-const SZ0 = 400;     // the size each series is drawn at, then scaled to its place
-const placeOf = p => `transform: translate(${(p[0] - p[2]).toFixed(1)}px, ${(p[1] - p[2]).toFixed(1)}px) scale(${(2 * p[2] / SZ0).toFixed(4)})`;
+const SZ0 = 400;     // the size each series is drawn at (its own little svg, scaled by the browser to its box)
+// Each series is its own box on the page, moved only by transform, so a slide is the browser shifting finished
+// pictures about, nothing redrawn. Only the chosen one changes size (once, then it's a plain scale).
+const at = (x, y, sc) => `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)${sc ? ` scale(${sc.toFixed(4)})` : ''}`;
+const svgOf = g => `<svg viewBox="0 0 ${SZ0} ${SZ0}"><circle cx="200" cy="200" r="200" fill="transparent"/>${g}</svg>`;
 function clusterField(list, width) {
     if (!list.length) return '';
     if (big && !list.some(S => S.id === big)) { big = null; geo = null; lockScroll(false); }
     const { pos, H } = fieldLayout(list, width);
     // Only what's cached goes in now; the rest start as an empty double ring and are drawn a few at a time, the ones
     // on screen first, then the ones you scroll to (fillClusters), so the page never stalls on hundreds of maps at once.
-    return `<svg class="field" width="${width}" height="${H.toFixed(0)}" viewBox="0 0 ${width} ${H.toFixed(1)}">` + list.map((S, i) => {
-        const c = CLCACHE.get(S.id), fresh = c && c.key === clKey(S);
-        return `<g class="cl ${S.id === big ? 'big' : ''}" data-open="${S.id}" data-tile="${S.id}" ${fresh ? '' : 'data-fill="1"'} style="${placeOf(pos[i])}"><circle cx="${SZ0 / 2}" cy="${SZ0 / 2}" r="${SZ0 / 2}" fill="transparent"/>${fresh ? c.g : PLACEHOLDER}</g>`; }).join('') + '</svg>';
+    return `<div class="field" style="width:${width}px;height:${H.toFixed(0)}px">` + list.map((S, i) => {
+        const c = CLCACHE.get(S.id), fresh = c && c.key === clKey(S), p = pos[i];
+        return `<div class="cl ${S.id === big ? 'big' : ''}" data-open="${S.id}" data-tile="${S.id}" ${fresh ? '' : 'data-fill="1"'} style="width:${(2 * p[2]).toFixed(1)}px;height:${(2 * p[2]).toFixed(1)}px;transform:${at(p[0] - p[2], p[1] - p[2])}">${svgOf(fresh ? c.g : PLACEHOLDER)}</div>`; }).join('') + '</div>';
+}
+// the field is built once and kept: going to the zoom and back, ticking, searching back to the same list just puts
+// the same one back and redraws only the series that changed
+let FIELD = { sig: '', node: null, keys: new Map() };
+function mountField(slot, list, width) {
+    const sig = width + '|' + list.map(S => S.id).join(',');
+    if (FIELD.sig === sig && FIELD.node) {
+        slot.appendChild(FIELD.node);
+        list.forEach(S => { const k = clKey(S); if (FIELD.keys.get(S.id) !== k) { const el = FIELD.node.querySelector(`.cl[data-open="${S.id}"]`); if (el) el.setAttribute('data-fill', '1'); } });
+        return;
+    }
+    slot.innerHTML = clusterField(list, width); const node = slot.firstElementChild; if (!node) { FIELD = { sig: '', node: null, keys: new Map() }; return; }
+    FIELD = { sig, node, keys: new Map(list.map(S => { const c = CLCACHE.get(S.id); return [S.id, c && c.key === clKey(S) ? c.key : '']; })) };
+    node.querySelectorAll('.cl').forEach(el => el.addEventListener('contextmenu', e => { e.preventDefault(); openMore(DB.shows.find(x => x.id === el.dataset.tile)); }));
 }
 // under the grown series: a rounded box (its edge as thick as the rings) with the next episode to watch and a button
 function drawNextBox(fresh) {
@@ -726,36 +751,49 @@ function drawNextBox(fresh) {
         : `<div class="nb-k">${S.seasons.some(x => x.eps.some(e => !e.w)) ? 'Next airs ' + airDay(nextAir(S)) : 'Complete'}</div><div class="nb-t"><span>${S.seasons.some(x => x.eps.some(e => !e.w)) ? 'Caught up' : 'Every episode watched'}</span></div><div class="gt-add off">All watched</div>`;
     if (fresh) { box.className = ''; requestAnimationFrame(() => requestAnimationFrame(() => { box.className = 'on delay'; })); } else box.className = 'on';
 }
-function lockScroll(on) { document.documentElement.style.overflow = on ? 'hidden' : ''; document.body.style.overflow = on ? 'hidden' : ''; document.body.style.touchAction = on ? 'none' : ''; }
+// the page holds still while a series is open: scrolling gestures are simply ignored (changing the page's overflow
+// instead would make the browser lay out and repaint every series, a long stall)
+let scrollLocked = false;
+const stopScroll = e => { if (scrollLocked && !e.target.closest('#zoom, .win')) e.preventDefault(); };
+addEventListener('touchmove', stopScroll, { passive: false }); addEventListener('wheel', stopScroll, { passive: false });
+function lockScroll(on) { scrollLocked = on; }
 function growCluster(id) {
-    const svg = app.querySelector('.field'); if (!svg) return render();
+    const field = app.querySelector('.field'); if (!field) return render();
     const opening = big !== id, was = big;
-    if (opening && was) { growCluster(was); return setTimeout(() => growCluster(id), 520); }   // one at a time: put the open one back first
-    const list = libList(), width = +svg.getAttribute('width');
+    if (opening && was) { growCluster(was); return setTimeout(() => growCluster(id), 560); }   // one at a time: put the open one back first
+    const list = libList(), width = field.offsetWidth, f = field.getBoundingClientRect();
+    const keep = big; big = null; const base = fieldLayout(list, width).pos; big = keep;
+    const bi = list.findIndex(S => S.id === id); if (bi < 0) return;
+    const r = base[bi][2], el = field.querySelector(`.cl[data-open="${id}"]`), seen = (x, y, rr) => f.top + y + rr > -20 && f.top + y - rr < innerHeight + 20;
     if (opening) {
-        // the window between the bars, in the field's own measure: the series as big as fits with the up-next box
-        // under it, the two together centred top to bottom
-        const f = svg.getBoundingClientRect(), top = (app.querySelector('.fix-top') || {}).getBoundingClientRect?.().bottom || 0,
+        // the window between the bars: the series as big as fits with the up-next box under it, centred top to bottom
+        const top = (app.querySelector('.fix-top') || {}).getBoundingClientRect?.().bottom || 0,
             bot = (app.querySelector('.fix-foot') || {}).getBoundingClientRect?.().top || innerHeight, BOX = 170, GAPB = 14;
         const R = Math.max(80, Math.min(width / 2, (bot - top - BOX - GAPB - 24) / 2)), gTop = top + (bot - top - (2 * R + GAPB + BOX)) / 2;
-        const at = [width / 2, gTop + R - f.top];
-        // the rest are thrown straight out from where the chosen one sits, far enough that even the nearest ends up
-        // past the window's farthest corner
-        big = null; const base = fieldLayout(list, width).pos, bi = list.findIndex(S => S.id === id), o = [base[bi][0], base[bi][1]];
-        const corner = Math.max(...[[0, -f.top], [width, -f.top], [0, innerHeight - f.top], [width, innerHeight - f.top]].map(c => Math.hypot(c[0] - o[0], c[1] - o[1])));
+        const o = [base[bi][0], base[bi][1]], corner = Math.max(...[[0, -f.top], [width, -f.top], [0, innerHeight - f.top], [width, innerHeight - f.top]].map(c => Math.hypot(c[0] - o[0], c[1] - o[1])));
         let dmin = 1e9; base.forEach((p, i) => { if (i !== bi) dmin = Math.min(dmin, Math.hypot(p[0] - o[0], p[1] - o[1])); });
-        geo = { at, R, o, k: Math.max(1.5, (corner + base[0][2] + 20) / Math.max(dmin, 1)), box: { left: f.left + width / 2 - R, top: gTop + 2 * R + GAPB, w: 2 * R, h: BOX } };
+        geo = { at: [width / 2, gTop + R - f.top], R, o, k: Math.max(1.5, (corner + r + 20) / Math.max(dmin, 1)), box: { left: f.left + width / 2 - R, top: gTop + 2 * R + GAPB, w: 2 * R, h: BOX }, moved: [] };
         big = id; lockScroll(true);
-    } else big = null;
-    const { pos } = fieldLayout(list, width);
-    list.forEach((S, i) => { const g = svg.querySelector(`.cl[data-open="${S.id}"]`); if (!g) return;
-        const me = S.id === id;
-        // opening: the rest go first, then it glides in and springs up; closing: it shrinks home first, then they return
-        const tr = me ? (opening ? 'transform .45s cubic-bezier(.34,1.3,.64,1) .24s' : 'transform .26s cubic-bezier(.4,0,.6,1) 0s')
-            : (opening ? 'transform .26s cubic-bezier(.3,.6,.6,1) 0s' : 'transform .34s cubic-bezier(.2,.8,.3,1) .26s');
-        g.setAttribute('style', placeOf(pos[i]) + '; transition: ' + tr); g.classList.toggle('big', S.id === big); });
+        // only the ones on screen fly; the rest are out of sight already (and the page can't scroll), so they stay put
+        list.forEach((S, i) => { if (i === bi || !seen(base[i][0], base[i][1], r)) return; const c = field.querySelector(`.cl[data-open="${S.id}"]`); if (!c) return;
+            const x = o[0] + (base[i][0] - o[0]) * geo.k, y = o[1] + (base[i][1] - o[1]) * geo.k;
+            c.style.transition = 'transform .26s cubic-bezier(.3,.6,.6,1)'; c.style.transform = at(x - r, y - r); geo.moved.push(S.id); });
+        // the chosen one: made its full size at once but scaled down to exactly where it was, then let go to spring up
+        const R2 = geo.R; el.style.transition = 'none'; el.style.width = el.style.height = (2 * R2) + 'px'; el.style.transform = at(base[bi][0] - r, base[bi][1] - r, r / R2);
+        el.classList.add('big'); void el.offsetWidth;
+        el.style.transition = 'transform .45s cubic-bezier(.34,1.3,.64,1) .24s'; el.style.transform = at(geo.at[0] - R2, geo.at[1] - R2);
+    } else {
+        const R2 = geo.R, moved = geo.moved || []; big = null;
+        el.style.transition = 'transform .26s cubic-bezier(.4,0,.6,1)'; el.style.transform = at(base[bi][0] - r, base[bi][1] - r, r / R2);
+        setTimeout(() => { if (big === id) return; el.style.transition = 'none'; el.style.width = el.style.height = (2 * r) + 'px'; el.style.transform = at(base[bi][0] - r, base[bi][1] - r); el.classList.remove('big'); }, 280);
+        // the ones that flew come back into sight; any others just go home unseen
+        const flew = new Set(moved), els = field.querySelectorAll('.cl'); let i = 0;
+        list.forEach((S, k) => { const c = els[k]; if (!c || k === bi) return; const tf = at(base[k][0] - r, base[k][1] - r); if (c.style.transform === tf) return;
+            if (flew.has(S.id) || seen(base[k][0], base[k][1], r)) { c.style.transition = 'transform .34s cubic-bezier(.2,.8,.3,1) .26s'; c.style.transform = tf; }
+            else { c.style.transition = 'none'; c.style.transform = tf; } });
+        geo = null; setTimeout(() => lockScroll(false), 620);
+    }
     drawNextBox(opening);
-    if (!opening) { geo = null; setTimeout(() => lockScroll(false), 620); }
 }
 const clKey = S => S.updated + ':' + total(S) + ':' + seen(S) + ':' + S.name + ':' + S.seasons.length + ':' + (S.checked || 0) + ':' + (S.color || '');
 const PLACEHOLDER = '<circle cx="200" cy="200" r="194.5" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="9"/><circle cx="200" cy="200" r="140.5" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="9"/>';
@@ -769,7 +807,7 @@ function fillClusters() {
         const pick = todo.filter(near), list = (pick.length ? pick : todo).slice(0, 4), t0 = performance.now();
         for (const el of list) { const S = DB.shows.find(x => x.id === el.dataset.open); el.removeAttribute('data-fill'); if (!S) continue;
             let c = CLCACHE.get(S.id); if (!c || c.key !== clKey(S)) { const d = drawShow(view(S), 0, true); c = { key: clKey(S), g: d.g }; CLCACHE.set(S.id, c); }
-            el.innerHTML = `<circle cx="200" cy="200" r="200" fill="transparent"/>` + c.g; if (performance.now() - t0 > 12) break; }
+            el.innerHTML = svgOf(c.g); FIELD.keys.set(S.id, c.key); if (performance.now() - t0 > 12) break; }
         requestAnimationFrame(step); };
     requestAnimationFrame(step);
 }
@@ -815,7 +853,7 @@ function renderMain() {
                 <circle cx="${C}" cy="${C}" r="27" fill="${done ? 'var(--gold)' : 'var(--c)'}" stroke="#000" stroke-width="3"/><text x="${C}" y="${C}" dy=".36em" text-anchor="middle" font-size="26" font-weight="800" fill="#fff">${S.seasons.length}</text></svg>
                 <div class="rn">${esc(S.name)}</div><div class="rc">${done ? 'COMPLETE' : pad(w, n) + ' / ' + n}</div></div>`; };
         body = !DB.shows.length ? '<div class="empty">NOTHING HERE YET — TAP ADD NEW</div>' : !list.length ? '<div class="empty">NO SERIES MATCH</div>'
-            : L.view === 'clusters' ? `<div class="fieldbox">${clusterField(list, Math.min(innerWidth, 680) - 8)}</div>`
+            : L.view === 'clusters' ? `<div class="fieldbox" id="fieldslot"></div>`
             : L.view === 'rings' ? `<div class="ringgrid">${list.map(tile).join('')}</div>` : `<div class="${L.view === 'compact' ? 'compact' : ''}">${list.map(card).join('')}</div>`;
     } else if (tab === 'data') body = dataPage();
     else body = settingsPage();
@@ -829,10 +867,11 @@ function renderMain() {
     const qi = $('sort-q'); if (qi) { qi.oninput = () => { clearTimeout(qi.t); qi.t = setTimeout(() => { q = qi.value; const p = qi.selectionStart; renderMain(); const n = $('sort-q'); n.focus(); n.setSelectionRange(p, p); }, 200); };
         qi.onkeydown = e => { if (e.key === 'Enter') qi.blur(); }; }
     if (tab === 'settings') wireSettings(); if (tab === 'data') wireData();
+    const slot = $('fieldslot'); if (slot) mountField(slot, libList(), Math.min(innerWidth, 680) - 8);
     drawZoom(big && DB.shows.find(x => x.id === big)); drawNextBox(false);
     app.querySelectorAll('.nest-card').forEach(swipe);
     if (document.querySelector('.cl[data-fill]')) fillClusters();
-    app.querySelectorAll('.rt, .cl').forEach(el => el.addEventListener('contextmenu', e => { e.preventDefault(); openMore(DB.shows.find(x => x.id === el.dataset.tile)); }));
+    app.querySelectorAll('.rt').forEach(el => el.addEventListener('contextmenu', e => { e.preventDefault(); openMore(DB.shows.find(x => x.id === el.dataset.tile)); }));
 }
 // swipe a series card sideways for its actions (like a nest card); a long press works too
 function swipe(el) {
@@ -858,7 +897,7 @@ function renderView(S) {
         return `<div class="lc ${open ? 'open' : ''} ${all ? 'all' : ''}"><div class="top"><div class="chk" data-sall="${k}">${all ? ic('check', 13) : c ? ic('star', 16) : ''}</div>
             <div class="tt" data-season="${k}"><span>${esc(sName(s, k))}</span><i>${pad(c, s.eps.length)}/${s.eps.length}</i></div><div class="ar" data-season="${k}">${ic(open ? 'up' : 'down')}</div></div>
             <div class="dd">${open ? (s.eps.length ? s.eps.map((e, ee) => `<div class="it ${e.w ? 'w' : ''} ${!e.w && !aired(e) ? 'soon' : ''} ${nx && nx[0] === k && nx[1] === ee ? 'next' : ''}" data-ep="${k}:${ee}"><div class="bx">${e.w ? ic('check', 10) : ''}</div>
-                <div class="tx"><i>E${pad(ee + 1, s.eps.length)}</i><span>${esc(e.t || 'Episode ' + (ee + 1))}</span>${!e.w && !aired(e) ? `<b>${airDay(e.a)}</b>` : ''}</div></div>`).join('') : '<div class="note">No episodes yet.</div>') : ''}</div></div>`; }).join('')
+                <div class="tx"><i>E${pad(ee + 1, s.eps.length)}</i><span>${esc(e.t || 'Episode ' + (ee + 1))}</span>${!e.w && !aired(e) ? `<b>${airDay(e.a)}</b>` : e.w && e.wa ? `<b class="wd">${airDay(e.wa)}</b>` : ''}</div></div>`).join('') : '<div class="note">No episodes yet.</div>') : ''}</div></div>`; }).join('')
         : '<div class="empty">NO SEASONS YET — TAP THE BUILD BUTTON</div>';
     app.innerHTML = `<div class="fix-top"><div class="nh"><div class="sqb l" data-a="back">${ic('back', 18)}</div><div class="ttl"><span>${esc(S.name)}</span></div><div class="sqb r" data-a="build">${ic('edit', 18)}</div></div>
         ${topTabs(mode, [['list', 'List', 'var(--color-5)'], ['map', 'Map', 'var(--color-5)']])}</div>
@@ -874,7 +913,7 @@ function drawZoom(S) {
     zb.innerHTML = `<div class="zh"><span>${esc(sName(S.seasons[V.idx[qq]], V.idx[qq]))}</span><b data-a="zclose">${ic('x', 14)}</b></div><svg width="${W}" height="${W}">${drawSeason(V, 0, qq, C, C, C - 14, sDone.findIndex(x => !x), true)}</svg>
         <div class="zc">${pad(V.w[qq].filter(Boolean).length, V.seasons[qq])} OF ${V.seasons[qq]} WATCHED · TAP AN EPISODE</div>`;
 }
-function tick(S, k, ee, to) { const ep = S.seasons[k].eps[ee], v = to === undefined ? !ep.w : to; if (!!ep.w === v) return; ep.w = v ? 1 : 0; S.updated = Date.now(); if (v) S.lastTick = Date.now(); save(); T.send(S, k, ee, v); }
+function tick(S, k, ee, to) { const ep = S.seasons[k].eps[ee], v = to === undefined ? !ep.w : to; if (!!ep.w === v) return; ep.w = v ? 1 : 0; if (v) ep.wa = new Date().toISOString(); else delete ep.wa; S.updated = Date.now(); if (v) S.lastTick = Date.now(); save(); T.send(S, k, ee, v); }
 
 // ----- a series: BUILD -----
 function renderBuild(S) {
@@ -922,7 +961,7 @@ document.addEventListener('click', ev => {
     if (a === 'zclose') { zoom = null; return render(); }
     if (a === 'bwatch') { const nx = S && nextEp(S); if (!nx) return; tick(S, nx[0], nx[1], true); toast('Watched S' + (S.seasons[nx[0]].n || nx[0] + 1) + '·E' + (nx[1] + 1));
         const g = app.querySelector(`.cl[data-open="${S.id}"]`), d = drawShow(view(S), 0, true); CLCACHE.set(S.id, { key: clKey(S), g: d.g });
-        if (g) g.innerHTML = `<circle cx="200" cy="200" r="200" fill="transparent"/>` + d.g; return drawNextBox(false); }
+        if (g) g.innerHTML = svgOf(d.g); FIELD.keys.set(S.id, clKey(S)); return drawNextBox(false); }
     if (a === 'next') { const nx = nextEp(S); if (nx) { tick(S, nx[0], nx[1], true); openS.add(nx[0]); toast('Watched S' + (S.seasons[nx[0]].n || nx[0] + 1) + '·E' + (nx[1] + 1)); } return render(); }
     if (d.season !== undefined) { const k = +d.season; openS.has(k) ? openS.delete(k) : openS.add(k); return render(); }
     if (d.ep) { const [k, ee] = d.ep.split(':').map(Number); tick(S, k, ee); return render(); }
@@ -1044,7 +1083,7 @@ function openMore(S) {
         if (m === 'edit') { closeWin(); return go({ name: 'series', id: S.id, build: true }); }
         if (m === 'open') { closeWin(); return go({ name: 'series', id: S.id }); }
         if (m === 'del') { if (sure !== 'mdel') { sure = 'mdel'; return openMore(S); } sure = null; DB.shows = DB.shows.filter(x => x !== S); save(); closeWin(); return render(); }
-        if (m === 'unwatch') { if (!confirm('Unmark every episode of ' + S.name + '?')) return; S.seasons.forEach(s => s.eps.forEach(e => e.w = 0)); save(); toast('Unmarked'); return; }
+        if (m === 'unwatch') { if (!confirm('Unmark every episode of ' + S.name + '?')) return; S.seasons.forEach((s, k) => s.eps.forEach((e, ee) => tick(S, k, ee, false))); save(); toast('Unmarked'); return; }   // through tick, so Trakt hears of it too
         if (m === 'pull') { await pullShow(S); return; }
         if (m === 'refresh') { toast('Updating from Trakt…'); try { const added = await refreshShow(S); toast(added ? added + ' new episodes' : 'Episodes up to date'); } catch (e) { toast(e.message); } }
     };
@@ -1065,7 +1104,9 @@ let lastImport = null;      // what the last import did, shown on the Data tab
 function dataPage() {
     return `<div class="dv" style="--dv:#000">Backup</div><div class="note">${DB.shows.length} series. Save a backup file, or load one (it replaces what's here).</div>
         <div class="brow"><div class="btn" data-x="saveb">Save backup</div><div class="btn" data-x="loadb">Load backup</div></div><input type="file" id="bf" accept=".json,application/json" style="display:none">
-        ${T.on() ? `<div class="dv" style="--dv:#000">Trakt</div><div class="note">Bring in every show you've watched on Trakt, with what you've seen ticked.</div><div class="btn olive ${importing ? 'off' : ''}" data-x="importall" ${importing ? 'style="opacity:.5;pointer-events:none"' : ''}>${importing ? 'Importing…' : 'Import my watched shows'}</div>` : ''}
+        ${T.on() ? `<div class="dv" style="--dv:#000">Trakt</div><div class="note">Bring in every show you've watched on Trakt, with what you've seen ticked.</div><div class="note">Changes on Trakt come in by themselves when the app opens.${DB.settings.syncAt ? ' Last checked ' + new Date(DB.settings.syncAt).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + '.' : ''}</div>
+        <div class="btn" data-x="syncnow" ${syncing ? 'style="opacity:.5;pointer-events:none"' : ''}>${syncing ? 'Syncing…' : 'Sync now'}</div>
+        <div class="btn olive ${importing ? 'off' : ''}" data-x="importall" ${importing ? 'style="opacity:.5;pointer-events:none"' : ''}>${importing ? 'Importing…' : 'Import my watched shows'}</div>` : ''}
         ${importing ? `<div class="note" id="impProg">${esc(lastImport.msg || '')}</div><div class="note">Keep Series Map open until it finishes.</div>` : ''}
         ${lastImport && !importing ? `<div class="dv" style="--dv:#000">Last import</div><div class="note">${lastImport.error ? 'Stopped: ' + esc(lastImport.error) + '<br>' : ''}Trakt listed <b>${lastImport.sent}</b> watched shows · <b>${lastImport.added}</b> new · <b>${lastImport.updated}</b> updated · <b>${lastImport.same}</b> unchanged${
             lastImport.empty.length ? `<br><br><b>No episodes on Trakt (${lastImport.empty.length}):</b> ${lastImport.empty.map(esc).join(', ')}` : ''}${
@@ -1078,6 +1119,7 @@ function wireData() {
     on('loadb', () => $('bf').click());
     $('bf').onchange = () => loadBackup($('bf').files[0]);
     on('importall', importAll);
+    on('syncnow', () => { autoSync(true); render(); });
 }
 // Import: one list from Trakt of every watched show WITH its watched episodes (in pages), so a show already here
 // needs no call at all, and one that hasn't changed since last time is skipped. Only a new show costs a call (its
@@ -1107,6 +1149,47 @@ async function importAll() {
     catch (e) { R.error = e.message; R.msg = ''; toast(e.message, 5000); }
     finally { importing = false; R.at = Date.now(); try { lock && lock.release(); } catch (e) {} save(); render(); }
 }
+// ===== STAYING IN STEP WITH TRAKT =====
+// When the app opens or comes back on screen: one quick ask whether anything has been watched on Trakt since last
+// time. If so, just the history since then is fetched (usually a handful of entries): those episodes are ticked, with
+// when, and any show not here yet is added. History can't show an untick, so once a day (or on Sync now) the whole
+// watched list is compared as well, which also catches unticks. All of it runs in the background.
+let syncing = false, lastSyncTry = 0;
+async function autoSync(full) {
+    const s = DB.settings; if (!T.on() || syncing || importing) return; syncing = true; lastSyncTry = Date.now();
+    let added = 0, ticked = 0; const touched = new Set();
+    const addShow = async (show) => { const seasons = await T.seasons(show.ids.trakt); if (!seasons.length) return null;
+        const S = { id: uid(), name: show.title, year: show.year, color: COLORS[DB.shows.length % COLORS.length], trakt: show.ids.trakt, slug: show.ids.slug, seasons, added: Date.now(), checked: Date.now(), updated: Date.now() };
+        DB.shows.push(S); added++; return S; };
+    try {
+        const la = await T.req('/sync/last_activities', { auth: true }), act = (la.episodes && la.episodes.watched_at) || la.all || '';
+        const doFull = full || !s.syncAt || !s.fullAt || Date.now() - s.fullAt > 24 * 3600e3, started = new Date().toISOString();
+        if (doFull) {
+            const got = await T.all('/sync/watched/shows?extended=progress', { auth: true }), seenIds = new Set();
+            for (const x of got) { if (!x || !x.show || !x.show.ids || seenIds.has(x.show.ids.trakt)) continue; seenIds.add(x.show.ids.trakt);
+                let S = DB.shows.find(z => z.trakt === x.show.ids.trakt);
+                if (!S) { try { S = await addShow(x.show); } catch (e) { continue; } if (!S) continue; }
+                const c = applyWatched(S, x, true); if (c) { ticked += c; touched.add(S.id); } }
+            // a Trakt show here that Trakt now has nothing watched for: unticked here too
+            if (!T.pending()) DB.shows.forEach(S => { if (S.trakt && !seenIds.has(S.trakt) && S.seasons.some(x => x.eps.some(e => e.w))) {
+                S.seasons.forEach(x => x.eps.forEach(e => { if (e.w) { e.w = 0; delete e.wa; ticked++; } })); S.updated = Date.now(); touched.add(S.id); } });
+            s.fullAt = Date.now();
+        } else if (act !== s.act) {
+            const hist = await T.all('/sync/history/episodes?start_at=' + encodeURIComponent(s.syncAt), { auth: true });
+            for (const h of hist) { if (!h.show || !h.episode) continue; let S = DB.shows.find(z => z.trakt === h.show.ids.trakt);
+                if (!S) { try { S = await addShow(h.show); } catch (e) { continue; } if (!S) continue; }
+                const sea = S.seasons.find(z => z.n === h.episode.season), ep = sea && (sea.eps.find(z => (z.n || 0) === h.episode.number) || sea.eps[h.episode.number - 1]); if (!ep) continue;
+                if (!ep.w) { ep.w = 1; ticked++; } if (!ep.wa || h.watched_at > ep.wa) ep.wa = h.watched_at;
+                if (!S.lw || h.watched_at > S.lw) S.lw = h.watched_at; S.updated = Date.now(); touched.add(S.id); }
+        }
+        s.act = act; s.syncAt = started; save();
+        if (added || ticked) { toast('From Trakt: ' + (added ? added + ' new series' + (ticked ? ', ' : '') : '') + (ticked ? ticked + ' episode' + (ticked > 1 ? 's' : '') + ' updated' : ''), 3500); render(); }
+        else if (full) toast('In step with Trakt');
+    } catch (e) { if (full) toast(e.message); }
+    finally { syncing = false; if (screen.name === 'main' && screen.tab === 'data') render(); }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - lastSyncTry > 60e3) autoSync(); });
+
 function loadBackup(f) {
     if (!f) return; const r = new FileReader();
     r.onload = () => { try { const j = JSON.parse(r.result); if (!Array.isArray(j.shows)) throw 0;
@@ -1151,7 +1234,7 @@ addEventListener('resize', () => { if (mode === 'map' && screen.name === 'series
 render();
 // series saved before air dates were kept get theirs quietly, one after another, so they're ready when opened
 (async () => { for (const S of DB.shows.slice()) if (needsDates(S)) await datesFor(S); })();
-T.finish();
+T.finish().then(() => autoSync());
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 window.__SM = { DB, save, render: () => render(), go };
 })();
