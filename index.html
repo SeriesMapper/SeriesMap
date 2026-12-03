@@ -138,7 +138,7 @@
     .oc.v5 .cks:not(.un):not(.gold) { background: linear-gradient(to top, var(--cloth) calc(100% * var(--f, 0)), var(--unread) 0); }
     .oc.v5 .bd { background: var(--panel); padding: 6px 10px; }
     .oc.v5 .art-sec { position: relative; overflow: hidden; }
-    .oc.v5 .art-sec img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 20%; opacity: 0; transition: opacity .2s; }
+    .oc.v5 .art-sec img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 20%; background: inherit; opacity: 0; transition: opacity .2s; }
     .oc.v5 .art-sec img.on { opacity: 1; }
     .oc.v5 .art-sec b.se { font-size: .78rem; }
     .oc.v5 .et { font-size: .92rem; }
@@ -939,11 +939,52 @@ const CHK2 = '<svg class="ck ck2" viewBox="0 0 24 24"><path d="M2.6 12.6l3.9 3.9
 // the fill: a sliver as soon as anything's watched, nearly full only near the end
 const fillHeight = f => f <= 0 ? 0 : f >= 1 ? 1 : f <= .01 ? f / .01 * .03 : f >= .95 ? .9 + (f - .95) / .05 * .1 : .03 + (f - .01) / .94 * .87;
 const ago = t => { const d = Math.floor((Date.now() - t) / 86400e3); return d < 1 ? 'TODAY' : d < 30 ? d + 'D AGO' : d < 365 ? Math.floor(d / 30) + 'MO AGO' : Math.floor(d / 365) + 'Y AGO'; };
-// the series' poster from Trakt over its colour square; if there is none, the colour square stays
-const poster = S => S.trakt ? `<img src="https://media.trakt.tv/shows/${S.trakt}/thumb/poster.webp" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onload="this.classList.add('on')" onerror="this.remove()">` : '';
+// ----- artwork: square iTunes season art first, the Trakt poster if iTunes has none, else the colour square -----
+// iTunes is searched once per series by name (JSONP: the Search API allows ~20 calls a minute, so one every 3.2s),
+// and what it finds is kept on the series as S.it = { at, s: { seasonNumber: artURL } }. A miss is kept too, and tried
+// again after 30 days (a new season may have reached the store).
+const IT_SIZE = '300x300bb', itQ = [], itBusy = new Set();
+let itTimer = 0;
+const normName = t => String(t || '').toLowerCase().replace(/&/g, 'and').replace(/\(\d{4}\)/g, '').replace(/[^a-z0-9]+/g, '');
+const itStale = S => !S.it || (!Object.keys(S.it.s).length && Date.now() - S.it.at > 30 * 86400e3);
+function itArt(S, sn) {                      // the season's art, or the nearest earlier season's, or any season's
+    const m = S.it && S.it.s; if (!m) return ''; const ks = Object.keys(m).map(Number).sort((a, b) => a - b); if (!ks.length) return '';
+    const k = ks.filter(x => x <= sn).pop() ?? ks[0]; return m[k];
+}
+const traktArt = S => S.trakt ? `https://media.trakt.tv/shows/${S.trakt}/thumb/poster.webp` : '';
+function poster(S, sn) {
+    if (itStale(S)) itWant(S);
+    const a = itArt(S, sn), b = traktArt(S), src = a || b;
+    return src ? `<img src="${esc(src)}" data-art="${S.id}" data-sn="${sn}" data-fb="${a && b ? esc(b) : ''}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onload="this.classList.add('on')" onerror="artFail(this)">` : '';
+}
+function artFail(img) { const fb = img.dataset.fb; if (fb) { img.dataset.fb = ''; img.src = fb; } else img.remove(); }
+function itWant(S) { if (itBusy.has(S.id)) return; itBusy.add(S.id); itQ.push(S.id); if (!itTimer) itNext(); }
+function itNext() {
+    const id = itQ.shift(); if (!id) { itTimer = 0; return; }
+    const S = DB.shows.find(x => x.id === id); itTimer = setTimeout(itNext, 3200);
+    if (!S) return itBusy.delete(id);
+    const cb = 'itcb' + Math.random().toString(36).slice(2), tag = document.createElement('script');
+    const done = r => { delete window[cb]; tag.remove(); itBusy.delete(id); if (r) itGot(S, r.results || []); };
+    window[cb] = done; tag.onerror = () => done(null); setTimeout(() => window[cb] && done(null), 15000);
+    tag.src = `https://itunes.apple.com/search?term=${encodeURIComponent(S.name)}&media=tvShow&entity=tvSeason&limit=200&country=US&callback=${cb}`;
+    document.head.appendChild(tag);
+}
+function itGot(S, res) {
+    const want = normName(S.name), groups = {};
+    res.forEach(r => { if (!r.artworkUrl100 || normName(r.artistName) !== want) return; const g = groups[r.artistId] = groups[r.artistId] || { yr: 9999, s: {} };
+        const m = /season\s*(\d+)/i.exec(r.collectionName || ''), n = m ? +m[1] : 1, y = +(r.releaseDate || '').slice(0, 4) || 9999;
+        if (n === 1 || !m) g.yr = Math.min(g.yr, y); if (!g.s[n]) g.s[n] = r.artworkUrl100.replace(/\/\d+x\d+[a-z]*(\.\w+)$/, '/' + IT_SIZE + '$1'); });
+    const gs = Object.values(groups).sort((a, b) => S.year ? Math.abs(a.yr - S.year) - Math.abs(b.yr - S.year) : a.yr - b.yr);
+    const g = gs[0] && (!S.year || gs[0].yr === 9999 || Math.abs(gs[0].yr - S.year) <= 1) ? gs[0] : null;
+    S.it = { at: Date.now(), s: g ? g.s : {} }; save();
+    if (!g) return;
+    document.querySelectorAll(`img[data-art="${S.id}"]`).forEach(img => { const a = itArt(S, +img.dataset.sn); if (a && img.getAttribute('src') !== a) { img.dataset.fb = traktArt(S); img.src = a; } });
+    document.querySelectorAll(`.art-sec[data-art-for="${S.id}"]`).forEach(sec => { if (!sec.querySelector('img')) sec.insertAdjacentHTML('beforeend', poster(S, +sec.dataset.sn)); });
+}
 function simpleCards(list) {
     const card = S => { const n = total(S), w = seen(S), nx = nextEp(S), left = leftOf(S), lw = lastWatched(S);
-        const art = `<span class="art-sec" style="background:var(--${S.color})"><b>${S.seasons.length}</b>${poster(S)}</span>`;
+        const sn = nx ? S.seasons[nx[0]].n || nx[0] + 1 : (S.seasons.at(-1) || {}).n || S.seasons.length;
+        const art = `<span class="art-sec" data-art-for="${S.id}" data-sn="${sn}" style="background:var(--${S.color})"><b>${S.seasons.length}</b>${poster(S, sn)}</span>`;
         if (nx) { const s = S.seasons[nx[0]], ep = s.eps[nx[1]], fresh = ep.a && Date.now() - Date.parse(ep.a) < 14 * 86400e3;   // aired in the last two weeks: a green check
             return `<div class="oc v5" data-open="${S.id}" data-tile="${S.id}" style="--cloth:var(--${S.color})">${art}
                 <div class="bd"><span class="k ell">${esc(S.name)}</span><span class="et ell">${esc(ep.t || 'Episode ' + (nx[1] + 1))}</span><span class="mt ell">S${pad(s.n || nx[0] + 1, 10)} · E${pad(nx[1] + 1, 10)}${ep.a && ep.a.slice(0, 4) !== '1970' ? ' · ' + airDay(ep.a) : ''} · ${w}/${n} (${left})</span></div>
@@ -969,7 +1010,7 @@ function upcomingPage() {
     const day = t => { const d = new Date(t), a = new Date(); a.setHours(0, 0, 0, 0); const n = Math.round((new Date(d).setHours(0, 0, 0, 0) - a) / 86400e3);
         return n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: d.getFullYear() !== a.getFullYear() ? 'numeric' : undefined }); };
     const until = t => { const m = Math.round((t - now) / 60000); return m < 60 ? m + 'M' : m < 1440 ? Math.round(m / 60) + 'H' : Math.round((new Date(t).setHours(0, 0, 0, 0) - new Date(now).setHours(0, 0, 0, 0)) / 864e5) + 'D'; };
-    const card = (x, when) => `<div class="oc v5 up" data-open="${x.S.id}" style="--cloth:var(--${x.S.color})"><span class="art-sec" style="background:var(--${x.S.color})"><b class="se">S${x.s.n || x.q + 1}<br>E${x.k + 1}</b>${poster(x.S)}</span>
+    const card = (x, when) => `<div class="oc v5 up" data-open="${x.S.id}" style="--cloth:var(--${x.S.color})"><span class="art-sec" data-art-for="${x.S.id}" data-sn="${x.s.n || x.q + 1}" style="background:var(--${x.S.color})"><b class="se">S${x.s.n || x.q + 1}<br>E${x.k + 1}</b>${poster(x.S, x.s.n || x.q + 1)}</span>
         <div class="bd"><span class="k ell">${esc(x.S.name)}</span><span class="et ell">${esc(x.e.t || 'Episode ' + (x.k + 1))}</span><span class="mt ell">S${pad(x.s.n || x.q + 1, 10)} · E${pad(x.k + 1, 10)}${when ? ' · ' + when : ''}</span></div>
         <span class="cks un">${x.t ? until(x.t) : 'TBA'}</span></div>`;
     let h = '', last = '';
