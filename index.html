@@ -119,7 +119,7 @@
     .mcl > svg, .mwin .big svg { display: block; width: 100%; height: 100%; overflow: visible; font-family: var(--sans); }
     .mcl svg * { pointer-events: none; }
     .mwin .big { aspect-ratio: 1; width: 100%; max-width: 440px !important; }
-    .mwin .big .ep { cursor: pointer; }
+    .mwin .big .ep { cursor: pointer; } .mwin .big .pn { cursor: pointer; }
     .mwin .sh-head h2 { min-width: 0; padding-left: 8px; } .mwin .sh-head h2 span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .nx { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 10px 12px; background: var(--bg-3); border: 3px solid rgba(255,255,255,.16); border-radius: 26px; }
     .nx .nl { flex: 1; min-width: 0; }
@@ -454,7 +454,7 @@ const sName = (s, q) => s.title || 'Season ' + (s.n || q + 1);
 const view = S => { const ss = S.seasons.filter(s => s.eps.length); return { name: S.name, seasons: ss.map(s => s.eps.length), w: ss.map(s => s.eps.map(e => !!e.w)), u: ss.map(s => s.eps.map(e => !aired(e))), idx: ss.map(s => S.seasons.indexOf(s)) }; };
 
 // ===== THE MAP (rings, paths and sizes, from the series map demo) =====
-const { drawShow, drawSeason, bandText } = (() => {
+const { drawShow, drawSeason, bandText, drawPath } = (() => {
     function PAT(n, hole) {
         if (n === 1) return [[0, hole ? 2 : 0]];
         if (n <= 8) { const r = Math.max(hole ? 2.1 : 1.25, n * 1.12 / TAU); return Array.from({ length: n }, (_, k) => [r * Math.cos(UP + k * TAU / n), r * Math.sin(UP + k * TAU / n)]); }
@@ -706,7 +706,33 @@ const { drawShow, drawSeason, bandText } = (() => {
         return `<div class="series"><svg width="${SZ}" height="${SZ}" viewBox="0 0 ${SZ} ${SZ}">${g}${top}</svg></div>`;
     }
 
-    return { drawShow, drawSeason, bandText };
+    // a franchise: its films and series in order along a path inside the double ring, joined by the road, each one a
+    // small copy of its own coin. P: { name, sub, all, frac, kind, nodes: [{ g (a 400-wide drawing), done, started }] }
+    function drawPath(P, raw, size) {
+        const W = raw ? 416 : size || Math.min(innerWidth, 560), SZ = W - 16, C = SZ / 2;
+        const RW = raw ? 9 : 4, FS = raw ? 30 : 15, BAND = FS * 1.5, RO = C - RW / 2 - 1, RI = RO - RW - BAND, RS = RI - 6;
+        const n = P.nodes.length, E = 6, GAP = .41; let place, rs;
+        if (n === 1) { place = [[C, C]]; rs = RS * .62; }
+        else if (n >= 6) { const sp = seasonRings(n).map(p => [p[0], p[1]]);
+            { let cx0 = 0, cy0 = 0; for (let it = 0; it < 200; it++) { let far = sp[0], fd = -1; sp.forEach(p => { const d = Math.hypot(p[0] - cx0, p[1] - cy0); if (d > fd) { fd = d; far = p; } }); cx0 += (far[0] - cx0) * .05; cy0 += (far[1] - cy0) * .05; }
+              sp.forEach(p => { p[0] -= cx0; p[1] -= cy0; }); }
+            let dm = 1e9; for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) dm = Math.min(dm, Math.hypot(sp[a][0] - sp[b][0], sp[a][1] - sp[b][1]));
+            const ext = Math.max(...sp.map(p => Math.hypot(p[0], p[1])));
+            let lo = 1, hi = RS; for (let it = 0; it < 40; it++) { const q = (lo + hi) / 2, r = dm * q * GAP; if (ext * q + r + E <= RS) lo = q; else hi = q; }
+            rs = dm * lo * GAP; place = sp.map(p => [C + p[0] * lo, C + p[1] * lo]); }
+        else { const sn = Math.sin(Math.PI / n); rs = Math.min(RS * .42, (2 * sn * (RS - E) - 2 * E - 6) / (2 * sn + 2)); const Rc = Math.min(RS - rs - E, (rs + E) / sn + 4);
+            place = Array.from({ length: n }, (_, q) => [C + Rc * Math.cos(UP + q * TAU / n), C + Rc * Math.sin(UP + q * TAU / n)]); }
+        const ringCol = P.all ? 'var(--gold)' : 'rgba(255,255,255,.16)';
+        let g = `<circle cx="${C}" cy="${C}" r="${RO}" fill="none" stroke="${ringCol}" stroke-width="${RW}"/><circle cx="${C}" cy="${C}" r="${RI}" fill="none" stroke="${ringCol}" stroke-width="${RW}"/>`;
+        if (!P.all && P.frac > 0) g += `<circle cx="${C}" cy="${C}" r="${RI}" fill="none" stroke="rgba(255,255,255,${raw ? .6 : .45})" stroke-width="${RW}" pathLength="1" stroke-dasharray="${Math.max(.01, P.frac).toFixed(3)} 2" transform="rotate(-90 ${C} ${C})" stroke-linecap="round"/>`;
+        const top = bandText(C, C, (RI + RO) / 2, P.name.toUpperCase(), P.sub, FS, P.all ? 'var(--gold)' : '#fff', P.all ? 'var(--gold)' : 'rgba(255,255,255,.8)');
+        for (let q = 1; q < n; q++) { const a = place[q - 1], b = place[q], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / d, uy = (b[1] - a[1]) / d;
+            g += road([a[0] + ux * rs, a[1] + uy * rs], [b[0] - ux * rs, b[1] - uy * rs], P.nodes[q - 1].done && (P.nodes[q].done || P.nodes[q].started), Math.max(.8, rs * .06)); }
+        P.nodes.forEach((nd, q) => { const [x, y] = place[q], k = 2 * rs / 400;
+            g += `<g transform="translate(${(x - rs).toFixed(2)} ${(y - rs).toFixed(2)}) scale(${k.toFixed(4)})">${nd.g}</g><circle class="pn" data-pi="${q}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${rs.toFixed(1)}" fill="transparent"/>`; });
+        return raw ? { g: g + top, SZ } : `<svg viewBox="0 0 ${SZ} ${SZ}">${g}${top}</svg>`;
+    }
+    return { drawShow, drawSeason, bandText, drawPath };
 })();
 
 // ===== TRAKT =====
@@ -1399,7 +1425,20 @@ function mRings(raw, size, col, dashed, inner) {      // the double ring, nothin
     const W = raw ? 416 : size, SZ = W - 16, C = SZ / 2, RW = raw ? 9 : 5, FS = raw ? 30 : 17, BAND = FS * 1.5, RO = C - RW / 2 - 1, RI = RO - RW - BAND;
     return { W, SZ, C, RW, FS, RO, RI, g: `<circle cx="${C}" cy="${C}" r="${RO}" fill="none" stroke="${col}" stroke-width="${RW}" ${dashed ? `stroke-dasharray="${(RW * 1.6).toFixed(1)} ${(RW * 1.1).toFixed(1)}"` : ''}/><circle cx="${C}" cy="${C}" r="${RI}" fill="none" stroke="${inner || col}" stroke-width="${RW}"/>` };
 }
+// a franchise's films and series together, in release order (a series by its first episode's air date)
+const showStart = S => { let t = ''; S.seasons.forEach(s => s.eps.forEach(e => { if (e.a && (!t || e.a < t)) t = e.a; })); return t ? t.slice(0, 10) : S.year ? S.year + '-12-31' : '9999'; };
+function grpItems(G) {
+    const out = G.films.map(MV).filter(Boolean).map(m => ({ t: 'f', id: m.id, o: m, key: relKey(m), done: !!m.w, started: !!m.w, out: mOut(m), name: m.t, year: m.y }));
+    if (G.kind === 'fr') (G.shows || []).map(sid => DB.shows.find(S => S.id === sid)).filter(Boolean).forEach(S => { const n = total(S), w = seen(S);
+        out.push({ t: 's', id: S.id, o: S, key: showStart(S), done: n > 0 && w === n, started: w > 0, out: true, name: S.name, year: S.year, n, w }); });
+    return G.kind === 'fr' ? out.sort((a, b) => a.key.localeCompare(b.key)) : out;
+}
+const showCoin = S => { const c = CLCACHE.get(S.id); if (c && c.key === clKey(S)) return c.g; const g = drawShow(view(S), 0, true).g; CLCACHE.set(S.id, { key: clKey(S), g }); return g; };
 function drawGroup(G, raw, size) {
+    if (G.kind === 'fr' && grpItems(G).length) { const it = grpItems(G), n = it.length, done = it.filter(x => x.done).length;
+        const frac = it.reduce((a, x) => a + (x.t === 'f' ? (x.done ? 1 : 0) : x.n ? x.w / x.n : 0), 0) / n;
+        const nodes = it.map(x => ({ g: x.t === 'f' ? drawFilm(x.o, true).g : showCoin(x.o), done: x.done, started: x.started }));
+        return drawPath({ name: G.name, sub: done === n ? '•COMPLETE•' : `•${done} OF ${n}•`, all: done === n, frac, nodes }, raw, size); }
     if (!G.films.some(MV)) { const r = mRings(raw, size, 'rgba(255,255,255,.16)', G.kind === 'list');
         const g = r.g + bandText(r.C, r.C, (r.RI + r.RO) / 2, G.name.toUpperCase(), G.kind === 'list' ? '•PLAYLIST · EMPTY•' : '•NO FILMS YET•', r.FS, '#fff', 'rgba(255,255,255,.8)');
         return raw ? { g, SZ: r.SZ } : `<svg viewBox="0 0 ${r.SZ} ${r.SZ}">${g}</svg>`; }
@@ -1419,7 +1458,7 @@ function drawFilm(m, raw, size) {
 const MDRAWN = new Map();
 const mSig = key => { const [k, id] = key.split(':');
     if (k === 's') { const m = MV(id); return m ? [m.t, m.w, mOut(m), m.y].join('|') : ''; }
-    const G = DB.mgroups.find(x => x.id === id); return G ? G.name + '|' + G.kind + '|' + grpFilms(G).map(m => m.id + (m.w ? 1 : 0) + (mOut(m) ? 1 : 0)).join(',') : ''; };
+    const G = DB.mgroups.find(x => x.id === id); return G ? G.name + '|' + G.kind + '|' + grpFilms(G).map(m => m.id + (m.w ? 1 : 0) + (mOut(m) ? 1 : 0)).join(',') + '|' + (G.kind === 'fr' ? grpItems(G).map(x => x.id + ':' + (x.t === 's' ? clKey(x.o) : '')).join(',') : '') : ''; };
 const mDraw = key => { const [k, id] = key.split(':'); return k === 's' ? drawFilm(MV(id), true) : drawGroup(DB.mgroups.find(x => x.id === id), true); };
 const mReady = key => { const c = MDRAWN.get(key); return c && c.sig === mSig(key) ? c.d : null; };
 const M_EMPTY = { SZ: 400, g: '<circle cx="200" cy="200" r="194.5" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="9"/><circle cx="200" cy="200" r="140.5" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="9"/>' };
@@ -1478,7 +1517,7 @@ function moviesStats() {
     if (!DB.movies.length) return '<div class="empty">NO FILMS YET — ADD SOME TO SEE STATS</div>';
     const n0 = x => Number(x).toLocaleString(), out = DB.movies.filter(mOut), w = DB.movies.filter(m => m.w), mins = w.reduce((a, m) => a + (m.rt || 0), 0);
     const left = out.filter(m => !m.w), leftMin = left.reduce((a, m) => a + (m.rt || 0), 0), hm = t => t >= 60 ? Math.floor(t / 60) + 'h ' + (t % 60) + 'm' : t + 'm';
-    const fr = DB.mgroups.filter(G => G.kind === 'fr'), ls = DB.mgroups.filter(G => G.kind === 'list'), full = G => { const f = grpFilms(G); return f.length && f.every(m => m.w); };
+    const fr = DB.mgroups.filter(G => G.kind === 'fr'), ls = DB.mgroups.filter(G => G.kind === 'list'), full = G => { const f = grpItems(G); return f.length && f.every(x => x.done); };
     const dec = {}; w.forEach(m => { if (m.y) { const d = Math.floor(m.y / 10) * 10; dec[d] = (dec[d] || 0) + 1; } }); const topDec = Object.entries(dec).sort((a, b) => b[1] - a[1])[0];
     const yr = new Date().getFullYear(), thisYear = w.filter(m => m.wa && new Date(m.wa).getFullYear() === yr).length;
     const rew = DB.movies.filter(m => (m.plays || 0) > 1).sort((a, b) => b.plays - a.plays)[0];
@@ -1507,7 +1546,16 @@ function drawMo(keepScroll) {
             <div class="dv">Film</div><div class="btn ${sure === 'mdel:' + m.id ? 'red' : ''}" data-mx="delfilm">${sure === 'mdel:' + m.id ? 'Sure? Remove from your library' : 'Remove from your library'}</div>`;
     } else { const G = DB.mgroups.find(x => x.id === id); if (!G) { closeWin(); return render(); } head = G.name;
         const f = grpFilms(G);
-        if (!mo.edit) { const next = f.find(m => !m.w && mOut(m));
+        if (!mo.edit && G.kind === 'fr') { const it = grpItems(G), next = it.find(x => !x.done && x.out);
+            body = `<div class="big">${drawGroup(G, false, size)}</div>
+                ${!it.length ? '' : next ? `<div class="nx"><div class="nl"><div class="k">Up next · ${it.indexOf(next) + 1} of ${it.length}${next.t === 's' ? ' · series' : ''}</div><div class="t">${esc(next.name)}</div></div>${next.t === 'f' ? `<div class="btn nb" data-mw="${next.id}">Played</div>` : `<div class="btn nb" data-mser="${next.id}">Open</div>`}</div>`
+                    : `<div class="nx"><div class="nl"><div class="k">${it.some(x => !x.done) ? 'Caught up' : 'Complete'}</div><div class="t">${it.some(x => !x.done) ? 'The next one isn\'t out yet' : 'Everything watched'}</div></div></div>`}
+                <div class="dv">Release order</div>
+                ${it.length ? it.map((x, i) => x.t === 'f' ? `<div class="fm ${x.done ? 'w' : ''} ${x.out ? '' : 'u'}" ${x.out ? `data-mw="${x.id}"` : ''}><div class="n">${i + 1}</div><div class="t">${esc(x.name)}</div>${x.out ? '' : '<span class="tag">Coming</span>'}<div class="y">${x.year || ''}</div></div>`
+                    : `<div class="fm ${x.done ? 'w' : ''}" data-mser="${x.id}"><div class="n">${i + 1}</div><div class="t">${esc(x.name)}</div><span class="tag">Series ${x.w}/${x.n}</span><div class="y">${x.year || ''}</div></div>`).join('')
+                    : '<div class="note">Nothing in it yet. Tap Edit to add films and series.</div>'}
+                <div class="brow"><div class="btn" data-mx="edit">Edit</div></div>`;
+        } else if (!mo.edit) { const next = f.find(m => !m.w && mOut(m));
             body = `<div class="big">${drawGroup(G, false, size)}</div>
                 ${!f.length ? '' : next ? `<div class="nx"><div class="nl"><div class="k">Up next · ${f.indexOf(next) + 1} of ${f.length}</div><div class="t">${esc(next.t)}</div></div><div class="btn nb" data-mw="${next.id}">Played</div></div>`
                     : `<div class="nx"><div class="nl"><div class="k">${f.some(m => !m.w) ? 'Caught up' : 'Complete'}</div><div class="t">${f.some(m => !m.w) ? 'The next one isn\'t out yet' : 'Every film watched'}</div></div></div>`}
@@ -1521,13 +1569,15 @@ function drawMo(keepScroll) {
                 <div class="dv">Colors</div><div class="cols">${COLORS.map(c => `<div class="${c === G.color ? 'on' : ''}" data-mcol="${c}" style="${cv(c)}"><i></i></div>`).join('')}</div>
                 <div class="dv">Films${G.kind === 'fr' ? ' · kept in release order' : ''}</div>
                 ${f.length ? f.map((m, i) => `<div class="fm ed"><div class="n">${i + 1}</div><div class="t">${esc(m.t)}</div><div class="y">${m.y || ''}</div>${G.kind === 'list' ? `<div class="ib" data-mup="${i}">▲</div><div class="ib" data-mdn="${i}">▼</div>` : ''}<div class="ib x" data-mrm="${m.id}">✕</div></div>`).join('') : '<div class="note">No films yet.</div>'}
-                <div class="dv">Add films</div><input class="fld" id="mfs" placeholder="Search your films or Trakt..." value="${esc(mo.term)}" autocomplete="off">
+                ${G.kind === 'fr' ? `<div class="dv">Series · in order by first air date</div>${(G.shows || []).map(sid => DB.shows.find(S => S.id === sid)).filter(Boolean).map(S => `<div class="fm ed"><div class="n">TV</div><div class="t">${esc(S.name)}</div><div class="y">${S.year || ''}</div><div class="ib x" data-mrms="${S.id}">✕</div></div>`).join('') || '<div class="note">No series yet. Search below to add one from Television.</div>'}` : ''}
+                <div class="dv">Add ${G.kind === 'fr' ? 'films or series' : 'films'}</div><input class="fld" id="mfs" placeholder="${G.kind === 'fr' ? 'Search your films, series or Trakt...' : 'Search your films or Trakt...'}" value="${esc(mo.term)}" autocomplete="off">
                 ${lib.map(m => `<div class="fm in" data-madd="${m.id}"><div class="n">+</div><div class="t">${esc(m.t)}</div><div class="y">${m.y || ''}</div></div>`).join('')}
+                ${G.kind === 'fr' && mo.term.trim() ? DB.shows.filter(S => !(G.shows || []).includes(S.id) && S.name.toLowerCase().includes(mo.term.trim().toLowerCase())).slice(0, 20).map(S => `<div class="fm in" data-madds="${S.id}"><div class="n">+</div><div class="t">${esc(S.name)}</div><span class="tag">Series</span><div class="y">${S.year || ''}</div></div>`).join('') : ''}
                 ${mo.term.trim() ? `${T.ok() ? `<div class="btn" data-mx="tsearch">${mo.busy ? 'Searching…' : 'Search Trakt for “' + esc(mo.term.trim()) + '”'}</div>` : ''}
                     ${mo.found.map((x, i) => { const own = DB.movies.find(m => m.trakt === x.movie.ids.trakt), there = own && have.has(own.id);
                         return there ? '' : `<div class="fm in" data-mtadd="${i}"><div class="n">+</div><div class="t">${esc(x.movie.title)}</div><div class="y">${x.movie.year || ''}</div></div>`; }).join('')}
                     ${mo.msg ? `<div class="note">${esc(mo.msg)}</div>` : ''}` : ''}
-                <div class="dv">${G.kind === 'fr' ? 'Franchise' : 'Playlist'}</div><div class="btn ${sure === 'gdel:' + G.id ? 'red' : ''}" data-mx="delgroup">${sure === 'gdel:' + G.id ? 'Sure? Delete it (its films stay)' : 'Delete ' + (G.kind === 'fr' ? 'franchise' : 'playlist')}</div>
+                <div class="dv">${G.kind === 'fr' ? 'Franchise' : 'Playlist'}</div><div class="btn ${sure === 'gdel:' + G.id ? 'red' : ''}" data-mx="delgroup">${sure === 'gdel:' + G.id ? 'Sure? Delete it (its films and series stay)' : 'Delete ' + (G.kind === 'fr' ? 'franchise' : 'playlist')}</div>
                 <div class="brow"><div class="btn" data-mx="done">Done</div></div>`;
         }
     }
@@ -1556,12 +1606,17 @@ async function moTrakt() { if (!T.ok() || !mo.term.trim() || mo.busy) return; mo
     catch (e) { mo.msg = e.message; }
     mo.busy = false; drawMo(true); }
 function moClick(ev) {
-    const el = ev.target.closest('[data-x],[data-mw],[data-mx],[data-min],[data-mgo],[data-mnew],[data-mcol],[data-mup],[data-mdn],[data-mrm],[data-madd],[data-mtadd]'); if (!el) return;
+    const el = ev.target.closest('[data-x],[data-mw],[data-mx],[data-min],[data-mgo],[data-mnew],[data-mser],[data-mrms],[data-madds],.pn,[data-mcol],[data-mup],[data-mdn],[data-mrm],[data-madd],[data-mtadd]'); if (!el) return;
     const d = el.dataset, [k, id] = mo.key.split(':'), G = k === 'g' ? DB.mgroups.find(x => x.id === id) : null;
     if (!(d.mx === 'delfilm' || d.mx === 'delgroup')) sure = null;
     if (d.x === 'back') { if (mo.edit) { mo.edit = false; return drawMo(); } if (mo.pick) { mo.pick = false; return drawMo(); }
         if (mo.prev) { const p = mo.prev; mo = p; return drawMo(); } closeWin(); mo = null; return render(); }
     if (d.mx === 'pick') { mo.pick = true; mo.pq = ''; return drawMo(); }
+    if (d.mser) { closeWin(); mo = null; return go({ name: 'series', id: d.mser }); }
+    if (el.classList.contains('pn') && G) { const x = grpItems(G)[+d.pi]; if (!x) return; if (x.t === 's') { closeWin(); mo = null; return go({ name: 'series', id: x.id }); }
+        mo = { key: 's:' + x.id, edit: false, term: '', found: [], msg: '', prev: mo }; return drawMo(); }
+    if (d.mrms && G) { G.shows = (G.shows || []).filter(x => x !== d.mrms); save(); return drawMo(true); }
+    if (d.madds && G) { G.shows = G.shows || []; if (!G.shows.includes(d.madds)) G.shows.push(d.madds); save(); return drawMo(true); }
     if (d.mgo) { mo = { key: 'g:' + d.mgo, edit: false, term: '', found: [], msg: '', prev: mo }; return drawMo(); }
     if (d.mnew) { const name = (mo.pq || '').trim(); if (!name) return; const m = MV(id);
         DB.mgroups.push({ id: uid(), kind: d.mnew, name, color: COLORS[DB.mgroups.length % COLORS.length], films: m ? [m.id] : [] }); save(); mo.pq = ''; toast('Made ' + (d.mnew === 'fr' ? 'franchise' : 'playlist') + ' ' + name); return drawMo(); }
