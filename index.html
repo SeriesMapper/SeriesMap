@@ -1471,10 +1471,10 @@ function drawMo(keepScroll) {
         body = `<div class="big">${drawFilm(m, false, size)}</div>
             <div class="nx"><div class="nl"><div class="k">${m.y || ''}${m.rt ? ' · ' + m.rt + ' min' : ''}${out ? '' : ' · Coming ' + (m.rel ? mDay(m.rel) : 'soon')}${m.w && m.wa ? ' · Watched ' + new Date(m.wa).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : ''}</div><div class="t">${esc(m.t)}</div></div>
                 <div class="btn nb ${out ? '' : 'off'}" data-mw="${m.id}">${m.w ? 'Unwatch' : 'Watched'}</div></div>
-            <div class="dv">In franchises and playlists</div>
-            ${DB.mgroups.length ? DB.mgroups.map(G => `<div class="fm in ${G.films.includes(m.id) ? 'w' : ''}" data-min="${G.id}"><div class="n" style="${G.films.includes(m.id) ? `background:var(--${G.color})` : ''}">${G.films.includes(m.id) ? '✓' : '+'}</div><div class="t">${esc(G.name)}</div><div class="y">${G.kind === 'fr' ? 'Franchise' : 'Playlist'}</div></div>`).join('')
-                : '<div class="note">Make a franchise or playlist in Add New, then add this film to it here.</div>'}
-            ${groups.length ? '' : ''}<div class="dv">Film</div><div class="btn ${sure === 'mdel:' + m.id ? 'red' : ''}" data-mx="delfilm">${sure === 'mdel:' + m.id ? 'Sure? Remove from your library' : 'Remove from your library'}</div>`;
+            <div class="dv">Franchises and playlists</div>
+            ${groups.length ? groups.map(G => `<div class="fm in w" data-mgo="${G.id}"><div class="n" style="background:var(--${G.color})">✓</div><div class="t">${esc(G.name)}</div><div class="y">${G.kind === 'fr' ? 'Franchise' : 'Playlist'}</div></div>`).join('') : '<div class="note">Not in a franchise or playlist yet.</div>'}
+            <div class="btn" data-mx="pick">Add to a franchise or playlist</div>
+            <div class="dv">Film</div><div class="btn ${sure === 'mdel:' + m.id ? 'red' : ''}" data-mx="delfilm">${sure === 'mdel:' + m.id ? 'Sure? Remove from your library' : 'Remove from your library'}</div>`;
     } else { const G = DB.mgroups.find(x => x.id === id); if (!G) { closeWin(); return render(); } head = G.name;
         const f = grpFilms(G);
         if (!mo.edit) { const next = f.find(m => !m.w && mOut(m));
@@ -1501,7 +1501,18 @@ function drawMo(keepScroll) {
                 <div class="brow"><div class="btn" data-mx="done">Done</div></div>`;
         }
     }
+    if (k === 's' && mo.pick) { const m = MV(id), qq = (mo.pq || '').trim().toLowerCase(), list = DB.mgroups.filter(G => !qq || G.name.toLowerCase().includes(qq));
+        const row = G => { const on = G.films.includes(m.id); return `<div class="fm in ${on ? 'w' : ''}" data-min="${G.id}"><div class="n" style="${on ? `background:var(--${G.color})` : ''}">${on ? '✓' : '+'}</div><div class="t">${esc(G.name)}</div><div class="y">${G.films.length}</div></div>`; };
+        const fr = list.filter(G => G.kind === 'fr').sort((a, b) => sortT(a.name).localeCompare(sortT(b.name))), ls = list.filter(G => G.kind === 'list');
+        head = 'Add to…';
+        body = `<div class="note" style="margin-top:8px">${esc(m.t)}</div>
+            <input class="fld" id="mps" placeholder="Find, or name a new one..." value="${esc(mo.pq || '')}" autocomplete="off">
+            ${qq && !DB.mgroups.some(G => G.name.toLowerCase() === qq) ? `<div class="brow"><div class="btn" data-mnew="fr">New franchise “${esc(mo.pq.trim())}”</div><div class="btn" data-mnew="list">New playlist “${esc(mo.pq.trim())}”</div></div>` : ''}
+            <div class="dv">Franchises</div>${fr.length ? fr.map(row).join('') : `<div class="note">${qq ? 'None match.' : 'None yet. Type a name above to make one.'}</div>`}
+            <div class="dv">Playlists</div>${ls.length ? ls.map(row).join('') : `<div class="note">${qq ? 'None match.' : 'None yet. Type a name above to make one.'}</div>`}
+            <div class="brow"><div class="btn" data-x="back">Done</div></div>`; }
     win.innerHTML = `<div class="sh-head"><div class="bk" data-x="back">Back</div><h2><span>${esc(head)}</span></h2></div><div class="body">${body}</div>`;
+    const ps = $('mps'); if (ps) ps.oninput = () => { clearTimeout(ps.t); ps.t = setTimeout(() => { mo.pq = ps.value; const p = ps.selectionStart; drawMo(true); const x = $('mps'); x.focus(); x.setSelectionRange(p, p); }, 150); };
     if (mo.edit) { const n = $('mgn'); if (n) n.oninput = () => { const G = DB.mgroups.find(x => x.id === id); G.name = n.value || 'Untitled'; save(); win.querySelector('.sh-head h2 span').textContent = G.name; };
         const s = $('mfs'); if (s) { s.oninput = () => { clearTimeout(s.t); s.t = setTimeout(() => { mo.term = s.value; mo.found = []; mo.msg = ''; const p = s.selectionStart; drawMo(true); const x = $('mfs'); x.focus(); x.setSelectionRange(p, p); }, 250); };
             s.onkeydown = e => { if (e.key === 'Enter') { mo.term = s.value; moTrakt(); } }; } }
@@ -1515,10 +1526,15 @@ async function moTrakt() { if (!T.ok() || !mo.term.trim() || mo.busy) return; mo
     catch (e) { mo.msg = e.message; }
     mo.busy = false; drawMo(true); }
 function moClick(ev) {
-    const el = ev.target.closest('[data-x],[data-mw],[data-mx],[data-min],[data-mcol],[data-mup],[data-mdn],[data-mrm],[data-madd],[data-mtadd]'); if (!el) return;
+    const el = ev.target.closest('[data-x],[data-mw],[data-mx],[data-min],[data-mgo],[data-mnew],[data-mcol],[data-mup],[data-mdn],[data-mrm],[data-madd],[data-mtadd]'); if (!el) return;
     const d = el.dataset, [k, id] = mo.key.split(':'), G = k === 'g' ? DB.mgroups.find(x => x.id === id) : null;
     if (!(d.mx === 'delfilm' || d.mx === 'delgroup')) sure = null;
-    if (d.x === 'back') { if (mo.edit) { mo.edit = false; return drawMo(); } closeWin(); mo = null; return render(); }
+    if (d.x === 'back') { if (mo.edit) { mo.edit = false; return drawMo(); } if (mo.pick) { mo.pick = false; return drawMo(); }
+        if (mo.prev) { const p = mo.prev; mo = p; return drawMo(); } closeWin(); mo = null; return render(); }
+    if (d.mx === 'pick') { mo.pick = true; mo.pq = ''; return drawMo(); }
+    if (d.mgo) { mo = { key: 'g:' + d.mgo, edit: false, term: '', found: [], msg: '', prev: mo }; return drawMo(); }
+    if (d.mnew) { const name = (mo.pq || '').trim(); if (!name) return; const m = MV(id);
+        DB.mgroups.push({ id: uid(), kind: d.mnew, name, color: COLORS[DB.mgroups.length % COLORS.length], films: m ? [m.id] : [] }); save(); mo.pq = ''; toast('Made ' + (d.mnew === 'fr' ? 'franchise' : 'playlist') + ' ' + name); return drawMo(); }
     if (d.mw) { const m = MV(d.mw); if (m) mWatch(m, !m.w); return drawMo(true); }
     if (d.min) { const g = DB.mgroups.find(x => x.id === d.min), m = MV(id); if (!g || !m) return; const i = g.films.indexOf(m.id); i >= 0 ? g.films.splice(i, 1) : g.films.push(m.id); save(); return drawMo(true); }
     if (d.mx === 'edit') { mo.edit = true; return drawMo(); }
