@@ -313,7 +313,7 @@
     .st-h + .st-row { border-top: 0; }
     /* stats */
     .sx { padding-bottom: 24px; }
-    .sxrow { padding: 0; } .sxrow .gt-top { border-bottom: 0; } .sxrow .gt-tab { height: 34px; font-size: min(.66rem, 2.7vw); } .sxrow .gt-tab::before { inset: 3px 2px; }
+    .sxrow { padding: 0; } .sxrow .gt-top { border-bottom: 0; } .sxrow .gt-tab { height: 34px; padding: 0 1px; font-size: min(.62rem, 2.4vw); } .sxrow .gt-tab::before { inset: 3px 2px; }
     .sx-heat { display: grid; grid-template-rows: repeat(7, 1fr); grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px; padding-top: 6px; }
     .sx-heat i { display: block; aspect-ratio: 1; border-radius: 2px; background: #000; }
     .sx-heat-k { display: flex; justify-content: space-between; margin-top: 6px; font: 700 10px Arial, sans-serif; color: rgba(255,255,255,.55); }
@@ -722,12 +722,12 @@ const T = {
     },
     search: q => T.req('/search/show?limit=15&query=' + encodeURIComponent(q)),
     async seasons(id) {
-        // with each episode's first air date (a); null when Trakt has none yet
+        // with each episode's first air date (a; null when Trakt has none yet) and its length in minutes (r)
         const all = await T.req('/shows/' + id + '/seasons?extended=full,episodes');
         // specials (season 0) are left out, unless they're all a show has
         const keep = all.some(s => s.number > 0 && (s.episodes || []).length) ? all.filter(s => s.number > 0) : all;
         return keep.sort((a, b) => a.number - b.number)
-            .map(s => ({ n: s.number, eps: (s.episodes || []).sort((a, b) => a.number - b.number).map(e => ({ t: e.title || '', w: 0, n: e.number, a: e.first_aired || null })) }))
+            .map(s => ({ n: s.number, eps: (s.episodes || []).sort((a, b) => a.number - b.number).map(e => ({ t: e.title || '', w: 0, n: e.number, a: e.first_aired || null, ...(e.runtime ? { r: e.runtime } : {}) })) }))
             .filter(s => s.eps.length);
     },
     progress: id => T.req('/shows/' + id + '/progress/watched?specials=false', { auth: true }),
@@ -884,7 +884,7 @@ async function tvmazeInfo(S) {
     try { const sh = await (await fetch('https://api.tvmaze.com/singlesearch/shows?q=' + encodeURIComponent(S.name))).json();
         const y0 = (sh.premiered || '').slice(0, 4), y1 = (sh.ended || '').slice(0, 4), on = ['Running', 'To Be Determined', 'In Development'].includes(sh.status);
         const ok = y0 && (!S.year || Math.abs(+y0 - S.year) <= 1), tvm = { at: Date.now(), id: ok ? sh.id : null };
-        if (ok) { tvm.years = y0 + (on ? '–PRESENT' : y1 && y1 !== y0 ? '–' + y1 : '');
+        if (ok) { tvm.rt = sh.averageRuntime || sh.runtime || 0; tvm.years = y0 + (on ? '–PRESENT' : y1 && y1 !== y0 ? '–' + y1 : '');
             const im = await (await fetch('https://api.tvmaze.com/shows/' + sh.id + '/images')).json(), bgs = (im || []).filter(x => x.type === 'background'), bg = bgs.find(x => x.main) || bgs[0];
             if (bg) tvm.art = (bg.resolutions.medium || bg.resolutions.original).url; }
         S.tvm = tvm; save();
@@ -1409,8 +1409,90 @@ function openSortWin() {
         save(); render(); const top = win.querySelector('.body').scrollTop; openSortWin(); win.querySelector('.body').scrollTop = top; };
 }
 
+// ===== EPISODE LENGTHS: each episode's runtime from Trakt (e.r, minutes); else the series' own average, else TVmaze's =====
+const RT = { busy: false, done: 0, total: 0 };
+function epLen(S, e) {
+    if (e.r) return e.r;
+    if (S._rtAvg === undefined || S._rtKey !== S.updated) { const k = S.seasons.flatMap(s => s.eps).map(x => x.r).filter(Boolean); S._rtAvg = k.length ? k.reduce((a, b) => a + b, 0) / k.length : 0; S._rtKey = S.updated; }
+    return S._rtAvg || (S.tvm && S.tvm.rt) || 0;
+}
+const rtKnown = S => S.seasons.some(s => s.eps.some(e => e.r)) || (S.tvm && S.tvm.rt);
+// once, in the background, for series with no lengths yet: Trakt's episodes (with their runtimes), or TVmaze's average
+async function fillRuntimes() {
+    if (RT.busy) return; const todo = DB.shows.filter(S => !rtKnown(S) && (!S.rtAt || Date.now() - S.rtAt > 30 * 864e5)); if (!todo.length) return;
+    RT.busy = true; RT.done = 0; RT.total = todo.length; rtLive();
+    for (const S of todo) {
+        try { if (S.trakt && T.ok()) await refreshShow(S); } catch (e) {}
+        if (!rtKnown(S)) { if (S.tvm && S.tvm.rt === undefined) S.tvm.at = 0; await tvmazeInfo(S); }
+        S.rtAt = Date.now(); RT.done++; rtLive();
+    }
+    RT.busy = false; save(); rtLive();
+}
+let rtT = 0;
+const rtLive = () => { if (rtT) return; rtT = setTimeout(() => { rtT = 0; if (screen.name === 'main' && screen.tab === 'stats' && (DB.settings.stab || 'over') === 'time') { const y = scrollY; render(); scrollTo(0, y); } }, 800); };
+function fmtT(min, long) {
+    min = Math.round(min); if (!min) return '0m'; const d = Math.floor(min / 1440), h = Math.floor(min % 1440 / 60), m = min % 60;
+    return d ? d + 'd ' + h + 'h' + (long && m ? ' ' + m + 'm' : '') : h ? h + 'h' + (m ? ' ' + m + 'm' : '') : m + 'm';
+}
+function timeStats(E, dated, P, h) {
+    const now = Date.now(), DAY = 864e5, n0 = x => Number(x).toLocaleString(), pct = (a, b) => b ? Math.round(a / b * 100) + '%' : '—';
+    const fmtD = t => new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }), dayKey = t => { const d = new Date(t); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
+    const row = (l, v, tone) => `<div class="st-row"><span>${l}</span><b class="${tone || ''}">${v}</b></div>`, card = (t, b) => `<div class="st-card"><div class="st-h">${t}</div>${b}</div>`;
+    const tile = (v, l, tone) => `<div class="sx-t ${tone || ''}"><b>${v}</b><span>${l}</span></div>`, grid = (...t) => `<div class="sx-grid">${t.join('')}</div>`;
+    const bars = list => { const m = Math.max(1, ...list.map(x => x[1])); return list.map(([l, v, c, txt]) => `<div class="sx-b"><span>${esc(l)}</span><div><i style="width:${(v / m * 100).toFixed(1)}%;background:${c || 'var(--color-5)'}"></i></div><b>${txt}</b></div>`).join(''); };
+    const cols = (vals, labels, col, hi, fmt) => { const m = Math.max(1, ...vals); return `<div class="sx-cols">${vals.map((v, i) => `<div class="sx-c ${i === hi ? 'hi' : ''}"><i style="height:${(v / m * 100).toFixed(1)}%;background:${col}"></i><em>${v ? fmt(v) : ''}</em><span>${labels[i]}</span></div>`).join('')}</div>`; };
+    const cv2 = S => `var(--${S.color || 'color-5'})`, L = x => epLen(x.S, x.e), sum = l => l.reduce((a, x) => a + L(x), 0);
+    const W = E.filter(x => x.w), left = E.filter(x => x.aired && !x.w), fut = E.filter(x => !x.aired);
+    const known = E.filter(x => L(x) > 0).length, watchedT = sum(W), leftT = sum(left), allT = sum(E);
+    if (RT.busy) h += `<div class="note">Getting episode lengths… ${RT.done} of ${RT.total} series.</div>`;
+    if (!known) return h + (RT.busy ? '' : '<div class="note">No episode lengths yet. They come from Trakt (series linked to it) or TVmaze.</div>');
+    if (known < E.length) h += `<div class="note">Lengths known for ${n0(known)} of ${n0(E.length)} episodes; the rest count as 0.</div>`;
+    h += `<div class="st-card"><div class="st-big"><b>${fmtT(watchedT)}</b><span>spent watching · ${n0(Math.round(watchedT / 60))} hours</span></div><div class="st-bar"><i style="width:${allT ? (watchedT / allT * 100).toFixed(1) : 0}%"></i></div></div>`;
+    h += grid(tile(fmtT(leftT), 'Left to watch (aired)', 'bad'), tile(fmtT(allT), 'Whole library'), tile(fmtT(sum(fut)), 'Not aired yet'),
+        tile(Math.round(sum(E.filter(x => L(x) > 0)) / Math.max(1, known)) + 'm', 'Average episode'), tile(fmtT(sum(W.filter(x => !x.aired)) || 0), 'Watched early'), tile(pct(watchedT, allT), 'Of all time watched', 'good'));
+    // in everyday terms
+    h += card('That is about', row('Feature films (2h each)', n0(Math.round(watchedT / 120))) + row('Full nights of sleep (8h)', n0(Math.round(watchedT / 480))) + row('Work weeks (40h)', (watchedT / 2400).toFixed(1)) + row('Days nonstop', (watchedT / 1440).toFixed(1)));
+    // by date watched
+    if (dated.length) {
+        const D0 = new Date(), today0 = new Date(new Date().setHours(0, 0, 0, 0)).getTime(), wk0 = today0 - ((D0.getDay() + 6) % 7) * DAY, m0 = new Date(D0.getFullYear(), D0.getMonth(), 1).getTime(), y0 = new Date(D0.getFullYear(), 0, 1).getTime();
+        const tSince = t => sum(dated.filter(x => x.wa >= t));
+        h += grid(tile(fmtT(tSince(today0)), 'Today'), tile(fmtT(tSince(wk0)), 'This week'), tile(fmtT(tSince(m0)), 'This month'), tile(fmtT(tSince(y0)), 'This year'), tile(fmtT(tSince(now - 365 * DAY)), 'Last 365 days'), tile(fmtT(tSince(now - 30 * DAY) / 30), 'Per day, last 30'));
+        const days = new Map(), sd = new Map(); dated.forEach(x => { const k = dayKey(x.wa), l = L(x); days.set(k, (days.get(k) || 0) + l); const s = x.S.id + '|' + k; sd.set(s, (sd.get(s) || 0) + l); });
+        const bd = [...days].sort((a, b) => b[1] - a[1])[0], bb = [...sd].sort((a, b) => b[1] - a[1])[0], bbS = DB.shows.find(S => S.id === bb[0].split('|')[0]), kd = k => { const p = k.split('-').map(Number); return new Date(p[0], p[1] - 1, p[2]).getTime(); };
+        const pace = tSince(now - 90 * DAY) / 90;
+        h += card('Records', row('Most in one day', fmtT(bd[1]) + ' · ' + fmtD(kd(bd[0])), 'good') + row('Longest binge', fmtT(bb[1]) + ' of ' + esc(bbS ? bbS.name : '?') + ' · ' + fmtD(kd(bb[0].split('|')[1])))
+            + row('Average day you watch', fmtT([...days.values()].reduce((a, b) => a + b, 0) / days.size)) + row('Days over 3 hours', n0([...days.values()].filter(v => v >= 180).length)) + row('Days over 6 hours', n0([...days.values()].filter(v => v >= 360).length)));
+        h += card('At your pace', row('Last 90 days, per day', fmtT(pace)) + row('To catch up on everything aired', pace ? (leftT / pace < 730 ? n0(Math.ceil(leftT / pace)) + ' days' : (leftT / pace / 365).toFixed(1) + ' years') : '—', 'busy')
+            + row('Finishing date at that pace', pace && leftT / pace < 36500 ? fmtD(now + leftT / pace * DAY) : '—'));
+        const mv = [], ml = [], MON = 'JFMAMJJASOND'; for (let i = 11; i >= 0; i--) { const a = new Date(D0.getFullYear(), D0.getMonth() - i, 1).getTime(), b = new Date(D0.getFullYear(), D0.getMonth() - i + 1, 1).getTime();
+            mv.push(sum(dated.filter(x => x.wa >= a && x.wa < b)) / 60); ml.push(MON[new Date(a).getMonth()]); }
+        h += card('Hours by month', cols(mv.map(v => Math.round(v)), ml, 'var(--color-7)', 11, v => v));
+        const wd = Array(7).fill(0); dated.forEach(x => wd[new Date(x.wa).getDay()] += L(x) / 60);
+        h += card('Hours by weekday', cols(wd.map(v => Math.round(v)), ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'], 'var(--color-4)', wd.indexOf(Math.max(...wd)), v => v));
+    }
+    // per series
+    const PT = P.map(p => { const eps = p.S.seasons.flatMap(s => s.eps); const t = eps.reduce((a, e) => a + epLen(p.S, e), 0), w = eps.filter(e => e.w).reduce((a, e) => a + epLen(p.S, e), 0), l = eps.filter(e => !e.w && aired(e)).reduce((a, e) => a + epLen(p.S, e), 0);
+        return { S: p.S, t, w, l, avg: eps.length ? t / eps.length : 0 }; });
+    const top = (f, n = 8) => PT.filter(x => f(x) > 0).sort((a, b) => f(b) - f(a)).slice(0, n);
+    h += card('Most time spent', bars(top(x => x.w, 10).map(x => [x.S.name, x.w, cv2(x.S), fmtT(x.w)])));
+    const lt = top(x => x.l); if (lt.length) h += card('Most time left', bars(lt.map(x => [x.S.name, x.l, cv2(x.S), fmtT(x.l)])));
+    const q = PT.filter(x => x.l > 0 && x.w > 0).sort((a, b) => a.l - b.l).slice(0, 6); if (q.length) h += card('Quickest to finish', q.map(x => row(esc(x.S.name), fmtT(x.l) + ' left', 'busy')).join(''));
+    h += card('Longest to watch in full', bars(top(x => x.t).map(x => [x.S.name, x.t, cv2(x.S), fmtT(x.t)])));
+    // episode lengths
+    const kn = E.filter(x => x.e.r).sort((a, b) => a.e.r - b.e.r);
+    if (kn.length) { const lg = kn.at(-1), sh = kn[0], ep = x => 'S' + (x.s.n || x.k + 1) + '·E' + (x.e.n || x.j + 1);
+        const bk = [[0, 14], [15, 24], [25, 34], [35, 49], [50, 64], [65, 999]], bl = ['<15', '15–24', '25–34', '35–49', '50–64', '65+'];
+        h += card('Episode lengths', cols(bk.map(([a, b]) => kn.filter(x => x.e.r >= a && x.e.r <= b).length), bl, 'var(--color-11)', -1, v => v)
+            + row('Longest episode', esc(lg.S.name) + ' ' + ep(lg) + ' · ' + fmtT(lg.e.r)) + row('Shortest episode', esc(sh.S.name) + ' ' + ep(sh) + ' · ' + fmtT(sh.e.r)) + row('Typical episode', fmtT(kn[kn.length >> 1].e.r))); }
+    const av = PT.filter(x => x.avg > 0).sort((a, b) => b.avg - a.avg);
+    if (av.length > 1) h += card('Average episode by series', bars(av.slice(0, 8).map(x => [x.S.name, x.avg, cv2(x.S), Math.round(x.avg) + 'm'])) + row('Shortest episodes', esc(av.at(-1).S.name) + ' · ' + Math.round(av.at(-1).avg) + 'm'));
+    const fs = E.filter(x => !x.aired && x.at && x.at < now + 30 * DAY);
+    if (fs.length) h += card('Coming up', row('Next 7 days', fmtT(sum(fs.filter(x => x.at < now + 7 * DAY)))) + row('Next 30 days', fmtT(sum(fs))));
+    return h;
+}
+
 // ===== STATS (its own top tab, with its own row of tabs): everything the library and its watch dates can tell =====
-const STABS = [['over', 'Overview', 'var(--color-3)'], ['act', 'Activity', 'var(--color-5)'], ['habits', 'Habits', 'var(--color-6)'], ['lib', 'Library', 'var(--color-4)'], ['soon', 'Ahead', 'var(--color-2)']];
+const STABS = [['over', 'Overview', 'var(--color-3)'], ['time', 'Time', 'var(--color-7)'], ['act', 'Activity', 'var(--color-5)'], ['habits', 'Habits', 'var(--color-6)'], ['lib', 'Library', 'var(--color-4)'], ['soon', 'Ahead', 'var(--color-2)']];
 function statsPage(sub) {
     if (!DB.shows.length) return '<div class="empty">NO SERIES YET — ADD SOME TO SEE STATS</div>';
     const now = Date.now(), DAY = 864e5, dayKey = t => { const d = new Date(t); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
@@ -1450,6 +1532,8 @@ function statsPage(sub) {
         h += card('Library', row('Linked to Trakt', n0(linked) + ' of ' + n0(DB.shows.length)) + row('Average series', (E.length / DB.shows.length).toFixed(1) + ' eps · ' + (seasonsN / DB.shows.length).toFixed(1) + ' seasons')
             + row('Still running', n0(DB.shows.filter(S => /PRESENT/.test(yearsOf(S))).length)) + row('Ended', n0(DB.shows.filter(S => { const y = yearsOf(S); return y && !/PRESENT/.test(y); }).length)));
     }
+
+    else if (sub === 'time') { fillRuntimes(); h = timeStats(E, dated, P, h); }
 
     else if (sub === 'act') {
         if (!dated.length) return `<div class="sx">${noDates}</div>`;
@@ -1637,7 +1721,7 @@ function openMore(S) {
 async function refreshShow(S) {
     const fresh = await T.seasons(S.trakt); let added = 0;
     fresh.forEach(fs => { let s = S.seasons.find(x => x.n === fs.n); if (!s) { S.seasons.push(fs); added += fs.eps.length; return; }
-        fs.eps.forEach((fe, k) => { if (s.eps[k]) { s.eps[k].t = fe.t || s.eps[k].t; s.eps[k].n = fe.n; s.eps[k].a = fe.a; } else { s.eps.push(fe); added++; } }); });
+        fs.eps.forEach((fe, k) => { if (s.eps[k]) { s.eps[k].t = fe.t || s.eps[k].t; s.eps[k].n = fe.n; s.eps[k].a = fe.a; if (fe.r) s.eps[k].r = fe.r; } else { s.eps.push(fe); added++; } }); });
     // episodes Trakt doesn't list (added here by hand) count as aired
     S.seasons.forEach(s => s.eps.forEach(e => { if (e.a === undefined) e.a = '1970-01-01T00:00:00Z'; }));
     S.seasons.sort((a, b) => a.n - b.n); S.checked = Date.now(); save(); return added;
