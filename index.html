@@ -1546,14 +1546,37 @@ async function maddClick(ev) {
         try { madd.msg = await mImport(d.mi); } catch (e) { madd.msg = e.message; }
         madd.busy = false; save(); if (win.classList.contains('on')) drawMovieAdd(); }
 }
+// Trakt's watched films onto the library: adds any not here, ticks them with when and how many plays.
+// exact: also unticks a Trakt film here that Trakt no longer has watched (unless a tick of ours is still on its way)
+async function mPullWatched(exact) {
+    const r = await T.all('/sync/watched/movies?extended=full', { auth: true }), has = new Set(); let seen = 0, changed = 0, added = 0;
+    r.forEach(x => { if (!x || !x.movie || !x.movie.ids) return; const before = DB.movies.length, m0 = DB.movies.find(z => z.trakt === x.movie.ids.trakt), was = m0 && m0.w;
+        const m = mAdd(x.movie, 1, x.last_watched_at); m.plays = x.plays || 1; has.add(m.trakt); seen++; if (DB.movies.length > before) added++; else if (!was) changed++; });
+    if (exact && !T.pending()) DB.movies.forEach(m => { if (m.trakt && m.w && !has.has(m.trakt)) { m.w = 0; delete m.wa; delete m.plays; changed++; } });
+    return { seen, changed, added };
+}
+// everything from Trakt at once: watched films, the watchlist and your lists
+async function mImportAll() {
+    const out = []; for (const w of ['watched', 'watchlist', 'lists']) { mImporting = w; render(); out.push(await mImport(w)); save(); }
+    return out.join(' ');
+}
+let mImporting = '', mLast = '';
+// later syncs: watched films always; the watchlist and lists only if they were brought in, and only when Trakt says they changed
+async function mSync(la, full) {
+    const s = DB.settings; if (!s.mwat && !s.mwl && !s.mls) return { changed: 0, added: 0 };
+    const mAct = (la.movies && la.movies.watched_at) || '', wlAct = (la.watchlist && la.watchlist.updated_at) || '', lsAct = (la.lists && la.lists.updated_at) || '';
+    let changed = 0, added = 0; const n0 = DB.movies.length;
+    if (s.mwat && (full || mAct !== s.mAct || !s.mFull || Date.now() - s.mFull > 24 * 3600e3)) { const r = await mPullWatched(true); changed += r.changed; s.mAct = mAct; s.mFull = Date.now(); }
+    if (s.mwl && (full || wlAct !== s.wlAct)) { await mImport('watchlist'); s.wlAct = wlAct; }
+    if (s.mls && (full || lsAct !== s.lsAct)) { await mImport('lists'); s.lsAct = lsAct; }
+    added = DB.movies.length - n0; return { changed, added };
+}
 async function mImport(what) {
-    if (what === 'watched') { const r = await T.req('/sync/watched/movies?extended=full', { auth: true }) || []; let n = 0;
-        r.forEach(x => { if (!x.movie || !x.movie.ids) return; const m = mAdd(x.movie, 1, x.last_watched_at); m.plays = x.plays || 1; n++; });
-        return 'Brought in ' + n + ' watched film' + (n === 1 ? '' : 's') + '.'; }
+    if (what === 'watched') { const n = (await mPullWatched(false)).seen; DB.settings.mwat = 1; return 'Brought in ' + n + ' watched film' + (n === 1 ? '' : 's') + '.'; }
     const toList = (tl, name, items) => { let G = DB.mgroups.find(g => g.tl === tl); if (!G) { G = { id: uid(), kind: 'list', name, color: COLORS[DB.mgroups.length % COLORS.length], films: [], tl }; DB.mgroups.push(G); }
         G.name = name; G.films = items.filter(x => x.movie && x.movie.ids).map(x => mAdd(x.movie).id); return G.films.length; };
-    if (what === 'watchlist') { const r = await T.all('/sync/watchlist/movies?extended=full', { auth: true }); const n = toList('watchlist', 'Watchlist', r); return 'Watchlist: ' + n + ' film' + (n === 1 ? '' : 's') + '.'; }
-    const lists = await T.req('/users/me/lists', { auth: true }) || []; let made = 0, films = 0;
+    if (what === 'watchlist') { const r = await T.all('/sync/watchlist/movies?extended=full', { auth: true }); const n = toList('watchlist', 'Watchlist', r); DB.settings.mwl = 1; return 'Watchlist: ' + n + ' film' + (n === 1 ? '' : 's') + '.'; }
+    const lists = await T.req('/users/me/lists', { auth: true }) || []; let made = 0, films = 0; DB.settings.mls = 1;
     for (const L of lists) { const items = await T.all('/users/me/lists/' + L.ids.trakt + '/items/movie?extended=full', { auth: true }); if (!items.length) continue; films += toList(L.ids.trakt, L.name, items); made++; }
     return made ? made + ' playlist' + (made === 1 ? '' : 's') + ' with ' + films + ' films.' : 'None of your Trakt lists have films.';
 }
@@ -2047,7 +2070,10 @@ function dataPage() {
         <div class="brow"><div class="btn" data-x="saveb">Save backup</div><div class="btn" data-x="loadb">Load backup</div></div><input type="file" id="bf" accept=".json,application/json" style="display:none">
         ${T.on() ? `<div class="dv" style="--dv:#000">Trakt</div><div class="note">Bring in every show you've watched on Trakt, with what you've seen ticked.</div><div class="note">Changes on Trakt come in by themselves when the app opens.${DB.settings.syncAt ? ' Last checked ' + new Date(DB.settings.syncAt).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + '.' : ''}</div>
         <div class="btn" data-x="syncnow" ${syncing ? 'style="opacity:.5;pointer-events:none"' : ''}>${syncing ? 'Syncing…' : 'Sync now'}</div>
-        <div class="btn olive ${importing ? 'off' : ''}" data-x="importall" ${importing ? 'style="opacity:.5;pointer-events:none"' : ''}>${importing ? 'Importing…' : 'Import my watched shows'}</div>` : ''}
+        <div class="btn olive ${importing ? 'off' : ''}" data-x="importall" ${importing ? 'style="opacity:.5;pointer-events:none"' : ''}>${importing ? 'Importing…' : 'Import my watched shows'}</div>
+        <div class="btn olive" data-x="importfilms" ${mImporting ? 'style="opacity:.5;pointer-events:none"' : ''}>${mImporting ? 'Importing ' + ({ watched: 'watched films', watchlist: 'watchlist', lists: 'lists' }[mImporting]) + '…' : 'Import my films'}</div>
+        <div class="note">Films: every film you've watched, your watchlist and your lists (as playlists). After that, Sync and opening the app keep them up to date.${DB.settings.mwat ? ` ${DB.movies.length} films here.` : ''}</div>
+        ${mLast ? `<div class="note">${esc(mLast)}</div>` : ''}` : ''}
         ${importing ? `<div class="note" id="impProg">${esc(lastImport.msg || '')}</div><div class="note">Keep Series Map open until it finishes.</div>` : ''}
         ${lastImport && !importing ? `<div class="dv" style="--dv:#000">Last import</div><div class="note">${lastImport.error ? 'Stopped: ' + esc(lastImport.error) + '<br>' : ''}Trakt listed <b>${lastImport.sent}</b> watched shows · <b>${lastImport.added}</b> new · <b>${lastImport.updated}</b> updated · <b>${lastImport.same}</b> unchanged${
             lastImport.empty.length ? `<br><br><b>No episodes on Trakt (${lastImport.empty.length}):</b> ${lastImport.empty.map(esc).join(', ')}` : ''}${
@@ -2060,6 +2086,7 @@ function wireData() {
     on('loadb', () => $('bf').click());
     $('bf').onchange = () => loadBackup($('bf').files[0]);
     on('importall', importAll);
+    on('importfilms', async () => { if (mImporting) return; try { mLast = await mImportAll(); } catch (e) { mLast = 'Stopped: ' + e.message; } mImporting = ''; save(); render(); });
     on('artall', () => { DB.shows.forEach(S => { if (!S.it) itWant(S); }); artStatLive(); toast(itQ.length ? 'Looking up ' + itQ.length + ' series on iTunes (about ' + Math.ceil(itQ.length * 3.2 / 60) + ' min)' : 'Every series has been looked up'); });
     on('artretry', () => { let n = 0; DB.shows.forEach(S => { if (S.tpx) { delete S.tpx; n++; } if (S.it && !Object.keys(S.it.s).length) { delete S.it; itWant(S); n++; } warmArt(S); }); save(); artStatLive(); toast(n ? 'Trying ' + n + ' again' : 'Nothing missing'); });
     on('syncnow', () => { autoSync(true); render(); });
@@ -2167,7 +2194,9 @@ async function autoSync(full) {
                 if (!S.lw || h.watched_at > S.lw) S.lw = h.watched_at; S.updated = Date.now(); touched.add(S.id); }
         }
         s.act = act; s.syncAt = started; save();
-        if (added || ticked) { toast('From Trakt: ' + (added ? added + ' new series' + (ticked ? ', ' : '') : '') + (ticked ? ticked + ' episode' + (ticked > 1 ? 's' : '') + ' updated' : ''), 3500); render(); }
+        let fm = { changed: 0, added: 0 }; try { fm = await mSync(la, full); save(); } catch (e) { if (full) toast('Films: ' + e.message); }
+        const bits = [added && added + ' new series', ticked && ticked + ' episode' + (ticked > 1 ? 's' : '') + ' updated', fm.added && fm.added + ' new film' + (fm.added > 1 ? 's' : ''), fm.changed && fm.changed + ' film' + (fm.changed > 1 ? 's' : '') + ' updated'].filter(Boolean);
+        if (bits.length) { toast('From Trakt: ' + bits.join(', '), 3500); render(); }
         else if (full) toast('In step with Trakt');
     } catch (e) { if (full) toast(e.message); }
     finally { syncing = false; if (screen.name === 'main' && screen.tab === 'data') render(); }
