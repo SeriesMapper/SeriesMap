@@ -138,6 +138,17 @@
     .fm .ib { flex: none; width: 40px; display: flex; align-items: center; justify-content: center; border-left: 3px solid #000; background: #fff; color: #000; font-size: 14px; cursor: pointer; }
     .fm .ib.x { background: var(--color-1); color: #fff; }
     .tpl.on { background: var(--color-4); } .tpl.own { opacity: .5; cursor: default; }
+    .ask { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.55); display: flex; align-items: flex-end; justify-content: center; padding: 12px 12px calc(12px + env(safe-area-inset-bottom)); }
+    .ask-box { width: 100%; max-width: 480px; padding: 12px; background: var(--bg-2); border: 3px solid #000; border-radius: 12px; }
+    .ask-t { font: 800 16px var(--sans); color: #fff; text-align: center; } .ask-q { margin: 2px 0 6px; font-size: 13px; color: rgba(255,255,255,.7); text-align: center; }
+    /* a Trakt search result: the film's card with its choices in an always open dropdown under it */
+    .mres { margin-bottom: var(--margin); background: var(--bg-3); border: 3px solid #000; border-radius: 8px; overflow: hidden; }
+    .mres-h { padding: 7px 10px; text-align: center; color: #fff; } .mres-h b { display: block; font-size: 15px; font-weight: 800; text-transform: uppercase; } .mres-h small { display: block; font-size: 11px; margin-top: 2px; opacity: .85; }
+    .mres-d { display: flex; border-top: 3px solid #000; background: var(--bg-1); }
+    .mres-d > div { flex: 1; min-width: 0; padding: 10px 4px; text-align: center; font: 700 11px Arial, sans-serif; text-transform: uppercase; color: #fff; cursor: pointer; border-right: 3px solid #000; }
+    .mres-d > div:last-child { border-right: 0; } .mres-d > div.on { background: var(--color-4); }
+    .tr3 { display: flex; gap: 4px; margin: -2px 0 var(--margin); } .tr3 .btn { flex: 1; margin: 0; height: 38px; font-size: 11px; padding: 0 4px; }
+    .tr3 .btn.on { background: var(--color-4); color: #fff; }
     .msts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--margin); }
     .mst { padding: 10px 12px; background: var(--bg-3); border: 3px solid #000; border-radius: 8px; color: #fff; }
     .mst b { display: block; font: 800 22px var(--sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -788,10 +799,11 @@ const T = {
     send(S, q, e, w) { if (!T.on() || !S.trakt) return; const ep = S.seasons[q].eps[e];
         T.queue[w ? 'add' : 'remove'].push({ show: S.trakt, season: S.seasons[q].n, number: ep.n || e + 1 });
         clearTimeout(T.qt); T.qt = setTimeout(T.flush, 1500); },
-    sendMovie(m, w) { if (!T.on() || !m.trakt) return; T.queue[w ? 'add' : 'remove'].push({ movie: m.trakt }); clearTimeout(T.qt); T.qt = setTimeout(T.flush, 1500); },
+    // when: a time, or 'unknown' (Trakt keeps the play with no date, so it doesn't look like it was watched today)
+    sendMovie(m, w, when) { if (!T.on() || !m.trakt) return; T.queue[w ? 'add' : 'remove'].push({ movie: m.trakt, at: when }); clearTimeout(T.qt); T.qt = setTimeout(T.flush, 1500); },
     async flush() { T.qt = null;
         for (const kind of ['add', 'remove']) { const items = T.queue[kind]; if (!items.length) continue; T.queue[kind] = [];
-            const movies = items.filter(it => it.movie).map(it => ({ ids: { trakt: it.movie } }));
+            const movies = items.filter(it => it.movie).map(it => Object.assign({ ids: { trakt: it.movie } }, kind === 'add' && it.at ? { watched_at: it.at } : {}));
             if (movies.length) { try { await T.req(kind === 'add' ? '/sync/history' : '/sync/history/remove', { method: 'POST', body: { movies }, auth: true }); } catch (err) { toast('Trakt sync: ' + err.message); } }
             if (!items.some(it => it.show)) continue;
             const shows = {}; items.filter(it => it.show).forEach(it => { const sh = shows[it.show] = shows[it.show] || { ids: { trakt: it.show }, seasons: {} }; (sh.seasons[it.season] = sh.seasons[it.season] || []).push({ number: it.number }); });
@@ -1356,7 +1368,25 @@ function mAdd(mv, w, wa) {
     if (w) { m.w = 1; if (wa) m.wa = wa; }
     return m;
 }
-function mWatch(m, w) { m.w = w ? 1 : 0; if (w) m.wa = new Date().toISOString(); else delete m.wa; save(); T.sendMovie(m, w); }
+// played today, or played on an unknown date (kept with no date here and on Trakt); unplaying removes it
+function mWatch(m, w, unknown) { m.w = w ? 1 : 0; delete m.wa; delete m.wu;
+    if (w) { if (unknown) m.wu = 1; else m.wa = new Date().toISOString(); }
+    save(); T.sendMovie(m, w, w ? (unknown ? 'unknown' : m.wa) : undefined); }
+// a film going on the watchlist: the Watchlist playlist here, and Trakt's watchlist
+function mWatchlist(m) {
+    let G = DB.mgroups.find(g => g.tl === 'watchlist'); if (!G) { G = { id: uid(), kind: 'list', name: 'Watchlist', color: COLORS[DB.mgroups.length % COLORS.length], films: [], tl: 'watchlist' }; DB.mgroups.push(G); }
+    if (!G.films.includes(m.id)) G.films.push(m.id); save();
+    if (T.on() && m.trakt) T.req('/sync/watchlist', { method: 'POST', body: { movies: [{ ids: { trakt: m.trakt } }] }, auth: true }).catch(e => toast('Trakt watchlist: ' + e.message));
+}
+// asks when it was played: today, or an unknown date
+function askPlayed(m, done) {
+    const el = document.createElement('div'); el.className = 'ask';
+    el.innerHTML = `<div class="ask-box"><div class="ask-t">${esc(m.t)}</div><div class="ask-q">When did you watch it?</div>
+        <div class="btn" data-k="now">Played today</div><div class="btn" data-k="unknown">Played · unknown date</div><div class="btn red" data-k="no">Cancel</div></div>`;
+    el.onclick = ev => { ev.stopPropagation(); const b = ev.target.closest('[data-k]'); if (!b && ev.target !== el) return; el.remove(); const k = b ? b.dataset.k : 'no';
+        if (k === 'no') return; mWatch(m, true, k === 'unknown'); done && done(); };
+    document.body.appendChild(el);
+}
 
 // ----- drawing: a franchise or playlist is the series map with every film a node in the inner ring; a lone film is a disc -----
 function mView(G) {
@@ -1469,8 +1499,8 @@ function drawMo(keepScroll) {
     if (k === 's') { const m = MV(id); if (!m) { closeWin(); return render(); } head = m.t;
         const out = mOut(m), groups = DB.mgroups.filter(G => G.films.includes(m.id));
         body = `<div class="big">${drawFilm(m, false, size)}</div>
-            <div class="nx"><div class="nl"><div class="k">${m.y || ''}${m.rt ? ' · ' + m.rt + ' min' : ''}${out ? '' : ' · Coming ' + (m.rel ? mDay(m.rel) : 'soon')}${m.w && m.wa ? ' · Watched ' + new Date(m.wa).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : ''}</div><div class="t">${esc(m.t)}</div></div>
-                <div class="btn nb ${out ? '' : 'off'}" data-mw="${m.id}">${m.w ? 'Unwatch' : 'Watched'}</div></div>
+            <div class="nx"><div class="nl"><div class="k">${m.y || ''}${m.rt ? ' · ' + m.rt + ' min' : ''}${out ? '' : ' · Coming ' + (m.rel ? mDay(m.rel) : 'soon')}${m.w && m.wa ? ' · Watched ' + new Date(m.wa).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : m.w ? ' · Watched, date unknown' : ''}</div><div class="t">${esc(m.t)}</div></div>
+                <div class="btn nb ${out ? '' : 'off'}" data-mw="${m.id}">${m.w ? 'Unplay' : 'Played'}</div></div>
             <div class="dv">Franchises and playlists</div>
             ${groups.length ? groups.map(G => `<div class="fm in w" data-mgo="${G.id}"><div class="n" style="background:var(--${G.color})">✓</div><div class="t">${esc(G.name)}</div><div class="y">${G.kind === 'fr' ? 'Franchise' : 'Playlist'}</div></div>`).join('') : '<div class="note">Not in a franchise or playlist yet.</div>'}
             <div class="btn" data-mx="pick">Add to a franchise or playlist</div>
@@ -1479,7 +1509,7 @@ function drawMo(keepScroll) {
         const f = grpFilms(G);
         if (!mo.edit) { const next = f.find(m => !m.w && mOut(m));
             body = `<div class="big">${drawGroup(G, false, size)}</div>
-                ${!f.length ? '' : next ? `<div class="nx"><div class="nl"><div class="k">Up next · ${f.indexOf(next) + 1} of ${f.length}</div><div class="t">${esc(next.t)}</div></div><div class="btn nb" data-mw="${next.id}">Watched</div></div>`
+                ${!f.length ? '' : next ? `<div class="nx"><div class="nl"><div class="k">Up next · ${f.indexOf(next) + 1} of ${f.length}</div><div class="t">${esc(next.t)}</div></div><div class="btn nb" data-mw="${next.id}">Played</div></div>`
                     : `<div class="nx"><div class="nl"><div class="k">${f.some(m => !m.w) ? 'Caught up' : 'Complete'}</div><div class="t">${f.some(m => !m.w) ? 'The next one isn\'t out yet' : 'Every film watched'}</div></div></div>`}
                 <div class="dv">${G.kind === 'fr' ? 'Films · release order' : 'Films · your order'}</div>
                 ${f.length ? f.map((m, i) => { const out = mOut(m); return `<div class="fm ${m.w ? 'w' : ''} ${out ? '' : 'u'}" ${out ? `data-mw="${m.id}"` : ''}><div class="n">${i + 1}</div><div class="t">${esc(m.t)}</div>${out ? '' : '<span class="tag">Coming</span>'}<div class="y">${m.y || ''}</div></div>`; }).join('')
@@ -1535,7 +1565,7 @@ function moClick(ev) {
     if (d.mgo) { mo = { key: 'g:' + d.mgo, edit: false, term: '', found: [], msg: '', prev: mo }; return drawMo(); }
     if (d.mnew) { const name = (mo.pq || '').trim(); if (!name) return; const m = MV(id);
         DB.mgroups.push({ id: uid(), kind: d.mnew, name, color: COLORS[DB.mgroups.length % COLORS.length], films: m ? [m.id] : [] }); save(); mo.pq = ''; toast('Made ' + (d.mnew === 'fr' ? 'franchise' : 'playlist') + ' ' + name); return drawMo(); }
-    if (d.mw) { const m = MV(d.mw); if (m) mWatch(m, !m.w); return drawMo(true); }
+    if (d.mw) { const m = MV(d.mw); if (!m) return; if (m.w) { mWatch(m, false); return drawMo(true); } return askPlayed(m, () => drawMo(true)); }
     if (d.min) { const g = DB.mgroups.find(x => x.id === d.min), m = MV(id); if (!g || !m) return; const i = g.films.indexOf(m.id); i >= 0 ? g.films.splice(i, 1) : g.films.push(m.id); save(); return drawMo(true); }
     if (d.mx === 'edit') { mo.edit = true; return drawMo(); }
     if (d.mx === 'done') { mo.edit = false; return drawMo(); }
@@ -1556,11 +1586,14 @@ let madd = null;
 function openMovieAdd() { madd = { tab: T.ok() ? 'trakt' : 'franchise', term: '', found: [], pick: new Set(), msg: '', name: '', color: COLORS[DB.mgroups.length % COLORS.length] }; win.className = 'win on'; win.onclick = maddClick; drawMovieAdd(); }
 function drawMovieAdd() {
     const t = madd.tab; let body = '', ok = false, label = 'Add';
-    if (t === 'trakt') { ok = madd.pick.size > 0; label = madd.busy ? 'Adding…' : madd.pick.size ? 'Add ' + madd.pick.size + ' film' + (madd.pick.size === 1 ? '' : 's') : 'Add';
+    if (t === 'trakt') {      // each film found: on the watchlist, played today, or played on an unknown date
+        const wl = DB.mgroups.find(g => g.tl === 'watchlist');
         body = T.ok() ? `<div class="dv">Search Trakt</div><input class="fld" id="mts" placeholder="Film title..." value="${esc(madd.term)}" autocomplete="off">
-            <div class="dv">Pick films</div>${madd.found.length ? madd.found.map((x, k) => { const own = DB.movies.some(m => m.trakt === x.movie.ids.trakt);
-                return `<div class="tpl ${madd.pick.has(k) ? 'on' : ''} ${own ? 'own' : ''}" ${own ? '' : `data-mpick="${k}"`}><b>${esc(x.movie.title)}</b><small>${x.movie.year || 'Year unknown'}${x.movie.runtime ? ' · ' + x.movie.runtime + ' min' : ''}${own ? ' · IN YOUR FILMS' : ''}</small></div>`; }).join('')
-                : `<div class="note">${esc(madd.msg || 'Type a title and search. Tap as many films as you like, then Add.')}</div>`}`
+            <div class="dv">Films</div>${madd.found.length ? madd.found.map((x, k) => { const m = DB.movies.find(z => z.trakt === x.movie.ids.trakt), onWl = !!(m && wl && wl.films.includes(m.id));
+                const st = m ? (m.w ? (m.wu ? 'Played · unknown date' : 'Played') : onWl ? 'On your watchlist' : 'In your films') : '';
+                return `<div class="mres"><div class="mres-h"><b>${esc(x.movie.title)}</b><small>${x.movie.year || 'Year unknown'}${x.movie.runtime ? ' · ' + x.movie.runtime + ' min' : ''}${st ? ' · ' + st.toUpperCase() : ''}</small></div>
+                    <div class="mres-d"><div class="${onWl ? 'on' : ''}" data-ma="wl:${k}">+ Watchlist</div><div class="${m && m.w && !m.wu ? 'on' : ''}" data-ma="now:${k}">Played today</div><div class="${m && m.w && m.wu ? 'on' : ''}" data-ma="unk:${k}">Played · unknown</div></div></div>`; }).join('')
+                : `<div class="note">${esc(madd.msg || 'Type a title and search. Then put each film on your watchlist, or mark it played today or on an unknown date.')}</div>`}`
             : `<div class="note" style="margin-top:14px">To look films up on Trakt, add your Trakt Client ID in <b>Settings</b>.</div>`; }
     else if (t === 'franchise' || t === 'playlist') { ok = !!madd.name.trim(); label = 'Create';
         body = `<div class="dv">${t === 'franchise' ? 'Franchise name' : 'Playlist name'}</div><input class="fld" id="mgn0" placeholder="${t === 'franchise' ? 'Star Trek, Alien, ...' : 'Halloween marathon, ...'}" value="${esc(madd.name)}">
@@ -1574,7 +1607,7 @@ function drawMovieAdd() {
         : `<div class="note" style="margin-top:14px">Sign in to Trakt in <b>Settings</b> to bring in your watched films, watchlist and lists.</div>`;
     win.innerHTML = `<div class="fix-top">${topTabs(t, [['trakt', 'Trakt', 'var(--color-5)'], ['franchise', 'Franchise', 'var(--color-5)'], ['playlist', 'Playlist', 'var(--color-5)'], ['import', 'Import', 'var(--color-5)']])}</div>
         <div class="body">${body}</div>
-        <div class="gt-foot"><div class="gt-add red" data-x="cancel">${t === 'import' ? 'Close' : 'Cancel'}</div>${t === 'import' ? '' : `<div class="gt-add ${ok && !madd.busy ? '' : 'off'}" data-x="create">${label}</div>`}</div>`;
+        <div class="gt-foot"><div class="gt-add red" data-x="cancel">${t === 'import' || t === 'trakt' ? 'Close' : 'Cancel'}</div>${t === 'import' || t === 'trakt' ? '' : `<div class="gt-add ${ok && !madd.busy ? '' : 'off'}" data-x="create">${label}</div>`}</div>`;
     const s = $('mts'); if (s) { s.oninput = () => { madd.term = s.value; clearTimeout(s.t); s.t = setTimeout(maddSearch, 450); }; s.onkeydown = e => { if (e.key === 'Enter') { clearTimeout(s.t); maddSearch(); s.blur(); } }; }
     const n = $('mgn0'); if (n) n.oninput = () => { madd.name = n.value; win.querySelector('[data-x=create]').classList.toggle('off', !madd.name.trim()); };
 }
@@ -1584,7 +1617,12 @@ async function maddSearch() { const term = madd.term.trim(); if (!term) { madd.f
     catch (e) { madd.msg = e.message; }
     const s = $('mts'), p = s ? s.selectionStart : 0, f = document.activeElement === s; drawMovieAdd(); if (f) { const x = $('mts'); x.focus(); x.setSelectionRange(p, p); } }
 async function maddClick(ev) {
-    const el = ev.target.closest('[data-tab],[data-x],[data-mpick],[data-col],[data-mi]'); if (!el) return; const d = el.dataset;
+    const el = ev.target.closest('[data-tab],[data-x],[data-mpick],[data-ma],[data-col],[data-mi]'); if (!el) return; const d = el.dataset;
+    if (d.ma) { const [how, k] = d.ma.split(':'), x = madd.found[+k]; if (!x) return; const m = mAdd(x.movie);
+        if (how === 'wl') { mWatchlist(m); toast('On your watchlist: ' + m.t); }
+        else if (m.w) toast('Already played. Open the film to unwatch it first.');
+        else { mWatch(m, true, how === 'unk'); toast('Played' + (how === 'unk' ? ' (unknown date)' : ' today') + ': ' + m.t); }
+        save(); const b = win.querySelector('.body'), sc = b ? b.scrollTop : 0; drawMovieAdd(); const nb = win.querySelector('.body'); if (nb) nb.scrollTop = sc; return; }
     if (d.tab) { madd.tab = d.tab; madd.msg = ''; return drawMovieAdd(); }
     if (d.x === 'cancel') { closeWin(); return render(); }
     if (d.mpick !== undefined) { const k = +d.mpick; madd.pick.has(k) ? madd.pick.delete(k) : madd.pick.add(k); return drawMovieAdd(); }
@@ -1603,7 +1641,7 @@ async function maddClick(ev) {
 async function mPullWatched(exact) {
     const r = await T.all('/sync/watched/movies?extended=full', { auth: true }), has = new Set(); let seen = 0, changed = 0, added = 0;
     r.forEach(x => { if (!x || !x.movie || !x.movie.ids) return; const before = DB.movies.length, m0 = DB.movies.find(z => z.trakt === x.movie.ids.trakt), was = m0 && m0.w;
-        const m = mAdd(x.movie, 1, x.last_watched_at); m.plays = x.plays || 1; has.add(m.trakt); seen++; if (DB.movies.length > before) added++; else if (!was) changed++; });
+        const m = mAdd(x.movie, 1, x.last_watched_at); m.plays = x.plays || 1; if (x.last_watched_at) delete m.wu; else { m.wu = 1; delete m.wa; } has.add(m.trakt); seen++; if (DB.movies.length > before) added++; else if (!was) changed++; });
     if (exact && !T.pending()) DB.movies.forEach(m => { if (m.trakt && m.w && !has.has(m.trakt)) { m.w = 0; delete m.wa; delete m.plays; changed++; } });
     return { seen, changed, added };
 }
