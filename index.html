@@ -112,6 +112,36 @@
     .field .cl > svg { display: block; width: 100%; height: 100%; overflow: visible; font-family: var(--sans); }
     .field .cl svg * { pointer-events: none; }
     .field .cl.big { z-index: 2; }
+    /* ===== Movies ===== */
+    .kind-row .gt-tab { height: 40px; }
+    .mfield { position: relative; margin-bottom: 6px; }
+    .mfield .mcl { position: absolute; left: 0; top: 0; cursor: pointer; }
+    .mcl > svg, .mwin .big svg { display: block; width: 100%; height: 100%; overflow: visible; font-family: var(--sans); }
+    .mcl svg * { pointer-events: none; }
+    .mwin .big { aspect-ratio: 1; width: 100%; max-width: 440px !important; }
+    .mwin .big .ep { cursor: pointer; }
+    .mwin .sh-head h2 { min-width: 0; padding-left: 8px; } .mwin .sh-head h2 span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .nx { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 10px 12px; background: var(--bg-3); border: 3px solid rgba(255,255,255,.16); border-radius: 26px; }
+    .nx .nl { flex: 1; min-width: 0; }
+    .nx .k { font: 700 11px Arial, sans-serif; letter-spacing: .8px; text-transform: uppercase; color: rgba(255,255,255,.6); }
+    .nx .t { font-weight: 700; color: #fff; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .nx .nb { flex: none; margin: 0; height: 40px; padding: 0 16px; border-radius: 20px; }
+    .btn.off { opacity: .45; pointer-events: none; } .btn.red { background: var(--color-1); color: #fff; }
+    .fm { display: flex; align-items: stretch; min-height: 45px; margin-bottom: 4px; background: var(--bg-3); color: #fff; border: 3px solid #000; border-radius: 8px; overflow: hidden; cursor: pointer; }
+    .fm .n { flex: none; width: 34px; display: flex; align-items: center; justify-content: center; border-right: 3px solid #000; font: 800 13px Arial, sans-serif; background: var(--later); color: #fff; }
+    .fm.w .n { background: var(--done); color: #000; }
+    .fm.in .n { background: rgba(255,255,255,.12); } .fm.in.w .n { color: #fff; }
+    .fm.u .n { background: transparent; color: rgba(255,255,255,.4); } .fm.ed { cursor: default; }
+    .fm .t { flex: 1; min-width: 0; align-self: center; padding: 5px 10px; font-weight: 700; font-size: 15px; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .fm .y { flex: none; align-self: center; padding: 0 10px; font: 600 12px var(--mono); color: rgba(255,255,255,.6); }
+    .fm .tag { flex: none; align-self: center; margin-right: 8px; padding: 2px 6px; border-radius: 4px; background: rgba(255,255,255,.1); font: 700 10px Arial, sans-serif; letter-spacing: .5px; text-transform: uppercase; color: rgba(255,255,255,.7); }
+    .fm .ib { flex: none; width: 40px; display: flex; align-items: center; justify-content: center; border-left: 3px solid #000; background: #fff; color: #000; font-size: 14px; cursor: pointer; }
+    .fm .ib.x { background: var(--color-1); color: #fff; }
+    .tpl.on { background: var(--color-4); } .tpl.own { opacity: .5; cursor: default; }
+    .msts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--margin); }
+    .mst { padding: 10px 12px; background: var(--bg-3); border: 3px solid #000; border-radius: 8px; color: #fff; }
+    .mst b { display: block; font: 800 22px var(--sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mst small { display: block; margin-top: 2px; font-size: 12px; color: rgba(255,255,255,.65); }
     /* the whole collection: every series' map, all the same size, fitted in one window with no scrolling */
     .win.wall { background: var(--bg-1); }
     .wall .wbox { flex: 1; position: relative; overflow: hidden; margin-bottom: env(safe-area-inset-bottom); }
@@ -413,7 +443,7 @@ const sName = (s, q) => s.title || 'Season ' + (s.n || q + 1);
 const view = S => { const ss = S.seasons.filter(s => s.eps.length); return { name: S.name, seasons: ss.map(s => s.eps.length), w: ss.map(s => s.eps.map(e => !!e.w)), u: ss.map(s => s.eps.map(e => !aired(e))), idx: ss.map(s => S.seasons.indexOf(s)) }; };
 
 // ===== THE MAP (rings, paths and sizes, from the series map demo) =====
-const { drawShow, drawSeason } = (() => {
+const { drawShow, drawSeason, bandText } = (() => {
     function PAT(n, hole) {
         if (n === 1) return [[0, hole ? 2 : 0]];
         if (n <= 8) { const r = Math.max(hole ? 2.1 : 1.25, n * 1.12 / TAU); return Array.from({ length: n }, (_, k) => [r * Math.cos(UP + k * TAU / n), r * Math.sin(UP + k * TAU / n)]); }
@@ -546,7 +576,9 @@ const { drawShow, drawSeason } = (() => {
         // the count keeps to the bottom half; the name gets the full size and may run on round the sides as far as it
         // likes, and only shrinks when it would come within a gap of the count
         const fsB = Math.min(fsMax, fsMax * Math.PI * Rm * .8 / Math.max(1, textW(txt, fsMax))), wB = textW(txt, fsB);
-        const roomN = TAU * Rm - wB - 2 * fsMax * 1.1, wN = textW(name, fsMax), fs = Math.max(6, wN > roomN ? fsMax * roomN / wN : fsMax), id = 'tb' + (uid++);
+        const roomN = TAU * Rm - wB - 2 * fsMax * 1.1, wN = textW(name, fsMax), fs = Math.max(6, fsMax * .5, wN > roomN ? fsMax * roomN / wN : fsMax), id = 'tb' + (uid++);
+        // too long even at half size: cut back a word at a time and end with …, so it never runs into the count
+        if (textW(name, fs) > roomN) { const words = name.split(' '); while (words.length > 1 && textW(words.join(' ') + '…', fs) > roomN) words.pop(); name = words.join(' ').replace(/[,:;–-]+$/, '') + '…'; }
         const Rt = Rm - fs * .35, Rb = Rm + fsB * .35;    // baselines: the letters' middles land on the band's middle
         return `<path id="${id}a" d="M ${cx} ${cy + Rt} A ${Rt} ${Rt} 0 1 1 ${cx} ${cy - Rt} A ${Rt} ${Rt} 0 1 1 ${cx} ${cy + Rt}" fill="none"/>`
             + `<text font-size="${fs.toFixed(1)}" font-weight="800" letter-spacing=".5" fill="${col}"><textPath href="#${id}a" startOffset="50%" text-anchor="middle">${esc(name)}</textPath></text>`
@@ -585,7 +617,7 @@ const { drawShow, drawSeason } = (() => {
         const pts = ep.map(p => [cx + p[0] * kk, cy + p[1] * kk]), lw = Math.max(.5, er * .32);
         // episodes sit in their rings with no lines between them
         const hr = Math.min(...ep.map(p => Math.hypot(p[0], p[1]))) * kk, cr = Math.max(2.5, Math.min(hr - er - Math.max(1.2, er * .5), rs * .3));   // always clear of the episodes
-        g += `<g ${big ? '' : `class="sz" data-s="${si}" data-q="${q}" style="cursor:pointer"`}><circle cx="${cx}" cy="${cy}" r="${cr.toFixed(1)}" fill="${sAll ? 'var(--gold)' : 'var(--white)'}"/><text x="${cx}" y="${cy}" dy=".36em" text-anchor="middle" font-size="${(cr * (q + 1 > 9 ? .9 : 1.05)).toFixed(1)}" font-weight="900" fill="${sAll ? '#fff' : '#000'}">${q + 1}</text></g>`;
+        if (!S.flat) g += `<g ${big ? '' : `class="sz" data-s="${si}" data-q="${q}" style="cursor:pointer"`}><circle cx="${cx}" cy="${cy}" r="${cr.toFixed(1)}" fill="${sAll ? 'var(--gold)' : 'var(--white)'}"/><text x="${cx}" y="${cy}" dy=".36em" text-anchor="middle" font-size="${(cr * (q + 1 > 9 ? .9 : 1.05)).toFixed(1)}" font-weight="900" fill="${sAll ? '#fff' : '#000'}">${q + 1}</text></g>`;
         pts.forEach((p, e) => {
             // not aired yet: an empty ring (just its outline), so it reads as still to come
             g += !w[e] && !sAll && u[e] ? `<circle class="ep" data-s="${si}" data-q="${q}" data-e="${e}" cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${(er * .84).toFixed(2)}" fill="none" stroke="rgba(255,255,255,.34)" stroke-width="${Math.max(1.2, er * .3).toFixed(2)}"/>`
@@ -625,7 +657,7 @@ const { drawShow, drawSeason } = (() => {
         let g = '', top = '';
         // the double ring and the words between
         const ringCol = all ? 'var(--gold)' : 'rgba(255,255,255,.16)';
-        g += `<circle cx="${C}" cy="${C}" r="${RO}" fill="none" stroke="${ringCol}" stroke-width="${RW}"/><circle cx="${C}" cy="${C}" r="${RI}" fill="none" stroke="${ringCol}" stroke-width="${RW}"/>`;
+        g += `<circle cx="${C}" cy="${C}" r="${RO}" fill="none" stroke="${ringCol}" stroke-width="${RW}" ${S.kind === 'list' ? `stroke-dasharray="${(RW * 1.6).toFixed(1)} ${(RW * 1.1).toFixed(1)}"` : ''}/><circle cx="${C}" cy="${C}" r="${RI}" fill="none" stroke="${ringCol}" stroke-width="${RW}"/>`;
         if (!all) g += `<circle cx="${C}" cy="${C}" r="${RI}" fill="none" stroke="rgba(255,255,255,${raw ? .6 : .45})" stroke-width="${RW}" pathLength="1" stroke-dasharray="${(seen / total).toFixed(3)} 2" transform="rotate(-90 ${C} ${C})" stroke-linecap="round"/>`;
         top += bandText(C, C, (RI + RO) / 2, S.name.toUpperCase(), S.sub ? S.sub : all ? '•COMPLETE•' : raw ? `•${seen} OF ${total}•` : `•${pad(seen, total)} OF ${total} EPISODES•`, FS, all ? 'var(--gold)' : '#fff', all ? 'var(--gold)' : 'rgba(255,255,255,.8)');
         // in the middle: what's up next
@@ -649,7 +681,7 @@ const { drawShow, drawSeason } = (() => {
         return `<div class="series"><svg width="${SZ}" height="${SZ}" viewBox="0 0 ${SZ} ${SZ}">${g}${top}</svg></div>`;
     }
 
-    return { drawShow, drawSeason };
+    return { drawShow, drawSeason, bandText };
 })();
 
 // ===== TRAKT =====
@@ -742,9 +774,13 @@ const T = {
     send(S, q, e, w) { if (!T.on() || !S.trakt) return; const ep = S.seasons[q].eps[e];
         T.queue[w ? 'add' : 'remove'].push({ show: S.trakt, season: S.seasons[q].n, number: ep.n || e + 1 });
         clearTimeout(T.qt); T.qt = setTimeout(T.flush, 1500); },
+    sendMovie(m, w) { if (!T.on() || !m.trakt) return; T.queue[w ? 'add' : 'remove'].push({ movie: m.trakt }); clearTimeout(T.qt); T.qt = setTimeout(T.flush, 1500); },
     async flush() { T.qt = null;
         for (const kind of ['add', 'remove']) { const items = T.queue[kind]; if (!items.length) continue; T.queue[kind] = [];
-            const shows = {}; items.forEach(it => { const sh = shows[it.show] = shows[it.show] || { ids: { trakt: it.show }, seasons: {} }; (sh.seasons[it.season] = sh.seasons[it.season] || []).push({ number: it.number }); });
+            const movies = items.filter(it => it.movie).map(it => ({ ids: { trakt: it.movie } }));
+            if (movies.length) { try { await T.req(kind === 'add' ? '/sync/history' : '/sync/history/remove', { method: 'POST', body: { movies }, auth: true }); } catch (err) { toast('Trakt sync: ' + err.message); } }
+            if (!items.some(it => it.show)) continue;
+            const shows = {}; items.filter(it => it.show).forEach(it => { const sh = shows[it.show] = shows[it.show] || { ids: { trakt: it.show }, seasons: {} }; (sh.seasons[it.season] = sh.seasons[it.season] || []).push({ number: it.number }); });
             const body = { shows: Object.values(shows).map(sh => ({ ids: sh.ids, seasons: Object.entries(sh.seasons).map(([n, eps]) => ({ number: +n, episodes: eps })) })) };
             try { await T.req(kind === 'add' ? '/sync/history' : '/sync/history/remove', { method: 'POST', body, auth: true }); }
             catch (err) { toast('Trakt sync: ' + err.message); } }
@@ -1029,7 +1065,7 @@ const topTabs = (act, list) => `<div class="gt-top">${list.map(([id, label, colo
 
 // ----- main window -----
 function renderMain() {
-    const tab = screen.tab || 'main';
+    const tab = screen.tab || 'main', film = DB.settings.kind === 'movies';
     let body = '';
     const L = LIB();
     if (big && (tab !== 'main' || L.view !== 'clusters')) { big = null; geo = null; lockScroll(false); }
@@ -1054,17 +1090,22 @@ function renderMain() {
     else if (tab === 'stats') body = statsPage(DB.settings.stab || 'over');
     else if (tab === 'data') body = dataPage();
     else body = settingsPage();
+    if (film && tab !== 'data' && tab !== 'settings') body = tab === 'main' ? moviesPage() : tab === 'soon' ? moviesSoon() : moviesStats();
+    const kindRow = `<div class="gt-top kind-row">${[['movies', 'Movies', 'var(--color-7)'], ['tv', 'Television', 'var(--color-11)']].map(([id, label, color]) => `<div class="gt-tab ${id === (film ? 'movies' : 'tv') ? 'active' : ''}" data-kind="${id}" style="--tab-color:${color}"><span>${label}</span></div>`).join('')}</div>`;
+    const third = film ? tab === 'main' : tab === 'main' || tab === 'stats';      // a third row of header under the tabs
     const srt = SORTS.find(x => x[0] === L.sort) || SORTS[0];      // the sort's way round, as Stack Tracker shows it: ▲ or ▼
     const dirMark = srt[3] ? `<i class="dir"><svg viewBox="0 0 40 40"><polygon points="${L.desc ? '10.4,11 29.6,11 20,27.6' : '10.4,29 29.6,29 20,12.4'}" fill="var(--ink)" stroke="var(--ink)" stroke-width="5" stroke-linejoin="round"/></svg></i>` : '';
-    app.innerHTML = `<div class="fix-top">${topTabs(tab, [['soon', 'Upcoming', 'var(--color-6)'], ['main', 'Main', 'var(--color-1)'], ['stats', 'Stats', 'var(--color-3)'], ['data', 'Data', 'var(--color-2)'], ['settings', 'Settings', 'var(--color-5)']])}
-        ${tab === 'stats' ? `<div class="gt-row2 sxrow"><div class="gt-top">${STABS.map(([id, label, color]) => `<div class="gt-tab ${id === (DB.settings.stab || 'over') ? 'active' : ''}" data-stab="${id}" style="--tab-color:${color}"><span>${label}</span></div>`).join('')}</div></div>` : ''}
-        ${tab === 'main' ? `<div class="gt-row2"><div id="sort-card" class="${searching ? 'searching' : ''}" data-a="sortwin"><span id="sort-search" data-a="search">${ic('mag', 12)}</span><input id="sort-q" value="${esc(q)}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Search series"><span id="sort-close" data-a="unsearch">${ic('x', 12)}</span>
+    app.innerHTML = `<div class="fix-top">${kindRow}${topTabs(tab, [['soon', 'Upcoming', 'var(--color-6)'], ['main', 'Main', 'var(--color-1)'], ['stats', 'Stats', 'var(--color-3)'], ['data', 'Data', 'var(--color-2)'], ['settings', 'Settings', 'var(--color-5)']])}
+        ${film && tab === 'main' ? `<div class="gt-row2 sxrow"><div class="gt-top">${MSECS.map(([id, label, color]) => `<div class="gt-tab ${id === (DB.settings.msec || 'all') ? 'active' : ''}" data-msec="${id}" style="--tab-color:${color}"><span>${label}</span></div>`).join('')}</div></div>` : ''}
+        ${!film && tab === 'stats' ? `<div class="gt-row2 sxrow"><div class="gt-top">${STABS.map(([id, label, color]) => `<div class="gt-tab ${id === (DB.settings.stab || 'over') ? 'active' : ''}" data-stab="${id}" style="--tab-color:${color}"><span>${label}</span></div>`).join('')}</div></div>` : ''}
+        ${!film && tab === 'main' ? `<div class="gt-row2"><div id="sort-card" class="${searching ? 'searching' : ''}" data-a="sortwin"><span id="sort-search" data-a="search">${ic('mag', 12)}</span><input id="sort-q" value="${esc(q)}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Search series"><span id="sort-close" data-a="unsearch">${ic('x', 12)}</span>
             <span class="sk">Filter:</span><span class="sv">${SHORT[L.filter] || 'All'}</span><span class="sk">• Sort:</span><span class="sv">${dirMark}${SHORT[srt[0]]}</span><span class="sk">• View:</span><span class="sv">${esc((VIEWS.find(x => x[0] === L.view) || VIEWS[0])[1])}</span></div></div>` : ''}</div>
-        <div class="page" style="${tab === 'main' || tab === 'stats' ? '' : 'padding-top:calc(env(safe-area-inset-top) + 54px)'}">${body}</div>
+        <div class="page" style="padding-top:calc(env(safe-area-inset-top) + ${third ? 131 : 99}px)">${body}</div>
         ${tab === 'main' ? '<div class="fix-foot"><div class="gt-foot"><div class="gt-add" data-a="add">+ Add New</div></div></div>' : ''}`;
     const qi = $('sort-q'); if (qi) { qi.oninput = () => { clearTimeout(qi.t); qi.t = setTimeout(() => { q = qi.value; const p = qi.selectionStart; renderMain(); const n = $('sort-q'); n.focus(); n.setSelectionRange(p, p); }, 200); };
         qi.onkeydown = e => { if (e.key === 'Enter') qi.blur(); }; }
     if (tab === 'settings') wireSettings(); if (tab === 'data') wireData();
+    if (film) mFill();
     const slot = $('fieldslot'); if (slot) mountField(slot, libList(), Math.min(innerWidth, 680) - 8);
     drawZoom(big && DB.shows.find(x => x.id === big)); drawNextBox(false);
     app.querySelectorAll('.nest-card').forEach(swipe);
@@ -1278,13 +1319,255 @@ function renderBuild(S) {
 const renumber = S => S.seasons.forEach(s => s.eps.forEach((e, k) => { if (!S.trakt) e.n = k + 1; }));
 const moveIn = (arr, i, d) => { const j = i + d; if (i < 0 || j < 0 || j >= arr.length) return false; [arr[i], arr[j]] = [arr[j], arr[i]]; return true; };
 
+// ===== MOVIES (Trakt films) =====
+// films: { id, trakt, slug, t, y, rel (release day, YYYY-MM-DD), rt (minutes), w, wa (when watched), plays, added }
+// groups: { id, kind: 'fr' (franchise, kept in release order) | 'list' (playlist, your order), name, color, films: [film ids], tl (Trakt list id) }
+DB.movies = DB.movies || []; DB.mgroups = DB.mgroups || [];
+const MV = id => DB.movies.find(m => m.id === id);
+const mOut = m => m.rel ? Date.parse(m.rel + 'T12:00') <= Date.now() : !(m.y && m.y > new Date().getFullYear());
+const sortT = t => String(t || '').replace(/^(the|a|an)\s+/i, '');
+const relKey = m => m.rel || (m.y ? m.y + '-12-31' : '9999');
+const grpFilms = G => { const f = G.films.map(MV).filter(Boolean); return G.kind === 'fr' ? f.sort((a, b) => relKey(a).localeCompare(relKey(b))) : f; };
+const inFranchise = () => new Set(DB.mgroups.filter(G => G.kind === 'fr').flatMap(G => G.films));
+const mDay = rel => new Date(rel + 'T12:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+// a Trakt movie into the library (or the one already there, brought up to date)
+function mAdd(mv, w, wa) {
+    let m = DB.movies.find(x => x.trakt === mv.ids.trakt);
+    if (!m) { m = { id: uid(), trakt: mv.ids.trakt, slug: mv.ids.slug, t: mv.title, y: mv.year || null, rel: mv.released || null, rt: mv.runtime || null, w: 0, added: Date.now() }; DB.movies.push(m); }
+    else { if (mv.released) m.rel = mv.released; if (mv.runtime) m.rt = mv.runtime; if (mv.title) m.t = mv.title; }
+    if (w) { m.w = 1; if (wa) m.wa = wa; }
+    return m;
+}
+function mWatch(m, w) { m.w = w ? 1 : 0; if (w) m.wa = new Date().toISOString(); else delete m.wa; save(); T.sendMovie(m, w); }
+
+// ----- drawing: a franchise or playlist is the series map with every film a node in the inner ring; a lone film is a disc -----
+function mView(G) {
+    const f = grpFilms(G), n = f.length, w = f.filter(m => m.w).length;
+    const v = { name: G.name, kind: G.kind, flat: true, seasons: [n], w: [f.map(m => !!m.w)], u: [f.map(m => !mOut(m))] };
+    v.sub = G.kind === 'list' ? (w < n || !n ? `•PLAYLIST · ${w} OF ${n}•` : '•PLAYLIST · COMPLETE•') : w < n || !n ? `•${w} OF ${n} FILM${n === 1 ? '' : 'S'}•` : undefined;
+    return v;
+}
+function mRings(raw, size, col, dashed, inner) {      // the double ring, nothing inside
+    const W = raw ? 416 : size, SZ = W - 16, C = SZ / 2, RW = raw ? 9 : 5, FS = raw ? 30 : 17, BAND = FS * 1.5, RO = C - RW / 2 - 1, RI = RO - RW - BAND;
+    return { W, SZ, C, RW, FS, RO, RI, g: `<circle cx="${C}" cy="${C}" r="${RO}" fill="none" stroke="${col}" stroke-width="${RW}" ${dashed ? `stroke-dasharray="${(RW * 1.6).toFixed(1)} ${(RW * 1.1).toFixed(1)}"` : ''}/><circle cx="${C}" cy="${C}" r="${RI}" fill="none" stroke="${inner || col}" stroke-width="${RW}"/>` };
+}
+function drawGroup(G, raw, size) {
+    if (!G.films.some(MV)) { const r = mRings(raw, size, 'rgba(255,255,255,.16)', G.kind === 'list');
+        const g = r.g + bandText(r.C, r.C, (r.RI + r.RO) / 2, G.name.toUpperCase(), G.kind === 'list' ? '•PLAYLIST · EMPTY•' : '•NO FILMS YET•', r.FS, '#fff', 'rgba(255,255,255,.8)');
+        return raw ? { g, SZ: r.SZ } : `<svg viewBox="0 0 ${r.SZ} ${r.SZ}">${g}</svg>`; }
+    if (raw) return drawShow(mView(G), 0, true);
+    const d = drawShow(mView(G), 0, true); return `<svg viewBox="0 0 ${d.SZ} ${d.SZ}">${d.g}</svg>`;
+}
+function drawFilm(m, raw, size) {
+    const out = mOut(m), r = mRings(raw, size, m.w ? 'var(--gold)' : 'rgba(255,255,255,.16)'), { C, RW, FS, RO, RI } = r, DR = RI - RW * 2.2;
+    let g = r.g + (!out ? `<circle cx="${C}" cy="${C}" r="${DR * .84}" fill="none" stroke="rgba(255,255,255,.34)" stroke-width="${RW * .9}"/>` : `<circle cx="${C}" cy="${C}" r="${DR}" fill="${m.w ? 'var(--gold)' : 'var(--later)'}"/>`);
+    if (out) for (let k = 0; k < 16; k++) { const a = UP + k * TAU / 16, rr = DR * .86, x = C + rr * Math.cos(a), y = C + rr * Math.sin(a), s = DR * .09;      // sprocket holes: it reads as film
+        g += `<rect x="${(x - s / 2).toFixed(1)}" y="${(y - s / 2).toFixed(1)}" width="${s.toFixed(1)}" height="${s.toFixed(1)}" rx="${(s * .22).toFixed(1)}" fill="${m.w ? 'rgba(0,0,0,.35)' : 'rgba(255,255,255,.12)'}" transform="rotate(${(a * 180 / Math.PI + 90).toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)})"/>`; }
+    g += `<text x="${C}" y="${C}" dy=".36em" text-anchor="middle" font-size="${(DR * .5).toFixed(1)}" font-weight="900" fill="${m.w ? '#000' : out ? '#fff' : 'rgba(255,255,255,.55)'}">${m.y || '—'}</text>`;
+    g += bandText(C, C, (RI + RO) / 2, String(m.t).toUpperCase(), !out ? (m.rel ? `•COMING ${new Date(m.rel + 'T12:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' }).toUpperCase()}•` : '•COMING SOON•') : m.w ? '•WATCHED•' : '•FILM•', FS, m.w ? 'var(--gold)' : '#fff', m.w ? 'var(--gold)' : 'rgba(255,255,255,.8)');
+    return raw ? { g, SZ: r.SZ } : `<svg viewBox="0 0 ${r.SZ} ${r.SZ}">${g}</svg>`;
+}
+// each cluster drawn once until something in it changes
+const MDRAWN = new Map();
+const mSig = key => { const [k, id] = key.split(':');
+    if (k === 's') { const m = MV(id); return m ? [m.t, m.w, mOut(m), m.y].join('|') : ''; }
+    const G = DB.mgroups.find(x => x.id === id); return G ? G.name + '|' + G.kind + '|' + grpFilms(G).map(m => m.id + (m.w ? 1 : 0) + (mOut(m) ? 1 : 0)).join(',') : ''; };
+const mDraw = key => { const [k, id] = key.split(':'); return k === 's' ? drawFilm(MV(id), true) : drawGroup(DB.mgroups.find(x => x.id === id), true); };
+const mReady = key => { const c = MDRAWN.get(key); return c && c.sig === mSig(key) ? c.d : null; };
+const M_EMPTY = { SZ: 400, g: '<circle cx="200" cy="200" r="194.5" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="9"/><circle cx="200" cy="200" r="140.5" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="9"/>' };
+function mField(keys, width) {      // a honeycomb, every cluster the same size
+    if (!keys.length) return '';
+    const cols = Math.max(2, Math.round(width / 140)), GAP = 4, r = (width - GAP * (cols - 1)) / (2 * cols), step = 2 * r + GAP, rowH = step * Math.sqrt(3) / 2, pos = [];
+    for (let i = 0, row = 0; i < keys.length; row++) { const sh = row % 2, n = sh ? cols - 1 : cols; for (let k = 0; k < n && i < keys.length; k++, i++) pos.push([(sh ? step / 2 : 0) + k * step, row * rowH]); }
+    const H = Math.max(...pos.map(p => p[1])) + 2 * r;
+    return `<div class="mfield" style="height:${H.toFixed(0)}px">${keys.map((key, i) => { const d = mReady(key);
+        return `<div class="mcl" data-mo="${key}" ${d ? '' : 'data-mfill="1"'} style="width:${(2 * r).toFixed(1)}px;height:${(2 * r).toFixed(1)}px;transform:translate(${pos[i][0].toFixed(1)}px,${pos[i][1].toFixed(1)}px)">${svgOf((d || M_EMPTY).g, (d || M_EMPTY).SZ)}</div>`; }).join('')}</div>`;
+}
+let mFillRun = 0;
+function mFill() { const run = ++mFillRun;      // the page shows at once; the clusters are drawn a few at a time after
+    const step = () => { if (run !== mFillRun) return; const todo = [...document.querySelectorAll('.mcl[data-mfill]')]; if (!todo.length) return; const t0 = performance.now();
+        for (const el of todo) { const key = el.dataset.mo, d = mDraw(key); el.removeAttribute('data-mfill'); if (!d) continue; MDRAWN.set(key, { sig: mSig(key), d }); el.innerHTML = svgOf(d.g, d.SZ); if (performance.now() - t0 > 12) break; }
+        setTimeout(step, 0); };
+    setTimeout(step, 30); }
+const MSECS = [['all', 'All', 'var(--color-1)'], ['fr', 'Franchises', 'var(--color-5)'], ['films', 'Films', 'var(--color-4)'], ['lists', 'Playlists', 'var(--color-2)']];
+function moviesPage() {
+    if (!DB.movies.length && !DB.mgroups.length) return '<div class="empty">NO FILMS YET — TAP ADD NEW</div>';
+    const sec = DB.settings.msec || 'all', W = Math.min(innerWidth, 680) - 8, inF = inFranchise();
+    const fr = DB.mgroups.filter(G => G.kind === 'fr').sort((a, b) => sortT(a.name).localeCompare(sortT(b.name)));
+    const ls = DB.mgroups.filter(G => G.kind === 'list');
+    const films = DB.movies.filter(m => !inF.has(m.id)).sort((a, b) => sortT(a.t).localeCompare(sortT(b.t)));
+    const part = (title, keys, none) => `<div class="dv">${title}</div>${keys.length ? mField(keys, W) : `<div class="empty">${none}</div>`}`;
+    let h = '';
+    if (sec === 'all' || sec === 'fr') h += part('Franchises · ' + fr.length, fr.map(G => 'g:' + G.id), 'NO FRANCHISES YET — ADD NEW › FRANCHISE');
+    if (sec === 'all' || sec === 'films') h += part('Films · ' + films.length, films.map(m => 's:' + m.id), DB.movies.length ? 'EVERY FILM IS IN A FRANCHISE' : 'NO FILMS YET — ADD NEW › TRAKT');
+    if (sec === 'all' || sec === 'lists') h += part('Playlists · ' + ls.length, ls.map(G => 'g:' + G.id), 'NO PLAYLISTS YET — ADD NEW › PLAYLIST');
+    return h;
+}
+function moviesSoon() {
+    const soon = DB.movies.filter(m => !mOut(m)).sort((a, b) => relKey(a).localeCompare(relKey(b)));
+    if (!soon.length) return '<div class="empty">NO FILMS COMING UP</div>';
+    return `<div class="dv">Coming out</div>` + soon.map(m => `<div class="fm u" data-mo="s:${m.id}"><div class="n"></div><div class="t">${esc(m.t)}</div><div class="y">${m.rel ? esc(mDay(m.rel)) : m.y || 'TBA'}</div></div>`).join('');
+}
+function moviesStats() {
+    if (!DB.movies.length) return '<div class="empty">NO FILMS YET — ADD SOME TO SEE STATS</div>';
+    const n0 = x => Number(x).toLocaleString(), out = DB.movies.filter(mOut), w = DB.movies.filter(m => m.w), mins = w.reduce((a, m) => a + (m.rt || 0), 0);
+    const left = out.filter(m => !m.w), leftMin = left.reduce((a, m) => a + (m.rt || 0), 0), hm = t => t >= 60 ? Math.floor(t / 60) + 'h ' + (t % 60) + 'm' : t + 'm';
+    const fr = DB.mgroups.filter(G => G.kind === 'fr'), ls = DB.mgroups.filter(G => G.kind === 'list'), full = G => { const f = grpFilms(G); return f.length && f.every(m => m.w); };
+    const dec = {}; w.forEach(m => { if (m.y) { const d = Math.floor(m.y / 10) * 10; dec[d] = (dec[d] || 0) + 1; } }); const topDec = Object.entries(dec).sort((a, b) => b[1] - a[1])[0];
+    const yr = new Date().getFullYear(), thisYear = w.filter(m => m.wa && new Date(m.wa).getFullYear() === yr).length;
+    const rew = DB.movies.filter(m => (m.plays || 0) > 1).sort((a, b) => b.plays - a.plays)[0];
+    const tile = (v, l) => `<div class="mst"><b>${v}</b><small>${l}</small></div>`;
+    return `<div class="dv">Films</div><div class="msts">${tile(n0(DB.movies.length), 'In your library')}${tile(n0(w.length), 'Watched')}${tile(n0(left.length), 'Out, not watched')}${tile(n0(DB.movies.length - out.length), 'Not out yet')}
+        ${tile(hm(mins), 'Time watched')}${tile(hm(leftMin), 'Time left to watch')}${tile(n0(thisYear), 'Watched in ' + yr)}${tile(topDec ? topDec[0] + 's' : '—', 'Decade you watch most')}</div>
+        <div class="dv">Franchises and playlists</div><div class="msts">${tile(fr.filter(full).length + ' / ' + fr.length, 'Franchises complete')}${tile(ls.filter(full).length + ' / ' + ls.length, 'Playlists complete')}
+        ${tile(rew ? esc(rew.t) : '—', rew ? 'Most rewatched · ' + rew.plays + ' plays' : 'Most rewatched')}${tile(w.length && out.length ? Math.round(w.length / out.length * 100) + '%' : '—', 'Of films out, watched')}</div>`;
+}
+
+// ----- an open franchise, playlist or film -----
+let mo = null;      // { key, edit, term, found, msg }
+function openMo(key) { mo = { key, edit: false, term: '', found: [], msg: '' }; win.className = 'win sp mwin on'; win.onclick = moClick; drawMo(); }
+function drawMo(keepScroll) {
+    const b = win.querySelector('.body'), sc = keepScroll && b ? b.scrollTop : 0;
+    const [k, id] = mo.key.split(':'), size = Math.min(innerWidth - 8, 440);
+    let head = '', body = '';
+    if (k === 's') { const m = MV(id); if (!m) { closeWin(); return render(); } head = m.t;
+        const out = mOut(m), groups = DB.mgroups.filter(G => G.films.includes(m.id));
+        body = `<div class="big">${drawFilm(m, false, size)}</div>
+            <div class="nx"><div class="nl"><div class="k">${m.y || ''}${m.rt ? ' · ' + m.rt + ' min' : ''}${out ? '' : ' · Coming ' + (m.rel ? mDay(m.rel) : 'soon')}${m.w && m.wa ? ' · Watched ' + new Date(m.wa).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : ''}</div><div class="t">${esc(m.t)}</div></div>
+                <div class="btn nb ${out ? '' : 'off'}" data-mw="${m.id}">${m.w ? 'Unwatch' : 'Watched'}</div></div>
+            <div class="dv">In franchises and playlists</div>
+            ${DB.mgroups.length ? DB.mgroups.map(G => `<div class="fm in ${G.films.includes(m.id) ? 'w' : ''}" data-min="${G.id}"><div class="n" style="${G.films.includes(m.id) ? `background:var(--${G.color})` : ''}">${G.films.includes(m.id) ? '✓' : '+'}</div><div class="t">${esc(G.name)}</div><div class="y">${G.kind === 'fr' ? 'Franchise' : 'Playlist'}</div></div>`).join('')
+                : '<div class="note">Make a franchise or playlist in Add New, then add this film to it here.</div>'}
+            ${groups.length ? '' : ''}<div class="dv">Film</div><div class="btn ${sure === 'mdel:' + m.id ? 'red' : ''}" data-mx="delfilm">${sure === 'mdel:' + m.id ? 'Sure? Remove from your library' : 'Remove from your library'}</div>`;
+    } else { const G = DB.mgroups.find(x => x.id === id); if (!G) { closeWin(); return render(); } head = G.name;
+        const f = grpFilms(G);
+        if (!mo.edit) { const next = f.find(m => !m.w && mOut(m));
+            body = `<div class="big">${drawGroup(G, false, size)}</div>
+                ${!f.length ? '' : next ? `<div class="nx"><div class="nl"><div class="k">Up next · ${f.indexOf(next) + 1} of ${f.length}</div><div class="t">${esc(next.t)}</div></div><div class="btn nb" data-mw="${next.id}">Watched</div></div>`
+                    : `<div class="nx"><div class="nl"><div class="k">${f.some(m => !m.w) ? 'Caught up' : 'Complete'}</div><div class="t">${f.some(m => !m.w) ? 'The next one isn\'t out yet' : 'Every film watched'}</div></div></div>`}
+                <div class="dv">${G.kind === 'fr' ? 'Films · release order' : 'Films · your order'}</div>
+                ${f.length ? f.map((m, i) => { const out = mOut(m); return `<div class="fm ${m.w ? 'w' : ''} ${out ? '' : 'u'}" ${out ? `data-mw="${m.id}"` : ''}><div class="n">${i + 1}</div><div class="t">${esc(m.t)}</div>${out ? '' : '<span class="tag">Coming</span>'}<div class="y">${m.y || ''}</div></div>`; }).join('')
+                    : '<div class="note">No films yet. Tap Edit to add some.</div>'}
+                <div class="brow"><div class="btn" data-mx="edit">Edit</div></div>`;
+        } else {
+            const have = new Set(G.films), lib = mo.term.trim() ? DB.movies.filter(m => !have.has(m.id) && m.t.toLowerCase().includes(mo.term.trim().toLowerCase())).slice(0, 20) : [];
+            body = `<div class="dv">Name</div><input class="fld" id="mgn" value="${esc(G.name)}">
+                <div class="dv">Colors</div><div class="cols">${COLORS.map(c => `<div class="${c === G.color ? 'on' : ''}" data-mcol="${c}" style="${cv(c)}"><i></i></div>`).join('')}</div>
+                <div class="dv">Films${G.kind === 'fr' ? ' · kept in release order' : ''}</div>
+                ${f.length ? f.map((m, i) => `<div class="fm ed"><div class="n">${i + 1}</div><div class="t">${esc(m.t)}</div><div class="y">${m.y || ''}</div>${G.kind === 'list' ? `<div class="ib" data-mup="${i}">▲</div><div class="ib" data-mdn="${i}">▼</div>` : ''}<div class="ib x" data-mrm="${m.id}">✕</div></div>`).join('') : '<div class="note">No films yet.</div>'}
+                <div class="dv">Add films</div><input class="fld" id="mfs" placeholder="Search your films or Trakt..." value="${esc(mo.term)}" autocomplete="off">
+                ${lib.map(m => `<div class="fm in" data-madd="${m.id}"><div class="n">+</div><div class="t">${esc(m.t)}</div><div class="y">${m.y || ''}</div></div>`).join('')}
+                ${mo.term.trim() ? `${T.ok() ? `<div class="btn" data-mx="tsearch">${mo.busy ? 'Searching…' : 'Search Trakt for “' + esc(mo.term.trim()) + '”'}</div>` : ''}
+                    ${mo.found.map((x, i) => { const own = DB.movies.find(m => m.trakt === x.movie.ids.trakt), there = own && have.has(own.id);
+                        return there ? '' : `<div class="fm in" data-mtadd="${i}"><div class="n">+</div><div class="t">${esc(x.movie.title)}</div><div class="y">${x.movie.year || ''}</div></div>`; }).join('')}
+                    ${mo.msg ? `<div class="note">${esc(mo.msg)}</div>` : ''}` : ''}
+                <div class="dv">${G.kind === 'fr' ? 'Franchise' : 'Playlist'}</div><div class="btn ${sure === 'gdel:' + G.id ? 'red' : ''}" data-mx="delgroup">${sure === 'gdel:' + G.id ? 'Sure? Delete it (its films stay)' : 'Delete ' + (G.kind === 'fr' ? 'franchise' : 'playlist')}</div>
+                <div class="brow"><div class="btn" data-mx="done">Done</div></div>`;
+        }
+    }
+    win.innerHTML = `<div class="sh-head"><div class="bk" data-x="back">Back</div><h2><span>${esc(head)}</span></h2></div><div class="body">${body}</div>`;
+    if (mo.edit) { const n = $('mgn'); if (n) n.oninput = () => { const G = DB.mgroups.find(x => x.id === id); G.name = n.value || 'Untitled'; save(); win.querySelector('.sh-head h2 span').textContent = G.name; };
+        const s = $('mfs'); if (s) { s.oninput = () => { clearTimeout(s.t); s.t = setTimeout(() => { mo.term = s.value; mo.found = []; mo.msg = ''; const p = s.selectionStart; drawMo(true); const x = $('mfs'); x.focus(); x.setSelectionRange(p, p); }, 250); };
+            s.onkeydown = e => { if (e.key === 'Enter') { mo.term = s.value; moTrakt(); } }; } }
+    // the nodes on the big map can be tapped too
+    if (k !== 's' && !mo.edit) { const G = DB.mgroups.find(x => x.id === id), f = grpFilms(G);
+        win.querySelectorAll('.big .ep').forEach(el => { const m = f[+el.dataset.e]; if (m && mOut(m)) el.dataset.mw = m.id; }); }
+    const nb = win.querySelector('.body'); if (nb && sc) nb.scrollTop = sc;
+}
+async function moTrakt() { if (!T.ok() || !mo.term.trim() || mo.busy) return; mo.busy = true; drawMo(true);
+    try { mo.found = (await T.req('/search/movie?extended=full&limit=20&query=' + encodeURIComponent(mo.term.trim()))) || []; mo.msg = mo.found.length ? '' : 'Trakt found nothing for that.'; }
+    catch (e) { mo.msg = e.message; }
+    mo.busy = false; drawMo(true); }
+function moClick(ev) {
+    const el = ev.target.closest('[data-x],[data-mw],[data-mx],[data-min],[data-mcol],[data-mup],[data-mdn],[data-mrm],[data-madd],[data-mtadd]'); if (!el) return;
+    const d = el.dataset, [k, id] = mo.key.split(':'), G = k === 'g' ? DB.mgroups.find(x => x.id === id) : null;
+    if (!(d.mx === 'delfilm' || d.mx === 'delgroup')) sure = null;
+    if (d.x === 'back') { if (mo.edit) { mo.edit = false; return drawMo(); } closeWin(); mo = null; return render(); }
+    if (d.mw) { const m = MV(d.mw); if (m) mWatch(m, !m.w); return drawMo(true); }
+    if (d.min) { const g = DB.mgroups.find(x => x.id === d.min), m = MV(id); if (!g || !m) return; const i = g.films.indexOf(m.id); i >= 0 ? g.films.splice(i, 1) : g.films.push(m.id); save(); return drawMo(true); }
+    if (d.mx === 'edit') { mo.edit = true; return drawMo(); }
+    if (d.mx === 'done') { mo.edit = false; return drawMo(); }
+    if (d.mx === 'tsearch') return moTrakt();
+    if (d.mx === 'delfilm') { if (sure !== 'mdel:' + id) { sure = 'mdel:' + id; return drawMo(true); } sure = null;
+        DB.movies = DB.movies.filter(m => m.id !== id); DB.mgroups.forEach(g => { g.films = g.films.filter(x => x !== id); }); save(); closeWin(); mo = null; return render(); }
+    if (!G) return;
+    if (d.mx === 'delgroup') { if (sure !== 'gdel:' + G.id) { sure = 'gdel:' + G.id; return drawMo(true); } sure = null; DB.mgroups = DB.mgroups.filter(x => x !== G); save(); closeWin(); mo = null; return render(); }
+    if (d.mcol) { G.color = d.mcol; save(); return drawMo(true); }
+    if (d.mup !== undefined || d.mdn !== undefined) { const i = +(d.mup ?? d.mdn), j = i + (d.mup !== undefined ? -1 : 1); const f = grpFilms(G).map(m => m.id); if (j < 0 || j >= f.length) return; [f[i], f[j]] = [f[j], f[i]]; G.films = f; save(); return drawMo(true); }
+    if (d.mrm) { G.films = G.films.filter(x => x !== d.mrm); save(); return drawMo(true); }
+    if (d.madd) { if (!G.films.includes(d.madd)) G.films.push(d.madd); save(); return drawMo(true); }
+    if (d.mtadd !== undefined) { const x = mo.found[+d.mtadd]; if (!x) return; const m = mAdd(x.movie); if (!G.films.includes(m.id)) G.films.push(m.id); save(); return drawMo(true); }
+}
+
+// ----- Add New for films: Trakt search, a new franchise or playlist, or bring films in from Trakt -----
+let madd = null;
+function openMovieAdd() { madd = { tab: T.ok() ? 'trakt' : 'franchise', term: '', found: [], pick: new Set(), msg: '', name: '', color: COLORS[DB.mgroups.length % COLORS.length] }; win.className = 'win on'; win.onclick = maddClick; drawMovieAdd(); }
+function drawMovieAdd() {
+    const t = madd.tab; let body = '', ok = false, label = 'Add';
+    if (t === 'trakt') { ok = madd.pick.size > 0; label = madd.busy ? 'Adding…' : madd.pick.size ? 'Add ' + madd.pick.size + ' film' + (madd.pick.size === 1 ? '' : 's') : 'Add';
+        body = T.ok() ? `<div class="dv">Search Trakt</div><input class="fld" id="mts" placeholder="Film title..." value="${esc(madd.term)}" autocomplete="off">
+            <div class="dv">Pick films</div>${madd.found.length ? madd.found.map((x, k) => { const own = DB.movies.some(m => m.trakt === x.movie.ids.trakt);
+                return `<div class="tpl ${madd.pick.has(k) ? 'on' : ''} ${own ? 'own' : ''}" ${own ? '' : `data-mpick="${k}"`}><b>${esc(x.movie.title)}</b><small>${x.movie.year || 'Year unknown'}${x.movie.runtime ? ' · ' + x.movie.runtime + ' min' : ''}${own ? ' · IN YOUR FILMS' : ''}</small></div>`; }).join('')
+                : `<div class="note">${esc(madd.msg || 'Type a title and search. Tap as many films as you like, then Add.')}</div>`}`
+            : `<div class="note" style="margin-top:14px">To look films up on Trakt, add your Trakt Client ID in <b>Settings</b>.</div>`; }
+    else if (t === 'franchise' || t === 'playlist') { ok = !!madd.name.trim(); label = 'Create';
+        body = `<div class="dv">${t === 'franchise' ? 'Franchise name' : 'Playlist name'}</div><input class="fld" id="mgn0" placeholder="${t === 'franchise' ? 'Star Trek, Alien, ...' : 'Halloween marathon, ...'}" value="${esc(madd.name)}">
+            <div class="dv">Colors</div><div class="cols">${COLORS.map(c => `<div class="${c === madd.color ? 'on' : ''}" data-col="${c}" style="${cv(c)}"><i></i></div>`).join('')}</div>
+            <div class="note">${t === 'franchise' ? 'A franchise keeps its films in release order. Its films leave the Films section and show as nodes in its ring.' : 'A playlist keeps films in your order. Its films stay in Films too.'} Create opens it, where you add films.</div>`; }
+    else body = T.on() ? `<div class="dv">From Trakt</div>
+            <div class="btn" data-mi="watched">${madd.busy === 'watched' ? 'Bringing in…' : 'Watched films'}</div><div class="note">Every film you've watched on Trakt, marked watched here.</div>
+            <div class="btn" data-mi="watchlist">${madd.busy === 'watchlist' ? 'Bringing in…' : 'Watchlist as a playlist'}</div><div class="note">The films on your Trakt watchlist, as a playlist named Watchlist.</div>
+            <div class="btn" data-mi="lists">${madd.busy === 'lists' ? 'Bringing in…' : 'Your lists as playlists'}</div><div class="note">Each of your Trakt lists that has films becomes a playlist. Bringing them in again updates them.</div>
+            ${madd.msg ? `<div class="note">${esc(madd.msg)}</div>` : ''}`
+        : `<div class="note" style="margin-top:14px">Sign in to Trakt in <b>Settings</b> to bring in your watched films, watchlist and lists.</div>`;
+    win.innerHTML = `<div class="fix-top">${topTabs(t, [['trakt', 'Trakt', 'var(--color-5)'], ['franchise', 'Franchise', 'var(--color-5)'], ['playlist', 'Playlist', 'var(--color-5)'], ['import', 'Import', 'var(--color-5)']])}</div>
+        <div class="body">${body}</div>
+        <div class="gt-foot"><div class="gt-add red" data-x="cancel">${t === 'import' ? 'Close' : 'Cancel'}</div>${t === 'import' ? '' : `<div class="gt-add ${ok && !madd.busy ? '' : 'off'}" data-x="create">${label}</div>`}</div>`;
+    const s = $('mts'); if (s) { s.oninput = () => { madd.term = s.value; clearTimeout(s.t); s.t = setTimeout(maddSearch, 450); }; s.onkeydown = e => { if (e.key === 'Enter') { clearTimeout(s.t); maddSearch(); s.blur(); } }; }
+    const n = $('mgn0'); if (n) n.oninput = () => { madd.name = n.value; win.querySelector('[data-x=create]').classList.toggle('off', !madd.name.trim()); };
+}
+async function maddSearch() { const term = madd.term.trim(); if (!term) { madd.found = []; madd.pick.clear(); return drawMovieAdd(); }
+    try { const r = await T.req('/search/movie?extended=full&limit=20&query=' + encodeURIComponent(term)); if (!win.classList.contains('on') || madd.tab !== 'trakt' || madd.term.trim() !== term) return;
+        madd.found = r || []; madd.pick.clear(); madd.msg = madd.found.length ? '' : 'Trakt found nothing for that.'; }
+    catch (e) { madd.msg = e.message; }
+    const s = $('mts'), p = s ? s.selectionStart : 0, f = document.activeElement === s; drawMovieAdd(); if (f) { const x = $('mts'); x.focus(); x.setSelectionRange(p, p); } }
+async function maddClick(ev) {
+    const el = ev.target.closest('[data-tab],[data-x],[data-mpick],[data-col],[data-mi]'); if (!el) return; const d = el.dataset;
+    if (d.tab) { madd.tab = d.tab; madd.msg = ''; return drawMovieAdd(); }
+    if (d.x === 'cancel') { closeWin(); return render(); }
+    if (d.mpick !== undefined) { const k = +d.mpick; madd.pick.has(k) ? madd.pick.delete(k) : madd.pick.add(k); return drawMovieAdd(); }
+    if (d.col) { madd.color = d.col; return drawMovieAdd(); }
+    if (d.x === 'create') {
+        if (madd.tab === 'trakt') { const n = madd.pick.size; [...madd.pick].forEach(k => mAdd(madd.found[k].movie)); save(); closeWin(); DB.settings.msec = 'films'; save(); render(); return toast('Added ' + n + ' film' + (n === 1 ? '' : 's')); }
+        const name = madd.name.trim(); if (!name) return;
+        const G = { id: uid(), kind: madd.tab === 'franchise' ? 'fr' : 'list', name, color: madd.color, films: [] }; DB.mgroups.push(G); save(); closeWin(); render(); openMo('g:' + G.id); mo.edit = true; return drawMo();
+    }
+    if (d.mi && !madd.busy) { madd.busy = d.mi; madd.msg = ''; drawMovieAdd();
+        try { madd.msg = await mImport(d.mi); } catch (e) { madd.msg = e.message; }
+        madd.busy = false; save(); if (win.classList.contains('on')) drawMovieAdd(); }
+}
+async function mImport(what) {
+    if (what === 'watched') { const r = await T.req('/sync/watched/movies?extended=full', { auth: true }) || []; let n = 0;
+        r.forEach(x => { if (!x.movie || !x.movie.ids) return; const m = mAdd(x.movie, 1, x.last_watched_at); m.plays = x.plays || 1; n++; });
+        return 'Brought in ' + n + ' watched film' + (n === 1 ? '' : 's') + '.'; }
+    const toList = (tl, name, items) => { let G = DB.mgroups.find(g => g.tl === tl); if (!G) { G = { id: uid(), kind: 'list', name, color: COLORS[DB.mgroups.length % COLORS.length], films: [], tl }; DB.mgroups.push(G); }
+        G.name = name; G.films = items.filter(x => x.movie && x.movie.ids).map(x => mAdd(x.movie).id); return G.films.length; };
+    if (what === 'watchlist') { const r = await T.all('/sync/watchlist/movies?extended=full', { auth: true }); const n = toList('watchlist', 'Watchlist', r); return 'Watchlist: ' + n + ' film' + (n === 1 ? '' : 's') + '.'; }
+    const lists = await T.req('/users/me/lists', { auth: true }) || []; let made = 0, films = 0;
+    for (const L of lists) { const items = await T.all('/users/me/lists/' + L.ids.trakt + '/items/movie?extended=full', { auth: true }); if (!items.length) continue; films += toList(L.ids.trakt, L.name, items); made++; }
+    return made ? made + ' playlist' + (made === 1 ? '' : 's') + ' with ' + films + ' films.' : 'None of your Trakt lists have films.';
+}
+
 // ===== TAPS =====
 document.addEventListener('click', ev => {
     if (ev.target.closest('#win')) return;
-    const el = ev.target.closest('#sort-search,#sort-close') || ev.target.closest('[data-a],[data-tab],[data-stab],[data-open],[data-mv],[data-season],[data-ep],[data-sall],[data-smv],[data-sdel],[data-emv],[data-edel],[data-eadd],.sz,.ep[data-s]'); if (!el) return;
+    const el = ev.target.closest('#sort-search,#sort-close') || ev.target.closest('[data-a],[data-kind],[data-msec],[data-mo],[data-tab],[data-stab],[data-open],[data-mv],[data-season],[data-ep],[data-sall],[data-smv],[data-sdel],[data-emv],[data-edel],[data-eadd],.sz,.ep[data-s]'); if (!el) return;
     const d = el.dataset, a = d.a, S = DB.shows.find(x => x.id === (screen.name === 'series' ? screen.id : big));
     if (!(d.sdel !== undefined || d.edel !== undefined || a === 'del')) sure = null;
     // main window
+    if (d.kind) { DB.settings.kind = d.kind; save(); window.scrollTo(0, 0); return render(); }
+    if (d.msec) { DB.settings.msec = d.msec; save(); window.scrollTo(0, 0); return render(); }
+    if (d.mo) return openMo(d.mo);
     if (d.stab) { DB.settings.stab = d.stab; save(); window.scrollTo(0, 0); return render(); }
     if (d.tab) { if (screen.name === 'main') { screen.tab = d.tab; acting = null; window.scrollTo(0, 0); } else { mode = d.tab; zoom = null; } return render(); }
     if (d.open) { if (acting) { acting = null; return render(); } if (screen.name === 'main' && LIB().view === 'clusters' && el.classList.contains('cl')) return growCluster(d.open); return go({ name: 'series', id: d.open }); }
@@ -1292,7 +1575,7 @@ document.addEventListener('click', ev => {
     if (a === 'search') { ev.stopPropagation(); searching = true; render(); const n = $('sort-q'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); window.scrollTo(0, 0); return; }
     if (a === 'unsearch') { searching = false; q = ''; return render(); }
     if (a === 'sortwin') { if (searching) { $('sort-q').focus(); return; } return openSortWin(); }
-    if (a === 'add') return openAdd();
+    if (a === 'add') return DB.settings.kind === 'movies' ? openMovieAdd() : openAdd();
     if (a === 'cancel') { acting = null; return render(); }
     if (a === 'edit') { const id = acting; return go({ name: 'series', id, build: true }); }
     if (a === 'del') { const id = acting; if (sure !== 'del:' + id) { sure = 'del:' + id; return render(); }
@@ -1772,7 +2055,7 @@ function dataPage() {
 }
 function wireData() {
     const on = (x, f) => { const b = app.querySelector(`[data-x=${x}]`); if (b) b.onclick = f; };
-    on('saveb', () => { const b = new Blob([JSON.stringify({ app: 'Series Map', version: 1, saved: new Date().toISOString(), shows: DB.shows }, null, 1)], { type: 'application/json' });
+    on('saveb', () => { const b = new Blob([JSON.stringify({ app: 'Series Map', version: 1, saved: new Date().toISOString(), shows: DB.shows, movies: DB.movies, mgroups: DB.mgroups }, null, 1)], { type: 'application/json' });
         const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'series-map-backup-' + new Date().toISOString().slice(0, 10) + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); });
     on('loadb', () => $('bf').click());
     $('bf').onchange = () => loadBackup($('bf').files[0]);
@@ -1895,7 +2178,7 @@ function loadBackup(f) {
     if (!f) return; const r = new FileReader();
     r.onload = () => { try { const j = JSON.parse(r.result); if (!Array.isArray(j.shows)) throw 0;
             if (!confirm('Replace your ' + DB.shows.length + ' series with the ' + j.shows.length + ' in this backup?')) return;
-            DB.shows = j.shows; DB.shows.forEach((S, k) => { if (!S.color) S.color = COLORS[k % COLORS.length]; }); save(); toast('Loaded ' + j.shows.length + ' series'); closeWin(); go({ name: 'main', tab: 'main' }); }
+            DB.shows = j.shows; DB.shows.forEach((S, k) => { if (!S.color) S.color = COLORS[k % COLORS.length]; }); if (Array.isArray(j.movies)) { DB.movies = j.movies; DB.mgroups = j.mgroups || []; } save(); toast('Loaded ' + j.shows.length + ' series'); closeWin(); go({ name: 'main', tab: 'main' }); }
         catch (e) { toast('That file is not a Series Map backup'); } }; r.readAsText(f);
 }
 
