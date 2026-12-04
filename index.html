@@ -1380,6 +1380,7 @@ const mReady = key => { const c = MDRAWN.get(key); return c && c.sig === mSig(ke
 const M_EMPTY = { SZ: 400, g: '<circle cx="200" cy="200" r="194.5" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="9"/><circle cx="200" cy="200" r="140.5" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="9"/>' };
 function mField(keys, width) {      // a honeycomb, every cluster the same size
     if (!keys.length) return '';
+    width = Math.max(200, width || 0);
     const cols = Math.max(2, Math.round(width / 140)), GAP = 4, r = (width - GAP * (cols - 1)) / (2 * cols), step = 2 * r + GAP, rowH = step * Math.sqrt(3) / 2, pos = [];
     for (let i = 0, row = 0; i < keys.length; row++) { const sh = row % 2, n = sh ? cols - 1 : cols; for (let k = 0; k < n && i < keys.length; k++, i++) pos.push([(sh ? step / 2 : 0) + k * step, row * rowH]); }
     const H = Math.max(...pos.map(p => p[1])) + 2 * r;
@@ -1392,10 +1393,16 @@ function mFill() { const run = ++mFillRun;      // the page shows at once; the c
         for (const el of todo) { const key = el.dataset.mo, d = mDraw(key); el.removeAttribute('data-mfill'); if (!d) continue; MDRAWN.set(key, { sig: mSig(key), d }); el.innerHTML = svgOf(d.g, d.SZ); if (performance.now() - t0 > 12) break; }
         setTimeout(step, 0); };
     setTimeout(step, 30); }
+let mPageW = 0, mResizeT = 0;
+addEventListener('resize', () => { if (DB.settings.kind !== 'movies' || screen.name !== 'main' || (screen.tab || 'main') !== 'main') return;
+    clearTimeout(mResizeT); mResizeT = setTimeout(() => { const vw = document.documentElement.clientWidth || innerWidth; if (Math.abs(vw - mPageW) > 1) render(); }, 120); });
 const MSECS = [['all', 'All', 'var(--color-1)'], ['fr', 'Franchises', 'var(--color-5)'], ['films', 'Films', 'var(--color-4)'], ['lists', 'Playlists', 'var(--color-2)']];
 function moviesPage() {
     if (!DB.movies.length && !DB.mgroups.length) return '<div class="empty">NO FILMS YET — TAP ADD NEW</div>';
-    const sec = DB.settings.msec || 'all', W = Math.min(innerWidth, 680) - 8, inF = inFranchise();
+    // the page's real width: an installed app can start with no width yet (innerWidth 0), which drew every cluster
+    // at no size, piled on each other; it's drawn again once the width comes in
+    const vw = document.documentElement.clientWidth || innerWidth || 0, sec = DB.settings.msec || 'all', W = Math.min(vw >= 200 ? vw : 360, 680) - 8, inF = inFranchise();
+    mPageW = vw;
     const fr = DB.mgroups.filter(G => G.kind === 'fr').sort((a, b) => sortT(a.name).localeCompare(sortT(b.name)));
     const ls = DB.mgroups.filter(G => G.kind === 'list');
     const films = DB.movies.filter(m => !inF.has(m.id)).sort((a, b) => sortT(a.t).localeCompare(sortT(b.t)));
@@ -1431,7 +1438,7 @@ let mo = null;      // { key, edit, term, found, msg }
 function openMo(key) { mo = { key, edit: false, term: '', found: [], msg: '' }; win.className = 'win sp mwin on'; win.onclick = moClick; drawMo(); }
 function drawMo(keepScroll) {
     const b = win.querySelector('.body'), sc = keepScroll && b ? b.scrollTop : 0;
-    const [k, id] = mo.key.split(':'), size = Math.min(innerWidth - 8, 440);
+    const [k, id] = mo.key.split(':'), size = Math.max(200, Math.min((document.documentElement.clientWidth || innerWidth || 360) - 8, 440));
     let head = '', body = '';
     if (k === 's') { const m = MV(id); if (!m) { closeWin(); return render(); } head = m.t;
         const out = mOut(m), groups = DB.mgroups.filter(G => G.films.includes(m.id));
@@ -2252,6 +2259,7 @@ render();
 // series saved before air dates were kept get theirs quietly, one after another, so they're ready when opened
 (async () => { for (const S of DB.shows.slice()) if (needsDates(S)) await datesFor(S); })();
 T.finish().then(() => autoSync());
+if (!(document.documentElement.clientWidth || innerWidth)) { const w0 = () => { if (document.documentElement.clientWidth || innerWidth) render(); else requestAnimationFrame(w0); }; requestAnimationFrame(w0); }
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 window.__SM = { DB, save, render: () => render(), go };
 })();
