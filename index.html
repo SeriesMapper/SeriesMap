@@ -501,7 +501,10 @@ const { drawShow, drawSeason, bandText } = (() => {
     function pack(n) {
         if (PCACHE.has(n)) return PCACHE.get(n);
         const ringAt = (r, m, off) => Array.from({ length: m }, (_, j) => { const a = UP + off + j * TAU / m; return [r * Math.cos(a), r * Math.sin(a)]; });
-        const near = (R, P) => { let d = 1e9; R.forEach(p => P.forEach(q => { d = Math.min(d, Math.hypot(p[0] - q[0], p[1] - q[1])); })); return d; };
+        // the least distance between a dot of one evenly spaced ring and a dot of another round the same centre
+        const nearR = ([ra, ma, oa], rb, mb, ob) => { const st = TAU / ma; let d = 1e9;
+            for (let j = 0; j < mb; j++) { let dl = (((ob + j * TAU / mb - oa) % st) + st) % st; dl = Math.min(dl, st - dl);
+                d = Math.min(d, Math.sqrt(Math.max(0, ra * ra + rb * rb - 2 * ra * rb * Math.cos(dl)))); } return d; };
         let best = null;
         // one ring: as tight as it goes, but never closer in than the middle needs
         const r1 = Math.max(HOLE, n > 1 ? 1 / (2 * Math.sin(Math.PI / n)) : 0), m1 = n > 1 ? 2 * r1 * Math.sin(Math.PI / n) : 1;
@@ -511,12 +514,15 @@ const { drawShow, drawSeason, bandText } = (() => {
             const cnt = radii.map(r => Math.floor(n * r / tot)); let left = n - cnt.reduce((a, b) => a + b, 0);
             const rem = radii.map((r, k) => [n * r / tot - cnt[k], k]).sort((a, b) => b[0] - a[0]); for (let i = 0; left > 0; i++, left--) cnt[rem[i][1]]++;
             if (cnt.some(m => m < 3)) continue;
-            let md = Math.min(...cnt.map((m, k) => 2 * radii[k] * Math.sin(Math.PI / m))), pts = [];
+            // each ring is checked against the ring just inside it (the nearest one), not every dot so far: the same layout,
+            // far quicker for a big season or playlist
+            // worked out from the angles (both rings are evenly spaced round the same centre), so it stays quick for hundreds
+            let md = Math.min(...cnt.map((m, k) => 2 * radii[k] * Math.sin(Math.PI / m))), pts = [], prev = null;
             for (let k = 0; k < K; k++) {
-                let ring = ringAt(radii[k], cnt[k], 0);
-                if (k) { const alt = ringAt(radii[k], cnt[k], Math.PI / cnt[k]), g0 = near(ring, pts), g1 = near(alt, pts);
-                    if (g1 > g0 + 1e-6) ring = alt; md = Math.min(md, Math.max(g0, g1)); }
-                pts.push(...ring); }
+                let off = 0;
+                if (k) { const g0 = nearR(prev, radii[k], cnt[k], 0), g1 = nearR(prev, radii[k], cnt[k], Math.PI / cnt[k]);
+                    if (g1 > g0 + 1e-6) off = Math.PI / cnt[k]; md = Math.min(md, Math.max(g0, g1)); }
+                pts.push(...ringAt(radii[k], cnt[k], off)); prev = [radii[k], cnt[k], off]; }
             if (r0 < HOLE * md) continue;
             const score = md / (radii[K - 1] + md / 2);
             if (!best || score > best.score + 1e-9) best = { score, pts };
