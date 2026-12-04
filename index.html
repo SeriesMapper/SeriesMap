@@ -119,7 +119,7 @@
     .mcl > svg, .mwin .big svg { display: block; width: 100%; height: 100%; overflow: visible; font-family: var(--sans); }
     .mcl svg * { pointer-events: none; }
     .mwin .big { aspect-ratio: 1; width: 100%; max-width: 440px !important; }
-    .mwin .big .ep { cursor: pointer; } .mwin .big .pn { cursor: pointer; }
+    .mwin .big .ep { cursor: pointer; } .mwin .big .pn, .mwin .story .pn { cursor: pointer; } .mwin .body > .story { margin: 0 calc(-1 * var(--margin)); max-width: none; }
     .mwin .sh-head h2 { min-width: 0; padding-left: 8px; } .mwin .sh-head h2 span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .nx { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 10px 12px; background: var(--bg-3); border: 3px solid rgba(255,255,255,.16); border-radius: 26px; }
     .nx .nl { flex: 1; min-width: 0; }
@@ -1435,6 +1435,37 @@ function grpItems(G) {
         out.push({ t: 's', id: S.id, q, o: S, key: first ? first.slice(0, 10) : showStart(S), done: w === n, started: w > 0, out: s.eps.some(aired), name: S.name + ' · Season ' + (s.n || q + 1), year: first ? +first.slice(0, 4) : S.year, n, w }); }));
     return G.kind === 'fr' ? out.sort((a, b) => a.key.localeCompare(b.key)) : out;
 }
+// STORY PATH: an open franchise of more than ten as a road across the window, not in a ring, like the Joystick Journal's story
+// mode: rows across the width joined by round ends, every stop spaced evenly along it (round the ends too). The stops
+// are one size, as big as lets the whole road fit in about a screen; each is the film's or season's own coin.
+function drawStory(G, W) {
+    const it = grpItems(G), n = it.length; if (!n) return '<div class="note">Nothing in it yet. Tap Edit to add films and series.</div>';
+    // the whole road fits one screen: rows across the width with the stops on the straight runs, joined at the ends by
+    // round loops with no stops on them. The stops are all one size, as big as lets every one fit.
+    // rows are staggered: every other row sits in the gaps of the one above (one stop fewer), so the stops read as a
+    // honeycomb, not columns, and the rows can sit closer, which leaves room for bigger stops
+    const H = Math.max(300, (window.innerHeight || 800) - 56), pad = 4;      // 4px from the stops to the edges
+    const plan = r => { const sp = 2 * r * 1.06, dy = Math.sqrt(Math.max(0, (2 * r * 1.05) ** 2 - (sp / 2) ** 2)) + r * .04, out = r * 1.25;
+        const room = W - 2 * pad - 2 * r, m = Math.floor(room / sp) + 1;      // the loops bulge out less than a stop's radius, so they stay inside if (m < 2) return { h: 1e9 };
+        let C = 0, left = n; while (left > 0) { left -= C % 2 ? m - 1 : m; C++; }
+        return { r, sp, dy, out, m, C, h: (C - 1) * dy + 2 * r + 2 * pad }; };
+    let lo = 6, hi = Math.min(W / 3.2, H / 2.2); for (let k = 0; k < 40; k++) { const mid = (lo + hi) / 2; if (plan(mid).h <= H) lo = mid; else hi = mid; }
+    const P = plan(lo), { r, sp, dy, out, m } = P;
+    const span = (Math.min(m, n) - 1) * sp, xL = (W - span) / 2, xR = xL + span, y0 = pad + r;
+    const at = []; for (let row = 0, i = 0; i < n; row++) { const odd = row % 2, k0 = odd ? m - 1 : m, ltr = !odd;
+        for (let k = 0; k < k0 && i < n; k++, i++) { const x = odd ? xR - sp / 2 - k * sp : xL + k * sp; at.push([x, y0 + row * dy, row]); } }
+    const rw = Math.max(2, r * .16);
+    let g = '';
+    for (let i = 1; i < n; i++) { const a = at[i - 1], b = at[i], on = it[i - 1].done && (it[i].done || it[i].started);
+        let d; if (a[2] === b[2]) d = `M ${a[0].toFixed(1)} ${a[1].toFixed(1)} L ${b[0].toFixed(1)} ${b[1].toFixed(1)}`;
+        else { const right = a[2] % 2 === 0, ex = right ? Math.max(a[0], b[0]) + out : Math.min(a[0], b[0]) - out;      // the turn: a round loop out past the row's end
+            d = `M ${a[0].toFixed(1)} ${a[1].toFixed(1)} C ${ex.toFixed(1)} ${a[1].toFixed(1)}, ${ex.toFixed(1)} ${b[1].toFixed(1)}, ${b[0].toFixed(1)} ${b[1].toFixed(1)}`; }
+        g += `<path d="${d}" fill="none" stroke="${on ? 'var(--road)' : 'rgba(255,255,255,.18)'}" stroke-width="${(on ? rw * 1.35 : rw).toFixed(1)}" stroke-linecap="round"/>`; }
+    it.forEach((x, q) => { const [cx, cy] = at[q], k = 2 * r / 400, coin = x.t === 'f' ? drawFilm(x.o, true).g : drawSeasonCoin(x.o, x.q, true).g;
+        g += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${r.toFixed(1)}" fill="var(--bg-2)"/><g transform="translate(${(cx - r).toFixed(1)} ${(cy - r).toFixed(1)}) scale(${k.toFixed(4)})">${coin}</g><circle class="pn" data-pi="${q}" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${r.toFixed(1)}" fill="transparent"/>`; });
+    const Hh = Math.ceil(Math.min(H, P.h + 4));
+    return `<svg viewBox="0 0 ${W} ${Hh}" width="${W}" height="${Hh}" style="display:block;margin:0 auto;font-family:var(--sans);overflow:visible">${g}</svg>`;
+}
 // one season of a series as its own coin, made like a film's: the series' name and SEASON n round the band, the
 // season's year on a disc in the middle (the same size as a film's), and its episodes as dots between the disc and the ring
 function drawSeasonCoin(S, q, raw, size) {
@@ -1564,7 +1595,8 @@ function drawMo(keepScroll) {
     } else { const G = DB.mgroups.find(x => x.id === id); if (!G) { closeWin(); return render(); } head = G.name;
         const f = grpFilms(G);
         if (!mo.edit && G.kind === 'fr') { const it = grpItems(G), next = it.find(x => !x.done && x.out);
-            body = `<div class="big">${drawGroup(G, false, size)}</div>
+            // up to ten: the ring, as on the main page; more: the road across the screen
+            body = `${it.length <= 10 ? `<div class="big">${drawGroup(G, false, size)}</div>` : `<div class="story">${drawStory(G, Math.min(document.documentElement.clientWidth || 360, 688))}</div>`}
                 ${!it.length ? '' : next ? `<div class="nx"><div class="nl"><div class="k">Up next · ${it.indexOf(next) + 1} of ${it.length}${next.t === 's' ? ' · series' : ''}</div><div class="t">${esc(next.name)}</div></div>${next.t === 'f' ? `<div class="btn nb" data-mw="${next.id}">Played</div>` : `<div class="btn nb" data-mser="${next.id}">Open</div>`}</div>`
                     : `<div class="nx"><div class="nl"><div class="k">${it.some(x => !x.done) ? 'Caught up' : 'Complete'}</div><div class="t">${it.some(x => !x.done) ? 'The next one isn\'t out yet' : 'Everything watched'}</div></div></div>`}
                 <div class="dv">Release order</div>
