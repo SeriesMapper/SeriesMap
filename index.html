@@ -68,7 +68,7 @@
     .aph { margin: 4px 2px 0; font: 800 .62rem Arial, sans-serif; letter-spacing: 1px; text-transform: uppercase; color: rgba(255,255,255,.6); }
     .ap .ap-i img[src*="/logo."], .ap .ap-i img[src*="/clearart."], .ap .ap-i img[src*="/banner."] { object-fit: contain; }
     .ap .ap-i { position: relative; border: var(--border-width) solid #000; border-radius: 8px; overflow: hidden; display: grid; place-items: center; }
-    .ap.tall .ap-i { aspect-ratio: 2 / 3; } .ap.sq .ap-i { aspect-ratio: 1; }
+    .ap.tall .ap-i { aspect-ratio: 2 / 3; } .ap.sq .ap-i { aspect-ratio: 1; } .ap.rd .ap-i { aspect-ratio: 1; border-radius: 50%; }
     .ap .ap-i img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
     .ap .ap-i b { position: relative; font: 800 .7rem Arial, sans-serif; color: #fff; letter-spacing: .5px; }
     .ap .ap-i b.badge { padding: 3px 6px; background: rgba(0,0,0,.7); border-radius: 4px; }
@@ -855,13 +855,14 @@ function yearsOf(S) {
     const on = S.seasons.some(s => s.eps.some(e => !aired(e))) || Date.now() - last < 400 * 86400e3, y1 = new Date(last).getFullYear();
     return y0 + (on ? '–PRESENT' : y1 !== y0 ? '–' + y1 : '');
 }
-const fanartOf = S => (S.tvm && S.tvm.art) || (S.trakt && !S.fax ? `https://media.trakt.tv/shows/${S.trakt}/thumb/fanart.webp` : '');
+const fanartOf = S => { const pk = S.pick && S.pick.f; if (pk) return pk === 'none' ? '' : pk; return fanartAuto(S); };
+const fanartAuto = S => (S.tvm && S.tvm.art) || (S.trakt && !S.fax ? `https://media.trakt.tv/shows/${S.trakt}/thumb/fanart.webp` : '');
 // TVmaze (free, no key): the show's run of years (its status says if it's still going), and fanart when Trakt has none
 async function tvmazeInfo(S) {
     if (S.tvm && Date.now() - S.tvm.at < 30 * 86400e3) return;
     try { const sh = await (await fetch('https://api.tvmaze.com/singlesearch/shows?q=' + encodeURIComponent(S.name))).json();
         const y0 = (sh.premiered || '').slice(0, 4), y1 = (sh.ended || '').slice(0, 4), on = ['Running', 'To Be Determined', 'In Development'].includes(sh.status);
-        const ok = y0 && (!S.year || Math.abs(+y0 - S.year) <= 1), tvm = { at: Date.now() };
+        const ok = y0 && (!S.year || Math.abs(+y0 - S.year) <= 1), tvm = { at: Date.now(), id: ok ? sh.id : null };
         if (ok) { tvm.years = y0 + (on ? '–PRESENT' : y1 && y1 !== y0 ? '–' + y1 : '');
             const im = await (await fetch('https://api.tvmaze.com/shows/' + sh.id + '/images')).json(), bgs = (im || []).filter(x => x.type === 'background'), bg = bgs.find(x => x.main) || bgs[0];
             if (bg) tvm.art = (bg.resolutions.medium || bg.resolutions.original).url; }
@@ -871,7 +872,7 @@ async function tvmazeInfo(S) {
 function coinBack(S) {
     const r = 136, d = drawShow({ ...view(S), sub: '•' + (yearsOf(S) || '') + '•' }, 0, true), art = fanartOf(S), id = 'ck' + S.id.replace(/\W/g, '');
     return `<svg viewBox="0 0 ${SZ0} ${SZ0}">${d.g}<defs><clipPath id="${id}"><circle cx="200" cy="200" r="${r}"/></clipPath></defs><circle cx="200" cy="200" r="${r}" fill="#2e2e2e"/>`
-        + (art ? `<image href="${esc(art)}" x="${200 - r}" y="${200 - r}" width="${2 * r}" height="${2 * r}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${id})"${S.tvm && S.tvm.art ? '' : ' data-tf="1"'}/>` : '') + '</svg>';
+        + (art ? `<image href="${esc(art)}" x="${200 - r}" y="${200 - r}" width="${2 * r}" height="${2 * r}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${id})"${(S.tvm && S.tvm.art) || (S.pick && S.pick.f) ? '' : ' data-tf="1"'}/>` : '') + '</svg>';
 }
 function coinBuild(el) {                     // the cluster's drawing becomes the front of a coin: an edge and a back beside it
     let c = coins.get(el), box = el.querySelector(':scope > .coin');
@@ -1388,12 +1389,19 @@ function openSortWin() {
 // Every image found for the series: each iTunes season's square art, and Trakt's poster and fanart. One pick for the
 // poster on the list cards (Upcoming, Simple), one for the square on the season cards; Auto leaves it to the usual order.
 let artWinFor = null;
+const TVM_IMG = new Map();     // TVmaze show id → its images (fetched when the picker opens)
 function openArtWin(S) {
     artWinFor = S.id;
     if (itStale(S) || (S.it && S.it.id && !S.it.full)) { if (!itBusy.has(S.id)) { itFull.add(S.id); if (S.it) S.it.v = 0; } itWant(S, true); }
     // Trakt's season ids, once, for its season posters
     if (S.trakt && T.ok() && !S.tsid && !openArtWin.busy) { openArtWin.busy = 1; T.req('/shows/' + S.trakt + '/seasons').then(r => { S.tsid = {}; (r || []).forEach(x => { if (x.number > 0) S.tsid[x.number] = x.ids.trakt; }); save(); })
         .catch(() => { S.tsid = {}; }).finally(() => { openArtWin.busy = 0; if (artWinFor === S.id) openArtWin(S); }); }
+    if (!S.tvm && !openArtWin.tvb) { openArtWin.tvb = 1; tvmazeInfo(S).finally(() => { openArtWin.tvb = 0; if (artWinFor === S.id) openArtWin(S); }); }
+    const tid = S.tvm && S.tvm.id;
+    if (tid && !TVM_IMG.has(tid)) { TVM_IMG.set(tid, null); fetch('https://api.tvmaze.com/shows/' + tid + '/images').then(r => r.json()).then(l => { TVM_IMG.set(tid, l || []); if (artWinFor === S.id) openArtWin(S); }).catch(() => TVM_IMG.set(tid, [])); }
+    const tvl = [], TVL = { background: 'Background', banner: 'Banner', poster: 'Poster', typography: 'Title' };
+    ((tid && TVM_IMG.get(tid)) || []).filter(x => TVL[x.type]).sort((a, b) => Object.keys(TVL).indexOf(a.type) - Object.keys(TVL).indexOf(b.type))
+        .forEach(x => tvl.push([(x.resolutions.medium || x.resolutions.original).url, TVL[x.type]]));
     const groupsC = [], it = [], ts = [], tw = [];
     ((S.it && S.it.all) || Object.entries((S.it && S.it.s) || {}).map(([n, u]) => [+n, u, ''])).slice().sort((a, b) => (a[0] || 99) - (b[0] || 99))
         .forEach(([n, u, t]) => { const rest = t.replace(new RegExp('^' + S.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '[,:\\s-]*', 'i'), '').trim(); it.push([u, rest || (n ? 'Season ' + n : 'Other')]); });
@@ -1401,23 +1409,25 @@ function openArtWin(S) {
     if (S.trakt) [['poster', 'thumb', 'Poster'], ['fanart', 'thumb', 'Fanart'], ['thumb', 'thumb', 'Thumb'], ['banner', 'medium', 'Banner'], ['logo', 'medium', 'Logo'], ['clearart', 'medium', 'Clear art']]
         .forEach(([slot, size, l]) => tw.push([`https://media.trakt.tv/shows/${S.trakt}/${size}/${slot}.webp`, l]));
     if (it.length) groupsC.push(['iTunes', it]); if (ts.length) groupsC.push(['Trakt seasons', ts]); if (tw.length) groupsC.push(['Trakt show', tw]);
-    const cands = groupsC.flatMap(g => g[1]);
+    const groupsF = tvl.length ? [['TVmaze', tvl], ...groupsC] : groupsC;
     const pk = S.pick || {}, look = itBusy.has(S.id) ? 'Looking up iTunes…' : S.it && !Object.keys(S.it.s).length ? 'Not on iTunes.' : '';
-    const saved = S.pick; delete S.pick; const autoArt = { p: artSrc(S)[0], q: itArt(S) || (traktMissed(S) ? '' : traktArt(S)) }; if (saved) S.pick = saved;
+    const saved = S.pick; delete S.pick; const autoArt = { p: artSrc(S)[0], q: itArt(S) || (traktMissed(S) ? '' : traktArt(S)), f: fanartAuto(S) }; if (saved) S.pick = saved;
     const tile = (k, shape, u, label) => { const on = (pk[k] || '') === u;
         const img = x => `<img src="${esc(x)}" alt="" referrerpolicy="no-referrer" onerror="${u ? "this.closest('.ap').remove()" : 'this.remove()'}">`;
         const pic = u === 'none' ? '' : u ? img(u) : (autoArt[k] ? img(autoArt[k]) : '') + '<b class="badge">AUTO</b>';
         return `<div class="ap ${shape} ${on ? 'on' : ''}" data-k="${k}" data-u="${esc(u)}"><div class="ap-i" style="background:var(--${S.color})">${pic}</div><span>${esc(label)}</span></div>`; };
-    const tiles = (k, shape) => `<div class="apg">${tile(k, shape, '', 'Auto')}${tile(k, shape, 'none', 'Colour only')}</div>`
-        + groupsC.map(([g, list]) => `<div class="aph">${g} · ${list.length}</div><div class="apg">${list.map(([u, l]) => tile(k, shape, u, l)).join('')}</div>`).join('');
+    const tiles = (k, shape, groups = groupsC) => `<div class="apg">${tile(k, shape, '', 'Auto')}${tile(k, shape, 'none', k === 'f' ? 'None' : 'Colour only')}</div>`
+        + groups.map(([g, list]) => `<div class="aph">${g} · ${list.length}</div><div class="apg">${list.map(([u, l]) => tile(k, shape, u, l)).join('')}</div>`).join('');
     win.className = 'win sp on';
     win.innerHTML = `<div class="sh-head"><div class="bk" data-x="back">Back</div><h2>Artwork</h2></div><div class="body">
         ${look ? `<div class="note">${look}</div>` : ''}
         <div class="ldv">Card poster</div><div class="note">On the Upcoming and Simple cards.</div>${tiles('p', 'tall')}
-        <div class="ldv">Season square</div><div class="note">On this series' season cards. Auto gives each season its own.</div>${tiles('q', 'sq')}</div>`;
+        <div class="ldv">Season square</div><div class="note">On this series' season cards. Auto gives each season its own.</div>${tiles('q', 'sq')}
+        <div class="ldv">Coin back</div><div class="note">Fills the inner ring on the back of its coin in the Clusters view.</div>${tiles('f', 'rd', groupsF)}</div>`;
     win.onclick = ev => { const el = ev.target.closest('[data-x],[data-k]'); if (!el) return;
         if (el.dataset.x === 'back') { artWinFor = null; win.className = 'win'; closeWin(); return render(); }
-        const k = el.dataset.k, u = el.dataset.u; S.pick = { ...(S.pick || {}), [k]: u || undefined }; if (!S.pick.p && !S.pick.q) delete S.pick;
+        const k = el.dataset.k, u = el.dataset.u; S.pick = { ...(S.pick || {}), [k]: u || undefined }; if (!S.pick.p && !S.pick.q && !S.pick.f) delete S.pick;
+        if (k === 'f') document.querySelectorAll(`.cl[data-open="${S.id}"]`).forEach(c => coinRefresh(c, S));
         save(); warmArt(S); const top = win.querySelector('.body').scrollTop; openArtWin(S); win.querySelector('.body').scrollTop = top; };
 }
 
