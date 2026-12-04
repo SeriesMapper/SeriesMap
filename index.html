@@ -1429,15 +1429,32 @@ function mRings(raw, size, col, dashed, inner) {      // the double ring, nothin
 const showStart = S => { let t = ''; S.seasons.forEach(s => s.eps.forEach(e => { if (e.a && (!t || e.a < t)) t = e.a; })); return t ? t.slice(0, 10) : S.year ? S.year + '-12-31' : '9999'; };
 function grpItems(G) {
     const out = G.films.map(MV).filter(Boolean).map(m => ({ t: 'f', id: m.id, o: m, key: relKey(m), done: !!m.w, started: !!m.w, out: mOut(m), name: m.t, year: m.y }));
-    if (G.kind === 'fr') (G.shows || []).map(sid => DB.shows.find(S => S.id === sid)).filter(Boolean).forEach(S => { const n = total(S), w = seen(S);
-        out.push({ t: 's', id: S.id, o: S, key: showStart(S), done: n > 0 && w === n, started: w > 0, out: true, name: S.name, year: S.year, n, w }); });
+    // a series: each of its seasons is a stop of its own, placed by its first episode's air date
+    if (G.kind === 'fr') (G.shows || []).map(sid => DB.shows.find(S => S.id === sid)).filter(Boolean).forEach(S => S.seasons.forEach((s, q) => { if (!s.eps.length) return;
+        const n = s.eps.length, w = s.eps.filter(e => e.w).length, first = s.eps.map(e => e.a).filter(Boolean).sort()[0];
+        out.push({ t: 's', id: S.id, q, o: S, key: first ? first.slice(0, 10) : showStart(S), done: w === n, started: w > 0, out: s.eps.some(aired), name: S.name + ' · Season ' + (s.n || q + 1), year: first ? +first.slice(0, 4) : S.year, n, w }); }));
     return G.kind === 'fr' ? out.sort((a, b) => a.key.localeCompare(b.key)) : out;
+}
+// one season of a series as its own coin, made like a film's: the series' name and SEASON n round the band, the
+// season's year on a disc in the middle (the same size as a film's), and its episodes as dots between the disc and the ring
+function drawSeasonCoin(S, q, raw, size) {
+    const s = S.seasons[q], eps = s.eps, n = eps.length, w = eps.filter(e => e.w).length, all = n > 0 && w === n, out = eps.some(aired);
+    const r = mRings(raw, size, all ? 'var(--gold)' : 'rgba(255,255,255,.16)'), { C, RW, FS, RO, RI } = r, DR = RI * .7;
+    const first = eps.map(e => e.a).filter(Boolean).sort()[0], yr = first ? first.slice(0, 4) : S.year || '—';
+    let g = r.g + (!out ? `<circle cx="${C}" cy="${C}" r="${DR * .84}" fill="none" stroke="rgba(255,255,255,.34)" stroke-width="${RW * .9}"/>` : `<circle cx="${C}" cy="${C}" r="${DR}" fill="${all ? 'var(--gold)' : 'var(--later)'}"/>`);
+    g += `<text x="${C}" y="${C}" dy=".36em" text-anchor="middle" font-size="${(DR * .5).toFixed(1)}" font-weight="900" fill="${all ? '#000' : out ? '#fff' : 'rgba(255,255,255,.55)'}">${yr}</text>`;
+    if (n) { const rr = (DR + RI - RW / 2) / 2, room = (RI - RW / 2 - DR) / 2, er = Math.max(1.5, Math.min(room * .78, rr * Math.sin(Math.PI / n) * .82)), next = eps.findIndex(e => !e.w && aired(e));
+        eps.forEach((e, k) => { const a = UP + k * TAU / n, x = C + rr * Math.cos(a), y = C + rr * Math.sin(a);
+            g += !e.w && !aired(e) ? `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(er * .8).toFixed(2)}" fill="none" stroke="rgba(255,255,255,.34)" stroke-width="${Math.max(1, er * .28).toFixed(2)}"/>`
+                : `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${er.toFixed(2)}" fill="${all ? 'var(--gold)' : e.w ? 'var(--done)' : k === next ? 'var(--white)' : 'var(--later)'}"/>`; }); }
+    g += bandText(C, C, (RI + RO) / 2, String(S.name).toUpperCase(), `•SEASON ${s.n || q + 1}•`, FS, all ? 'var(--gold)' : '#fff', all ? 'var(--gold)' : 'rgba(255,255,255,.8)');
+    return raw ? { g, SZ: r.SZ } : `<svg viewBox="0 0 ${r.SZ} ${r.SZ}">${g}</svg>`;
 }
 const showCoin = S => { const c = CLCACHE.get(S.id); if (c && c.key === clKey(S)) return c.g; const g = drawShow(view(S), 0, true).g; CLCACHE.set(S.id, { key: clKey(S), g }); return g; };
 function drawGroup(G, raw, size) {
     if (G.kind === 'fr' && grpItems(G).length) { const it = grpItems(G), n = it.length, done = it.filter(x => x.done).length;
         const frac = it.reduce((a, x) => a + (x.t === 'f' ? (x.done ? 1 : 0) : x.n ? x.w / x.n : 0), 0) / n;
-        const nodes = it.map(x => ({ g: x.t === 'f' ? drawFilm(x.o, true).g : showCoin(x.o), done: x.done, started: x.started }));
+        const nodes = it.map(x => ({ g: x.t === 'f' ? drawFilm(x.o, true).g : drawSeasonCoin(x.o, x.q, true).g, done: x.done, started: x.started }));
         return drawPath({ name: G.name, sub: done === n ? '•COMPLETE•' : `•${done} OF ${n}•`, all: done === n, frac, nodes }, raw, size); }
     if (!G.films.some(MV)) { const r = mRings(raw, size, 'rgba(255,255,255,.16)', G.kind === 'list');
         const g = r.g + bandText(r.C, r.C, (r.RI + r.RO) / 2, G.name.toUpperCase(), G.kind === 'list' ? '•PLAYLIST · EMPTY•' : '•NO FILMS YET•', r.FS, '#fff', 'rgba(255,255,255,.8)');
@@ -1446,7 +1463,7 @@ function drawGroup(G, raw, size) {
     const d = drawShow(mView(G), 0, true); return `<svg viewBox="0 0 ${d.SZ} ${d.SZ}">${d.g}</svg>`;
 }
 function drawFilm(m, raw, size) {
-    const out = mOut(m), r = mRings(raw, size, m.w ? 'var(--gold)' : 'rgba(255,255,255,.16)'), { C, RW, FS, RO, RI } = r, DR = RI - RW * 2.2;
+    const out = mOut(m), r = mRings(raw, size, m.w ? 'var(--gold)' : 'rgba(255,255,255,.16)'), { C, RW, FS, RO, RI } = r, DR = RI * .7;      // the year disc: the same size as a season coin's
     let g = r.g + (!out ? `<circle cx="${C}" cy="${C}" r="${DR * .84}" fill="none" stroke="rgba(255,255,255,.34)" stroke-width="${RW * .9}"/>` : `<circle cx="${C}" cy="${C}" r="${DR}" fill="${m.w ? 'var(--gold)' : 'var(--later)'}"/>`);
     if (out) for (let k = 0; k < 16; k++) { const a = UP + k * TAU / 16, rr = DR * .86, x = C + rr * Math.cos(a), y = C + rr * Math.sin(a), s = DR * .09;      // sprocket holes: it reads as film
         g += `<rect x="${(x - s / 2).toFixed(1)}" y="${(y - s / 2).toFixed(1)}" width="${s.toFixed(1)}" height="${s.toFixed(1)}" rx="${(s * .22).toFixed(1)}" fill="${m.w ? 'rgba(0,0,0,.35)' : 'rgba(255,255,255,.12)'}" transform="rotate(${(a * 180 / Math.PI + 90).toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)})"/>`; }
@@ -1552,7 +1569,7 @@ function drawMo(keepScroll) {
                     : `<div class="nx"><div class="nl"><div class="k">${it.some(x => !x.done) ? 'Caught up' : 'Complete'}</div><div class="t">${it.some(x => !x.done) ? 'The next one isn\'t out yet' : 'Everything watched'}</div></div></div>`}
                 <div class="dv">Release order</div>
                 ${it.length ? it.map((x, i) => x.t === 'f' ? `<div class="fm ${x.done ? 'w' : ''} ${x.out ? '' : 'u'}" ${x.out ? `data-mw="${x.id}"` : ''}><div class="n">${i + 1}</div><div class="t">${esc(x.name)}</div>${x.out ? '' : '<span class="tag">Coming</span>'}<div class="y">${x.year || ''}</div></div>`
-                    : `<div class="fm ${x.done ? 'w' : ''}" data-mser="${x.id}"><div class="n">${i + 1}</div><div class="t">${esc(x.name)}</div><span class="tag">Series ${x.w}/${x.n}</span><div class="y">${x.year || ''}</div></div>`).join('')
+                    : `<div class="fm ${x.done ? 'w' : ''}" data-mser="${x.id}"><div class="n">${i + 1}</div><div class="t">${esc(x.name)}</div><span class="tag">${x.w}/${x.n}</span><div class="y">${x.year || ''}</div></div>`).join('')
                     : '<div class="note">Nothing in it yet. Tap Edit to add films and series.</div>'}
                 <div class="brow"><div class="btn" data-mx="edit">Edit</div></div>`;
         } else if (!mo.edit) { const next = f.find(m => !m.w && mOut(m));
@@ -1569,7 +1586,7 @@ function drawMo(keepScroll) {
                 <div class="dv">Colors</div><div class="cols">${COLORS.map(c => `<div class="${c === G.color ? 'on' : ''}" data-mcol="${c}" style="${cv(c)}"><i></i></div>`).join('')}</div>
                 <div class="dv">Films${G.kind === 'fr' ? ' · kept in release order' : ''}</div>
                 ${f.length ? f.map((m, i) => `<div class="fm ed"><div class="n">${i + 1}</div><div class="t">${esc(m.t)}</div><div class="y">${m.y || ''}</div>${G.kind === 'list' ? `<div class="ib" data-mup="${i}">▲</div><div class="ib" data-mdn="${i}">▼</div>` : ''}<div class="ib x" data-mrm="${m.id}">✕</div></div>`).join('') : '<div class="note">No films yet.</div>'}
-                ${G.kind === 'fr' ? `<div class="dv">Series · in order by first air date</div>${(G.shows || []).map(sid => DB.shows.find(S => S.id === sid)).filter(Boolean).map(S => `<div class="fm ed"><div class="n">TV</div><div class="t">${esc(S.name)}</div><div class="y">${S.year || ''}</div><div class="ib x" data-mrms="${S.id}">✕</div></div>`).join('') || '<div class="note">No series yet. Search below to add one from Television.</div>'}` : ''}
+                ${G.kind === 'fr' ? `<div class="dv">Series · each season placed by its first air date</div>${(G.shows || []).map(sid => DB.shows.find(S => S.id === sid)).filter(Boolean).map(S => `<div class="fm ed"><div class="n">TV</div><div class="t">${esc(S.name)}</div><div class="y">${S.year || ''}</div><div class="ib x" data-mrms="${S.id}">✕</div></div>`).join('') || '<div class="note">No series yet. Search below to add one from Television.</div>'}` : ''}
                 <div class="dv">Add ${G.kind === 'fr' ? 'films or series' : 'films'}</div><input class="fld" id="mfs" placeholder="${G.kind === 'fr' ? 'Search your films, series or Trakt...' : 'Search your films or Trakt...'}" value="${esc(mo.term)}" autocomplete="off">
                 ${lib.map(m => `<div class="fm in" data-madd="${m.id}"><div class="n">+</div><div class="t">${esc(m.t)}</div><div class="y">${m.y || ''}</div></div>`).join('')}
                 ${G.kind === 'fr' && mo.term.trim() ? DB.shows.filter(S => !(G.shows || []).includes(S.id) && S.name.toLowerCase().includes(mo.term.trim().toLowerCase())).slice(0, 20).map(S => `<div class="fm in" data-madds="${S.id}"><div class="n">+</div><div class="t">${esc(S.name)}</div><span class="tag">Series</span><div class="y">${S.year || ''}</div></div>`).join('') : ''}
