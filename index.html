@@ -1113,7 +1113,7 @@ function renderMain() {
     drawZoom(big && DB.shows.find(x => x.id === big)); drawNextBox(false);
     app.querySelectorAll('.nest-card').forEach(swipe);
     if (document.querySelector('.cl[data-fill]')) fillClusters();
-    app.querySelectorAll('.rt, .oc').forEach(el => el.addEventListener('contextmenu', e => { e.preventDefault(); openMore(DB.shows.find(x => x.id === el.dataset.tile)); }));
+    app.querySelectorAll('.rt, .oc').forEach(el => el.dataset.tile && el.addEventListener('contextmenu', e => { e.preventDefault(); openMore(DB.shows.find(x => x.id === el.dataset.tile)); }));
 }
 // swipe a series card sideways for its actions (like a nest card); a long press works too
 function swipe(el) {
@@ -1413,10 +1413,21 @@ function moviesPage() {
     if (sec === 'all' || sec === 'lists') h += part('Playlists · ' + ls.length, ls.map(G => 'g:' + G.id), 'NO PLAYLISTS YET — ADD NEW › PLAYLIST');
     return h;
 }
-function moviesSoon() {
-    const soon = DB.movies.filter(m => !mOut(m)).sort((a, b) => relKey(a).localeCompare(relKey(b)));
-    if (!soon.length) return '<div class="empty">NO FILMS COMING UP</div>';
-    return `<div class="dv">Coming out</div>` + soon.map(m => `<div class="fm u" data-mo="s:${m.id}"><div class="n"></div><div class="t">${esc(m.t)}</div><div class="y">${m.rel ? esc(mDay(m.rel)) : m.y || 'TBA'}</div></div>`).join('');
+function moviesSoon() {      // like Television's Upcoming: poster, title, release day, and how long until
+    const now = Date.now(), at = m => new Date(m.rel + 'T00:00').getTime();
+    const items = DB.movies.filter(m => !mOut(m) && m.rel).sort((a, b) => a.rel.localeCompare(b.rel) || sortT(a.t).localeCompare(sortT(b.t))), tba = DB.movies.filter(m => !mOut(m) && !m.rel).sort((a, b) => (a.y || 9999) - (b.y || 9999));
+    if (!items.length && !tba.length) return '<div class="empty">NO FILMS COMING UP</div>';
+    const day = t => { const d = new Date(t), a = new Date(); a.setHours(0, 0, 0, 0); const n = Math.round((new Date(d).setHours(0, 0, 0, 0) - a) / 86400e3);
+        return n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: d.getFullYear() !== a.getFullYear() ? 'numeric' : undefined }); };
+    const until = t => { const n = Math.max(0, Math.round((new Date(t).setHours(0, 0, 0, 0) - new Date(now).setHours(0, 0, 0, 0)) / 864e5)); return `<span class="un-n">${n}</span><span class="un-u">DAY${n === 1 ? '' : 'S'}</span>`; };
+    const card = m => { const G = DB.mgroups.find(g => g.films.includes(m.id) && g.kind === 'fr') || DB.mgroups.find(g => g.films.includes(m.id)), col = G ? G.color : 'color-5';
+        return `<div class="oc v5 up" data-mo="s:${m.id}" style="--cloth:var(--${col})"><span class="art-sec" style="background:var(--${col})"><b class="se">${m.y || 'TBA'}</b>${m.trakt ? `<img src="https://media.trakt.tv/movies/${m.trakt}/thumb/poster.webp" alt="" referrerpolicy="no-referrer" loading="lazy" onerror="this.remove()">` : ''}</span>
+        <div class="bd"><span class="k ell">${esc(m.t)}</span><span class="et ell">${G ? esc(G.name) : 'Film'}</span><span class="mt ell">${m.rel ? esc(mDay(m.rel)) : 'Date to be announced'}${m.rt ? ' · ' + m.rt + ' min' : ''}</span></div>
+        <span class="cks un${m.rel ? '' : ' tba'}">${m.rel ? until(at(m)) : 'TBA'}</span></div>`; };
+    let h = '', last = '';
+    items.forEach(m => { const d = day(at(m)); if (d !== last) { h += `<div class="sdiv"><span>${d}</span></div>`; last = d; } h += card(m); });
+    if (tba.length) h += '<div class="sdiv"><span>Date to be announced</span></div>' + tba.map(card).join('');
+    return `<div class="simple">${h}</div>`;
 }
 function moviesStats() {
     if (!DB.movies.length) return '<div class="empty">NO FILMS YET — ADD SOME TO SEE STATS</div>';
