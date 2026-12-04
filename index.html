@@ -311,6 +311,23 @@
     .st-h { font-size: 11px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: rgba(255,255,255,.6); margin-bottom: 4px; }
     .st-row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; font-size: 14px; color: #fff; border-top: 1px solid rgba(255,255,255,.08); }
     .st-h + .st-row { border-top: 0; }
+    /* stats */
+    .sx { padding-bottom: 24px; }
+    .sx-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--margin); margin-bottom: var(--margin); }
+    .sx-t { background: var(--bg-3); border: var(--border-width) solid #000; border-radius: var(--card-radius); padding: 10px 6px 8px; text-align: center; }
+    .sx-t b { display: block; font: 800 20px/1.1 var(--sans); color: #fff; } .sx-t span { display: block; margin-top: 4px; font: 700 .56rem/1.2 Arial, sans-serif; letter-spacing: .5px; text-transform: uppercase; color: rgba(255,255,255,.6); }
+    .sx-t.good b { color: var(--color-4); } .sx-t.bad b { color: var(--color-1); }
+    .sx-cols { display: flex; align-items: flex-end; gap: 3px; height: 120px; padding-top: 14px; }
+    .sx-c { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; position: relative; min-width: 0; }
+    .sx-c i { display: block; width: 100%; min-height: 2px; max-height: calc(100% - 17px); background: var(--color-5); border-radius: 3px 3px 0 0; opacity: .7; }
+    .sx-c.hi i { opacity: 1; }
+    .sx-c em { position: absolute; top: -2px; font: 700 9px Arial, sans-serif; font-style: normal; color: rgba(255,255,255,.55); }
+    .sx-c span { flex: none; height: 14px; margin-top: 3px; font: 700 9px Arial, sans-serif; color: rgba(255,255,255,.6); white-space: nowrap; }
+    .sx-b { display: grid; grid-template-columns: 38% 1fr auto; align-items: center; gap: 8px; padding: 5px 0; font-size: 13px; color: #fff; }
+    .sx-b span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .sx-b > div { height: 10px; background: #000; border-radius: 5px; overflow: hidden; } .sx-b i { display: block; height: 100%; border-radius: 5px; }
+    .sx-b b { font: 800 13px var(--sans); }
+    .sx-sw { display: flex; gap: 6px; flex-wrap: wrap; padding-top: 4px; } .sx-sw div { width: 40px; height: 40px; border: var(--border-width) solid #000; border-radius: 8px; display: grid; place-items: center; } .sx-sw b { font: 800 14px var(--sans); color: #fff; text-shadow: 0 1px 2px #000; }
     .st-live { display: flex; align-items: center; gap: 10px; padding: 10px 12px; margin-bottom: var(--margin); border: var(--border-width) solid #000; border-radius: var(--card-radius); background: var(--bg-3); }
     .st-live > i { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--color-4); }
     .st-live.on { background: #3a3520; } .st-live.on > i { background: var(--color-3); animation: stpulse 1s ease-in-out infinite; }
@@ -1025,11 +1042,12 @@ function renderMain() {
             : L.view === 'clusters' ? `<div class="fieldbox" id="fieldslot"></div>`
             : L.view === 'rings' ? `<div class="ringgrid">${list.map(tile).join('')}</div>` : `<div class="${L.view === 'compact' ? 'compact' : ''}">${list.map(card).join('')}</div>`;
     } else if (tab === 'soon') body = upcomingPage();
+    else if (tab === 'stats') body = statsPage();
     else if (tab === 'data') body = dataPage();
     else body = settingsPage();
     const srt = SORTS.find(x => x[0] === L.sort) || SORTS[0];      // the sort's way round, as Stack Tracker shows it: ▲ or ▼
     const dirMark = srt[3] ? `<i class="dir"><svg viewBox="0 0 40 40"><polygon points="${L.desc ? '10.4,11 29.6,11 20,27.6' : '10.4,29 29.6,29 20,12.4'}" fill="var(--ink)" stroke="var(--ink)" stroke-width="5" stroke-linejoin="round"/></svg></i>` : '';
-    app.innerHTML = `<div class="fix-top">${topTabs(tab, [['soon', 'Upcoming', 'var(--color-6)'], ['main', 'Main', 'var(--color-1)'], ['data', 'Data', 'var(--color-2)'], ['settings', 'Settings', 'var(--color-5)']])}
+    app.innerHTML = `<div class="fix-top">${topTabs(tab, [['soon', 'Upcoming', 'var(--color-6)'], ['main', 'Main', 'var(--color-1)'], ['stats', 'Stats', 'var(--color-3)'], ['data', 'Data', 'var(--color-2)'], ['settings', 'Settings', 'var(--color-5)']])}
         ${tab === 'main' ? `<div class="gt-row2"><div id="sort-card" class="${searching ? 'searching' : ''}" data-a="sortwin"><span id="sort-search" data-a="search">${ic('mag', 12)}</span><input id="sort-q" value="${esc(q)}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Search series"><span id="sort-close" data-a="unsearch">${ic('x', 12)}</span>
             <span class="sk">Filter:</span><span class="sv">${SHORT[L.filter] || 'All'}</span><span class="sk">• Sort:</span><span class="sv">${dirMark}${SHORT[srt[0]]}</span><span class="sk">• View:</span><span class="sv">${esc((VIEWS.find(x => x[0] === L.view) || VIEWS[0])[1])}</span></div></div>` : ''}</div>
         <div class="page" style="${tab === 'main' ? '' : 'padding-top:calc(env(safe-area-inset-top) + 54px)'}">${body}</div>
@@ -1383,6 +1401,113 @@ function openSortWin() {
         if (d.f) L.filter = d.f;
         if (d.s) { const srt = SORTS.find(x => x[0] === d.s); if (L.sort === d.s) { if (srt[3]) L.desc = !L.desc; } else { L.sort = d.s; L.desc = false; } }
         save(); render(); const top = win.querySelector('.body').scrollTop; openSortWin(); win.querySelector('.body').scrollTop = top; };
+}
+
+// ===== STATS (its own top tab): everything the library and its watch dates can tell =====
+function statsPage() {
+    if (!DB.shows.length) return '<div class="empty">NO SERIES YET — ADD SOME TO SEE STATS</div>';
+    const now = Date.now(), DAY = 864e5, dayKey = t => { const d = new Date(t); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
+    const n0 = x => Number(x).toLocaleString(), pct = (a, b) => b ? Math.round(a / b * 100) + '%' : '—';
+    const fmtD = t => new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+    const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    // every episode, with what we know of it
+    const E = []; DB.shows.forEach(S => S.seasons.forEach((s, k) => s.eps.forEach(e => { const at = e.a ? Date.parse(e.a) : NaN, wa = e.wa ? Date.parse(e.wa) : NaN;
+        E.push({ S, s, k, e, at: isNaN(at) ? null : at, wa: isNaN(wa) ? null : wa, aired: aired(e), w: !!e.w }); })));
+    const W = E.filter(x => x.w), AIR = E.filter(x => x.aired), dated = W.filter(x => x.wa).sort((a, b) => a.wa - b.wa);
+    const per = S => { const t = total(S), w = seen(S), a = S.seasons.reduce((n, s) => n + s.eps.filter(aired).length, 0); return { S, t, w, a, left: Math.max(0, a - w), done: t > 0 && w === t, caught: w > 0 && w >= a && w < t }; };
+    const P = DB.shows.map(per), done = P.filter(p => p.done), caught = P.filter(p => p.caught), started = P.filter(p => p.w > 0 && !p.done && !p.caught), fresh = P.filter(p => !p.w);
+    const seasonsN = DB.shows.reduce((n, S) => n + S.seasons.length, 0), seasonsDone = DB.shows.reduce((n, S) => n + S.seasons.filter(s => s.eps.length && s.eps.every(e => e.w)).length, 0);
+
+    // ----- building blocks -----
+    const tile = (v, l, tone) => `<div class="sx-t ${tone || ''}"><b>${v}</b><span>${l}</span></div>`;
+    const row = (l, v, tone) => `<div class="st-row"><span>${l}</span><b class="${tone || ''}">${v}</b></div>`;
+    const card = (h, body) => `<div class="st-card"><div class="st-h">${h}</div>${body}</div>`;
+    const sec = t => `<div class="dv" style="--dv:#000">${t}</div>`;
+    const cols = (vals, labels, col, hi) => { const m = Math.max(1, ...vals); return `<div class="sx-cols">${vals.map((v, i) => `<div class="sx-c ${i === hi ? 'hi' : ''}"><i style="height:${(v / m * 100).toFixed(1)}%;${col ? 'background:' + col : ''}"></i><em>${v || ''}</em><span>${labels[i]}</span></div>`).join('')}</div>`; };
+    const bars = list => { const m = Math.max(1, ...list.map(x => x[1])); return list.map(([l, v, c, txt]) => `<div class="sx-b"><span>${esc(l)}</span><div><i style="width:${(v / m * 100).toFixed(1)}%;background:${c || 'var(--color-5)'}"></i></div><b>${txt || n0(v)}</b></div>`).join(''); };
+    const cv2 = S => `var(--${S.color || 'color-5'})`;
+
+    let h = '';
+    // ----- overview -----
+    h += sec('Overview') + `<div class="sx-grid">${tile(n0(DB.shows.length), 'Series')}${tile(n0(seasonsN), 'Seasons')}${tile(n0(E.length), 'Episodes')}${tile(n0(W.length), 'Watched', 'good')}
+        ${tile(pct(W.filter(x => x.aired).length, AIR.length), 'Of aired watched')}${tile(n0(Math.max(0, AIR.length - W.filter(x => x.aired).length)), 'Aired, unwatched', 'bad')}</div>`;
+    h += `<div class="st-card"><div class="st-big"><b>${pct(W.length, E.length)}</b><span>of every episode watched</span></div><div class="st-bar"><i style="width:${E.length ? (W.length / E.length * 100).toFixed(1) : 0}%"></i></div></div>`;
+    h += card('Series by status', row('Complete', n0(done.length), 'good') + row('Caught up, more coming', n0(caught.length), 'busy') + row('In progress', n0(started.length)) + row('Not started', n0(fresh.length))
+        + row('Seasons finished', n0(seasonsDone) + ' of ' + n0(seasonsN)) + row('Episodes not aired yet', n0(E.filter(x => !x.aired).length)) + row('Air date unknown', n0(E.filter(x => x.e.a === null).length)));
+
+    // ----- watching activity (from the dates episodes were watched) -----
+    if (dated.length) {
+        const days = new Map(); dated.forEach(x => { const k = dayKey(x.wa); days.set(k, (days.get(k) || 0) + 1); });
+        const first = dated[0].wa, last = dated.at(-1).wa, since = t => dated.filter(x => x.wa >= t).length;
+        const y0 = new Date(new Date().getFullYear(), 0, 1).getTime(), m0 = new Date(new Date().getFullYear(), new Date().getMonth(), 1).getTime(), today0 = new Date(new Date().setHours(0, 0, 0, 0)).getTime();
+        // streaks: days in a row with something watched
+        const dset = new Set(days.keys()); let best = 0, run = 0, bestEnd = 0;
+        for (let t = new Date(first).setHours(12, 0, 0, 0); t <= now; t += DAY) { if (dset.has(dayKey(t))) { run++; if (run > best) { best = run; bestEnd = t; } } else run = 0; }
+        let cur = 0; for (let t = new Date().setHours(12, 0, 0, 0); dset.has(dayKey(t)) || (cur === 0 && t > now - DAY && dset.has(dayKey(t - DAY))); t -= DAY) { if (dset.has(dayKey(t))) cur++; else break; }
+        const busiest = [...days].sort((a, b) => b[1] - a[1])[0], bk = busiest[0].split('-').map(Number);
+        // binge: most of one series in a day
+        const sd = new Map(); dated.forEach(x => { const k = x.S.id + '|' + dayKey(x.wa); sd.set(k, (sd.get(k) || 0) + 1); });
+        const bg = [...sd].sort((a, b) => b[1] - a[1])[0], bgS = DB.shows.find(S => S.id === bg[0].split('|')[0]), bgD = bg[0].split('|')[1].split('-').map(Number);
+        const weeks = Math.max(1, (now - first) / (7 * DAY));
+        h += sec('Watching');
+        h += `<div class="sx-grid">${tile(n0(since(today0)), 'Today')}${tile(n0(since(now - 7 * DAY)), 'Last 7 days')}${tile(n0(since(m0)), 'This month')}${tile(n0(since(y0)), 'This year')}
+            ${tile((dated.length / weeks).toFixed(1), 'Per week, on average')}${tile((dated.length / days.size).toFixed(1), 'Per day you watch')}</div>`;
+        h += card('Records', row('Longest streak', best + ' day' + (best === 1 ? '' : 's') + (best > 1 ? ' · to ' + fmtD(bestEnd) : ''), 'good') + row('Current streak', cur + ' day' + (cur === 1 ? '' : 's'), cur ? 'busy' : '')
+            + row('Busiest day', busiest[1] + ' eps · ' + fmtD(new Date(bk[0], bk[1] - 1, bk[2]))) + row('Biggest binge', bg[1] + ' of ' + esc(bgS ? bgS.name : '?') + ' · ' + fmtD(new Date(bgD[0], bgD[1] - 1, bgD[2])))
+            + row('Days with something watched', n0(days.size)) + row('First logged watch', fmtD(first)) + row('Latest watch', fmtD(last)));
+        // when: the last 12 months, the weekdays, the hours
+        const mv = [], ml = [], d = new Date(); for (let i = 11; i >= 0; i--) { const a = new Date(d.getFullYear(), d.getMonth() - i, 1).getTime(), b = new Date(d.getFullYear(), d.getMonth() - i + 1, 1).getTime();
+            mv.push(dated.filter(x => x.wa >= a && x.wa < b).length); ml.push(MON[new Date(a).getMonth()].slice(0, 1)); }
+        h += card('Last 12 months', cols(mv, ml, 'var(--color-5)', 11));
+        const wd = Array(7).fill(0), hr = Array(24).fill(0); dated.forEach(x => { const t = new Date(x.wa); wd[t.getDay()]++; hr[t.getHours()]++; });
+        const topWd = wd.indexOf(Math.max(...wd)), topHr = hr.indexOf(Math.max(...hr)), night = dated.filter(x => { const g = new Date(x.wa).getHours(); return g >= 22 || g < 4; }).length;
+        h += card('By weekday · most on ' + WD[topWd], cols(wd, WD.map(x => x.slice(0, 2)), 'var(--color-4)', topWd));
+        h += card('By hour · most around ' + ((topHr % 12) || 12) + (topHr < 12 ? 'am' : 'pm'), cols(hr, hr.map((_, i) => i % 6 ? '' : ((i % 12) || 12) + (i < 12 ? 'a' : 'p')), 'var(--color-6)', topHr)
+            + row('Late night (10pm–4am)', pct(night, dated.length)));
+        // how soon after airing
+        const both = dated.filter(x => x.at && x.wa >= x.at), soon1 = both.filter(x => x.wa - x.at < DAY).length, wk = both.filter(x => x.wa - x.at < 7 * DAY).length;
+        if (both.length) { const med = both.map(x => x.wa - x.at).sort((a, b) => a - b)[both.length >> 1];
+            h += card('After airing', row('Watched within a day of airing', n0(soon1), 'good') + row('Within a week', n0(wk)) + row('Typical wait (median)', med < DAY ? 'same day' : med < 60 * DAY ? Math.round(med / DAY) + ' days' : (med / 365.25 / DAY).toFixed(1) + ' years')); }
+        // most watched lately
+        const r30 = new Map(); dated.filter(x => x.wa >= now - 30 * DAY).forEach(x => r30.set(x.S, (r30.get(x.S) || 0) + 1));
+        if (r30.size) h += card('Most watched, last 30 days', bars([...r30].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([S, v]) => [S.name, v, cv2(S)])));
+        // recently finished series
+        const fin = done.map(p => ({ S: p.S, t: Math.max(0, ...p.S.seasons.flatMap(s => s.eps).map(e => e.wa ? Date.parse(e.wa) : 0)) })).filter(x => x.t).sort((a, b) => b.t - a.t).slice(0, 5);
+        if (fin.length) h += card('Recently finished', fin.map(x => row(esc(x.S.name), fmtD(x.t))).join(''));
+    } else h += sec('Watching') + '<div class="note">No watch dates yet. Episodes you tick from now on, and history synced from Trakt, fill this in.</div>';
+
+    // ----- the library -----
+    h += sec('Library');
+    const by = (f, n = 6) => P.slice().sort((a, b) => f(b) - f(a)).slice(0, n);
+    h += card('Most watched series', bars(by(p => p.w).filter(p => p.w).map(p => [p.S.name, p.w, cv2(p.S)])));
+    h += card('Longest series', bars(by(p => p.t).map(p => [p.S.name, p.t, cv2(p.S), n0(p.t) + ' eps'])));
+    const prog = started.concat(caught.filter(p => p.left)).filter(p => p.a).sort((a, b) => b.w / b.a - a.w / a.a).slice(0, 5);
+    if (prog.length) h += card('Closest to finishing', prog.map(p => row(esc(p.S.name), p.left + ' left · ' + pct(p.w, p.a), 'busy')).join(''));
+    const lots = by(p => p.left, 5).filter(p => p.left);
+    if (lots.length) h += card('Most left to watch', lots.map(p => row(esc(p.S.name), n0(p.left) + ' eps')).join(''));
+    const S1 = DB.shows.slice().sort((a, b) => b.seasons.length - a.seasons.length)[0], big = E.length ? DB.shows.flatMap(S => S.seasons.map((s, k) => ({ S, s, k }))).sort((a, b) => b.s.eps.length - a.s.eps.length)[0] : null;
+    h += card('Sizes', row('Average series', (E.length / DB.shows.length).toFixed(1) + ' eps · ' + (seasonsN / DB.shows.length).toFixed(1) + ' seasons') + row('Most seasons', esc(S1.name) + ' · ' + S1.seasons.length)
+        + (big ? row('Biggest season', esc(big.S.name) + ' S' + (big.s.n || big.k + 1) + ' · ' + big.s.eps.length + ' eps') : '') + row('Single-season series', n0(DB.shows.filter(S => S.seasons.length === 1).length)));
+    // by decade (the series' year, or its first air date)
+    const yr = S => S.year || Math.min(...S.seasons.flatMap(s => s.eps).map(e => e.a ? new Date(e.a).getFullYear() : 9999));
+    const dec = new Map(); DB.shows.forEach(S => { const y = yr(S); if (y && y < 9999) { const k = Math.floor(y / 10) * 10; dec.set(k, (dec.get(k) || 0) + 1); } });
+    if (dec.size) { const ks = [...dec.keys()].sort((a, b) => a - b), all = []; for (let k = ks[0]; k <= ks.at(-1); k += 10) all.push(k);
+        const ys = DB.shows.map(yr).filter(y => y && y < 9999).sort((a, b) => a - b), old = DB.shows.find(S => yr(S) === ys[0]), nw = DB.shows.find(S => yr(S) === ys.at(-1));
+        h += card('Series by decade', cols(all.map(k => dec.get(k) || 0), all.map(k => "'" + String(k).slice(2)), 'var(--color-2)') + row('Oldest', esc(old.name) + ' · ' + ys[0]) + row('Newest', esc(nw.name) + ' · ' + ys.at(-1))); }
+    // added to the library
+    const added = DB.shows.filter(S => S.added).sort((a, b) => b.added - a.added);
+    if (added.length) h += card('Added', row('Last 30 days', n0(added.filter(S => S.added >= now - 30 * DAY).length)) + row('Most recent', esc(added[0].name) + ' · ' + fmtD(added[0].added)));
+    // colours
+    const cc = new Map(); DB.shows.forEach(S => cc.set(S.color, (cc.get(S.color) || 0) + 1));
+    h += card('Colours', `<div class="sx-sw">${[...cc].sort((a, b) => b[1] - a[1]).map(([c, v]) => `<div style="background:var(--${c})"><b>${v}</b></div>`).join('')}</div>`);
+
+    // ----- coming up -----
+    const fut = E.filter(x => !x.aired && x.at).sort((a, b) => a.at - b.at);
+    h += sec('Coming up');
+    h += `<div class="sx-grid">${tile(n0(fut.filter(x => x.at < now + 7 * DAY).length), 'Next 7 days')}${tile(n0(fut.filter(x => x.at < now + 30 * DAY).length), 'Next 30 days')}${tile(n0(new Set(fut.map(x => x.S.id)).size), 'Series with dates')}</div>`;
+    if (fut.length) { const nx = fut[0]; h += card('Next to air', row(esc(nx.S.name) + ' S' + (nx.s.n || nx.k + 1) + '·E' + (nx.e.n || nx.s.eps.indexOf(nx.e) + 1), fmtD(nx.at), 'busy')
+        + row('Episodes dated', n0(fut.length)) + row('Latest date known', fmtD(fut.at(-1).at))); }
+    return `<div class="sx">${h}</div>`;
 }
 
 // ===== ARTWORK PICKER (the art button in a series' header) =====
