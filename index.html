@@ -112,6 +112,11 @@
     .field .cl > svg { display: block; width: 100%; height: 100%; overflow: visible; font-family: var(--sans); }
     .field .cl svg * { pointer-events: none; }
     .field .cl.big { z-index: 2; }
+    /* the whole collection: every series' map, all the same size, fitted in one window with no scrolling */
+    .win.wall { background: var(--bg-1); }
+    .wall .wbox { flex: 1; position: relative; overflow: hidden; margin-bottom: env(safe-area-inset-bottom); }
+    .wall .wl { position: absolute; left: 0; top: 0; }
+    .wall .wl > svg { display: block; width: 100%; height: 100%; overflow: visible; font-family: var(--sans); }
     /* coin spin */
     .field { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
     .field .cl { perspective: 1400px; touch-action: pan-y; }
@@ -1003,9 +1008,9 @@ function fillClusters() {
 // the card's one line has room only for short names
 const SHORT = { all: 'All', watching: 'Watching', fresh: 'Unstarted', caught: 'Caught up', done: 'Complete',
     clusters: 'Clusters', simple: 'Simple', manual: 'Manual', name: 'Name', recent: 'Recent', added: 'Added', progress: 'Progress', left: 'Left', airs: 'Airing', year: 'Year' };
-function libList() {
-    const L = LIB(), f = L.filter, srt = SORTS.find(x => x[0] === L.sort) || SORTS[0];
-    let list = DB.shows.filter(S => (!q || S.name.toLowerCase().includes(q.toLowerCase())) && (f === 'all' || stateOf(S) === f));
+function libList(every) {      // every: all series in the chosen sort, no filter or search
+    const L = LIB(), f = every ? 'all' : L.filter, srt = SORTS.find(x => x[0] === L.sort) || SORTS[0], qq = every ? '' : q;
+    let list = DB.shows.filter(S => (!qq || S.name.toLowerCase().includes(qq.toLowerCase())) && (f === 'all' || stateOf(S) === f));
     if (srt[0] === 'manual') return list;
     if (srt[0] === 'airs' || srt[0] === 'year') {   // things with no value always go last, whichever way round
         const key = srt[0] === 'airs' ? S => { const t = nextAir(S); return t ? Date.parse(t) : null; } : S => S.year || null;
@@ -1751,7 +1756,9 @@ function artStat() {
 let artStatT = 0;
 const artStatLive = () => { if (artStatT) return; artStatT = setTimeout(() => { artStatT = 0; const el = $('artStat'); if (el) el.innerHTML = artStat(); }, 300); };
 function dataPage() {
-    return `<div class="dv" style="--dv:#000">Artwork</div><div id="artStat">${artStat()}</div>
+    return `<div class="dv" style="--dv:#000">Collection</div><div class="note">Every series' map in one window, all the same size, no scrolling.</div>
+        <div class="brow"><div class="btn" data-x="wall">View all clusters</div></div>
+        <div class="dv" style="--dv:#000">Artwork</div><div id="artStat">${artStat()}</div>
         <div class="brow"><div class="btn" data-x="artall">Look up all on iTunes</div><div class="btn" data-x="artretry">Retry missing</div></div>
         <div class="dv" style="--dv:#000">Backup</div><div class="note">${DB.shows.length} series. Save a backup file, or load one (it replaces what's here).</div>
         <div class="brow"><div class="btn" data-x="saveb">Save backup</div><div class="btn" data-x="loadb">Load backup</div></div><input type="file" id="bf" accept=".json,application/json" style="display:none">
@@ -1773,7 +1780,48 @@ function wireData() {
     on('artall', () => { DB.shows.forEach(S => { if (!S.it) itWant(S); }); artStatLive(); toast(itQ.length ? 'Looking up ' + itQ.length + ' series on iTunes (about ' + Math.ceil(itQ.length * 3.2 / 60) + ' min)' : 'Every series has been looked up'); });
     on('artretry', () => { let n = 0; DB.shows.forEach(S => { if (S.tpx) { delete S.tpx; n++; } if (S.it && !Object.keys(S.it.s).length) { delete S.it; itWant(S); n++; } warmArt(S); }); save(); artStatLive(); toast(n ? 'Trying ' + n + ' again' : 'Nothing missing'); });
     on('syncnow', () => { autoSync(true); render(); });
+    on('wall', openWall);
 }
+// ===== ALL CLUSTERS window (Data tab): every series fitted in the window at one size =====
+// A honeycomb like the Clusters view, but sized to the window instead of the width: each number across is tried,
+// and the one that lets the maps be biggest while every row still fits the height wins.
+function wallLayout(n, W, H) {
+    const GAP = 3, h3 = Math.sqrt(3) / 2; let best = null;
+    for (let cols = 1; cols <= n; cols++) {
+        const hex = cols > 1, per = hex ? 2 * cols - 1 : 1, rows = hex ? 2 * Math.floor(n / per) + (n % per > cols ? 2 : n % per ? 1 : 0) : n;
+        const rw = (W - GAP * (cols - 1)) / (2 * cols), rh = hex ? (H - (rows - 1) * GAP * h3) / (2 + (rows - 1) * 2 * h3) : (H - GAP * (rows - 1)) / (2 * rows);
+        const r = Math.min(rw, rh); if (r > 0 && (!best || r > best.r)) best = { cols, rows, r, hex };
+    }
+    const { cols, r, hex } = best, step = 2 * r + GAP, rowH = hex ? step * h3 : step, pos = [];
+    for (let i = 0, row = 0; i < n; row++) { const sh = hex && row % 2, k0 = sh ? cols - 1 : cols;
+        for (let k = 0; k < k0 && i < n; k++, i++) pos.push([r + (sh ? step / 2 : 0) + k * step, r + row * rowH]); }
+    const w = Math.max(...pos.map(p => p[0])) + r, h = Math.max(...pos.map(p => p[1])) + r, ox = (W - w) / 2, oy = (H - h) / 2;     // centred in the window
+    return { r, pos: pos.map(p => [p[0] + ox, p[1] + oy]) };
+}
+let wallRun = 0;
+function drawWall() {
+    const box = win.querySelector('.wbox'); if (!box) return;
+    const list = libList(true), W = box.clientWidth, H = box.clientHeight;
+    if (!list.length) { box.innerHTML = '<div class="empty">NOTHING HERE YET</div>'; return; }
+    const { r, pos } = wallLayout(list.length, W, H);
+    box.innerHTML = list.map((S, i) => { const c = CLCACHE.get(S.id), fresh = c && c.key === clKey(S);
+        return `<div class="wl" data-w="${S.id}" ${fresh ? '' : 'data-fill="1"'} style="width:${(2 * r).toFixed(2)}px;height:${(2 * r).toFixed(2)}px;transform:${at(pos[i][0] - r, pos[i][1] - r)}">${svgOf(fresh ? c.g : PLACEHOLDER)}</div>`; }).join('');
+    // the ones not drawn yet come in a few per frame, so a big collection opens at once
+    const run = ++wallRun;
+    const step = () => { if (run !== wallRun) return; const todo = [...box.querySelectorAll('.wl[data-fill]')]; if (!todo.length) return; const t0 = performance.now();
+        for (const el of todo) { const S = DB.shows.find(x => x.id === el.dataset.w); el.removeAttribute('data-fill'); if (!S) continue;
+            let c = CLCACHE.get(S.id); if (!c || c.key !== clKey(S)) { c = { key: clKey(S), g: drawShow(view(S), 0, true).g }; CLCACHE.set(S.id, c); }
+            el.innerHTML = svgOf(c.g); if (performance.now() - t0 > 12) break; }
+        requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+}
+function openWall() {
+    win.className = 'win sp wall on';
+    win.innerHTML = `<div class="sh-head"><div class="bk" data-x="back">Back</div><h2>All clusters · ${DB.shows.length}</h2></div><div class="wbox"></div>`;
+    win.onclick = ev => { if (ev.target.closest('[data-x=back]')) { wallRun++; closeWin(); render(); } };
+    requestAnimationFrame(drawWall);
+}
+addEventListener('resize', () => { if (win.classList.contains('wall')) { clearTimeout(drawWall.t); drawWall.t = setTimeout(drawWall, 150); } });
 // Import: one list from Trakt of every watched show WITH its watched episodes (in pages), so a show already here
 // needs no call at all, and one that hasn't changed since last time is skipped. Only a new show costs a call (its
 // episodes). The screen is kept awake while it runs, each show is saved as it comes in, and it can be run again to
