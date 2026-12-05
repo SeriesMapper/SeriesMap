@@ -179,6 +179,7 @@
     .wall .wbox { flex: 1; position: relative; overflow: hidden; margin-bottom: env(safe-area-inset-bottom); }
     .wall .wl { position: absolute; left: 0; top: 0; }
     .mfield .mcl, .field .cl:not(.big), .wall .wl { content-visibility: auto; }
+    img.pic { display: block; width: 100%; height: 100%; pointer-events: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
     .wall .wl > svg { display: block; width: 100%; height: 100%; overflow: visible; font-family: var(--sans); }
     .wall .wf { display: flex; gap: 4px; padding: 0 4px 4px; }
     .wall .wf div { flex: 1; padding: 9px 2px; border: 2.5px solid #000; border-radius: 6px; background: #fff; color: #000; text-align: center; font: 700 12px Arial, sans-serif; text-transform: uppercase; cursor: pointer; white-space: nowrap; }
@@ -960,8 +961,8 @@ const VIEWS = [['cards', 'Cards'], ['simple', 'Simple'], ['compact', 'Compact'],
 // storage), each with the key it was drawn for. At launch they're read back before the first page is shown, so the
 // map appears at once; a coin is drawn again only when its show or film has changed.
 const DRAWDB = (() => { let dbp = null;
-    const open = () => dbp || (dbp = new Promise((ok, no) => { if (!self.indexedDB) return no(); const rq = indexedDB.open('seriesmap-draw', 1);
-        rq.onupgradeneeded = () => { const d = rq.result; ['cl', 'mv'].forEach(n => { if (!d.objectStoreNames.contains(n)) d.createObjectStore(n); }); };
+    const open = () => dbp || (dbp = new Promise((ok, no) => { if (!self.indexedDB) return no(); const rq = indexedDB.open('seriesmap-draw', 2);
+        rq.onupgradeneeded = () => { const d = rq.result; ['cl', 'mv', 'pic'].forEach(n => { if (!d.objectStoreNames.contains(n)) d.createObjectStore(n); }); };
         rq.onsuccess = () => ok(rq.result); rq.onerror = () => no(rq.error); }));
     const all = name => open().then(d => new Promise(ok => { const out = new Map(), tx = d.transaction(name), st = tx.objectStore(name), rq = st.openCursor();
         rq.onsuccess = () => { const c = rq.result; if (c) { out.set(c.key, c.value); c.continue(); } else ok(out); }; rq.onerror = () => ok(out); }));
@@ -976,6 +977,43 @@ class KeptMap extends Map {
     fill(m) { m.forEach((v, k) => { if (!super.has(k)) super.set(k, v); }); }
 }
 const CLCACHE = new KeptMap('cl');
+// ===== coins as pictures =====
+// On the pages full of coins, each coin is shown as a picture of its drawing (one image instead of hundreds of
+// shapes, which a phone shows at once). The picture is made once from the drawing, kept in the database, and made
+// again only when the coin changes. The one you open, flick or work in is the live drawing.
+const PICS = (() => {
+    const kept = new KeptMap('pic'), urls = new Map(), queue = [], wanted = new Map(); let busy = false;
+    const url = (id, key, px) => { const k = kept.get(id); if (!k || k.key !== key || k.px < px) return null;
+        let u = urls.get(id); if (!u || u.key !== key) { u = { key, u: URL.createObjectURL(k.blob) }; const old = urls.get(id); if (old) URL.revokeObjectURL(old.u); urls.set(id, u); } return u.u; };
+    let vars = null;      // the drawing's colours are page variables; a picture needs them written out
+    const plain = g => { if (!vars) { const cs = getComputedStyle(document.documentElement); vars = n => cs.getPropertyValue(n).trim() || '#000'; } return g.replace(/var\((--[\w-]+)\)/g, (m, n) => vars(n)); };
+    const make = (id, key, g, px) => new Promise(done => {
+        const sans = getComputedStyle(document.documentElement).getPropertyValue('--sans').trim().replace(/"/g, "'");
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ${SZ0} ${SZ0}" width="${px}" height="${px}" font-family="${sans}">${plain(g)}</svg>`;
+        const im = new Image(); im.onload = () => { try { const cv = document.createElement('canvas'); cv.width = cv.height = px; cv.getContext('2d').drawImage(im, 0, 0, px, px);
+            cv.toBlob(b => { if (b) kept.set(id, { key, px, blob: b }); done(!!b); }, 'image/webp', .92); } catch (e) { done(false); } };
+        im.onerror = () => done(false); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); });
+    // made one at a time, when the page is quiet; when one is ready, any coin still showing that drawing takes it
+    const run = async () => { if (busy) return; busy = true;
+        while (queue.length) { const id = queue.shift(), w = wanted.get(id); wanted.delete(id); if (!w || url(id, w.key, w.px)) { swap(id); continue; }
+            await new Promise(r => (self.requestIdleCallback || setTimeout)(r, { timeout: 200 })); await make(id, w.key, w.g, w.px); swap(id); }
+        busy = false; };
+    const swap = id => document.querySelectorAll(`svg[data-pid="${CSS.escape(id)}"]`).forEach(sv => { const el = sv.parentNode; if (!el || el.classList.contains('big') || el.querySelector(':scope > .coin')) return;
+        const u = url(id, sv.dataset.pkey, +sv.dataset.ppx); if (u) el.innerHTML = picTag(id, sv.dataset.pkey, +sv.dataset.ppx, u); });
+    const picTag = (id, key, px, u) => `<img class="pic" src="${u}" data-pid="${esc(id)}" data-pkey="${esc(key)}" data-ppx="${px}" alt="" draggable="false" decoding="async" loading="lazy">`;
+    return {
+        // the coin as a picture if there's a current one; otherwise its drawing, with a picture of it on the way
+        html(id, key, g, size) { const px = Math.min(768, Math.max(192, Math.ceil(size * (devicePixelRatio || 2) / 64) * 64)), u = url(id, key, px);
+            if (u) return picTag(id, key, px, u);
+            if (!wanted.has(id)) queue.push(id); wanted.set(id, { key, g, px }); setTimeout(run, 0);
+            return `<svg viewBox="0 0 ${SZ0} ${SZ0}" data-pid="${esc(id)}" data-pkey="${esc(key)}" data-ppx="${px}"><circle cx="200" cy="200" r="200" fill="transparent"/>${g}</svg>`; },
+        fill: m => kept.fill(m),
+    };
+})();
+// a coin shown as a picture becomes its live drawing (to be opened, flicked or worked in)
+const liveCl = el => { const im = el && el.querySelector(':scope > img.pic'); if (!im) return; const c = CLCACHE.get(el.dataset.open); if (c) el.innerHTML = svgOf(c.g); };
+const picCl = el => { if (!el || el.classList.contains('big') || el.querySelector(':scope > .coin')) return; const S = DB.shows.find(x => x.id === el.dataset.open), c = S && CLCACHE.get(S.id);
+    if (c && c.key === clKey(S)) el.innerHTML = PICS.html('cl:' + S.id, c.key, c.g, el.offsetWidth || 120); };
 // Tap a series and the rest fly off the screen, straight out away from it (all spreading from the same point, so
 // none ever crosses another), then it glides to the middle of the window and springs up as big as fits, and the page
 // stops scrolling. Tap it again (not on a season) and it shrinks back to its place and the rest fly back in.
@@ -1005,7 +1043,7 @@ function clusterField(list, width) {
     // on screen first, then the ones you scroll to (fillClusters), so the page never stalls on hundreds of maps at once.
     return `<div class="field" style="width:${width}px;height:${H.toFixed(0)}px">` + list.map((S, i) => {
         const c = CLCACHE.get(S.id), fresh = c && c.key === clKey(S), p = pos[i];
-        return `<div class="cl ${S.id === big ? 'big' : ''}" data-open="${S.id}" data-tile="${S.id}" ${fresh ? '' : 'data-fill="1"'} style="width:${(2 * p[2]).toFixed(1)}px;height:${(2 * p[2]).toFixed(1)}px;transform:${at(p[0] - p[2], p[1] - p[2])}">${svgOf(fresh ? c.g : PLACEHOLDER)}</div>`; }).join('') + '</div>';
+        return `<div class="cl ${S.id === big ? 'big' : ''}" data-open="${S.id}" data-tile="${S.id}" ${fresh ? '' : 'data-fill="1"'} style="width:${(2 * p[2]).toFixed(1)}px;height:${(2 * p[2]).toFixed(1)}px;transform:${at(p[0] - p[2], p[1] - p[2])}">${!fresh ? svgOf(PLACEHOLDER) : S.id === big ? svgOf(c.g) : PICS.html('cl:' + S.id, c.key, c.g, 2 * p[2])}</div>`; }).join('') + '</div>';
 }
 // the field is built once and kept: going to the zoom and back, ticking, searching back to the same list just puts
 // the same one back and redraws only the series that changed
@@ -1233,7 +1271,7 @@ function coinBack(S) {
 function coinBuild(el) {                     // the cluster's drawing becomes the front of a coin: an edge and a back beside it
     let c = coins.get(el), box = el.querySelector(':scope > .coin');
     if (box && c) return c;
-    const S = DB.shows.find(x => x.id === el.dataset.open), svg = el.querySelector(':scope > svg'); if (!S || !svg) return null;
+    liveCl(el); const S = DB.shows.find(x => x.id === el.dataset.open), svg = el.querySelector(':scope > svg'); if (!S || !svg) return null;
     const all = total(S) && seen(S) === total(S); let h = ''; for (let i = 0; i < COIN_FACETS; i++) h += '<div class="edge"></div>';
     box = document.createElement('div'); box.className = 'coin'; box.style.setProperty('--edge', all ? '#c8910f' : '#424242');
     box.innerHTML = h + `<div class="face front"></div><div class="face back">${coinBack(S)}</div>`;
@@ -1288,7 +1326,7 @@ function growCluster(id) {
     const list = libList(), width = field.offsetWidth, f = field.getBoundingClientRect();
     const keep = big; big = null; const base = fieldLayout(list, width).pos; big = keep;
     const bi = list.findIndex(S => S.id === id); if (bi < 0) return;
-    const r = base[bi][2], el = field.querySelector(`.cl[data-open="${id}"]`), seen = (x, y, rr) => f.top + y + rr > -20 && f.top + y - rr < innerHeight + 20;
+    const r = base[bi][2], el = field.querySelector(`.cl[data-open="${id}"]`); if (opening) liveCl(el); const seen = (x, y, rr) => f.top + y + rr > -20 && f.top + y - rr < innerHeight + 20;
     if (opening) {
         // the window between the bars: the series as big as fits with the up-next box under it, centred top to bottom
         const top = (app.querySelector('.fix-top') || {}).getBoundingClientRect?.().bottom || 0,
@@ -1309,7 +1347,7 @@ function growCluster(id) {
     } else {
         const R2 = geo.R, moved = geo.moved || []; big = null;
         el.style.transition = 'transform .26s cubic-bezier(.4,0,.6,1)'; el.style.transform = at(base[bi][0] - r, base[bi][1] - r, r / R2);
-        setTimeout(() => { if (big === id) return; el.style.transition = 'none'; el.style.width = el.style.height = (2 * r) + 'px'; el.style.transform = at(base[bi][0] - r, base[bi][1] - r); el.classList.remove('big'); }, 280);
+        setTimeout(() => { if (big === id) return; el.style.transition = 'none'; el.style.width = el.style.height = (2 * r) + 'px'; el.style.transform = at(base[bi][0] - r, base[bi][1] - r); el.classList.remove('big'); picCl(el); }, 280);
         // the ones that flew come back into sight; any others just go home unseen
         const flew = new Set(moved), els = field.querySelectorAll('.cl'); let i = 0;
         list.forEach((S, k) => { const c = els[k]; if (!c || k === bi) return; const tf = at(base[k][0] - r, base[k][1] - r); if (c.style.transform === tf) return;
@@ -1332,7 +1370,7 @@ function fillClusters() {
         const pick = todo.filter(near), list = (pick.length ? pick : todo).slice(0, 4), t0 = performance.now();
         for (const el of list) { const S = DB.shows.find(x => x.id === el.dataset.open); el.removeAttribute('data-fill'); if (!S) continue;
             let c = CLCACHE.get(S.id); if (!c || c.key !== clKey(S)) { const d = drawShow(view(S), 0, true); c = { key: clKey(S), g: d.g }; CLCACHE.set(S.id, c); }
-            el.innerHTML = svgOf(c.g); FIELD.keys.set(S.id, c.key); if (performance.now() - t0 > 12) break; }
+            el.innerHTML = el.classList.contains('big') ? svgOf(c.g) : PICS.html('cl:' + S.id, c.key, c.g, el.offsetWidth || 120); FIELD.keys.set(S.id, c.key); if (performance.now() - t0 > 12) break; }
         requestAnimationFrame(step); };
     requestAnimationFrame(step);
 }
@@ -1765,12 +1803,12 @@ function mField(keys, width) {      // a honeycomb, every cluster the same size
     const H = Math.max(...pos.map(p => p[1])) + 2 * r;
     if (keys.length < cols) { const dx = (width - (keys.length * step - GAP)) / 2; pos.forEach(p => p[0] += dx); }      // fewer than a row: centred
     return `<div class="mfield" style="height:${H.toFixed(0)}px">${keys.map((key, i) => { const d = mReady(key);
-        return `<div class="mcl" data-mo="${key}" ${d ? '' : 'data-mfill="1"'} style="width:${(2 * r).toFixed(1)}px;height:${(2 * r).toFixed(1)}px;transform:translate(${pos[i][0].toFixed(1)}px,${pos[i][1].toFixed(1)}px)">${svgOf((d || M_EMPTY).g, (d || M_EMPTY).SZ)}</div>`; }).join('')}</div>`;
+        return `<div class="mcl" data-mo="${key}" ${d ? '' : 'data-mfill="1"'} style="width:${(2 * r).toFixed(1)}px;height:${(2 * r).toFixed(1)}px;transform:translate(${pos[i][0].toFixed(1)}px,${pos[i][1].toFixed(1)}px)">${d ? PICS.html('mv:' + key, mSig(key), d.g, 2 * r) : svgOf(M_EMPTY.g)}</div>`; }).join('')}</div>`;
 }
 let mFillRun = 0;
 function mFill() { const run = ++mFillRun;      // the page shows at once; the clusters are drawn a few at a time after
     const step = () => { if (run !== mFillRun) return; const todo = [...document.querySelectorAll('.mcl[data-mfill]')]; if (!todo.length) return; const t0 = performance.now();
-        for (const el of todo) { const key = el.dataset.mo, d = mDraw(key); el.removeAttribute('data-mfill'); if (!d) continue; MDRAWN.set(key, { sig: mSig(key), d }); el.innerHTML = svgOf(d.g, d.SZ); if (performance.now() - t0 > 12) break; }
+        for (const el of todo) { const key = el.dataset.mo, d = mDraw(key); el.removeAttribute('data-mfill'); if (!d) continue; const sg = mSig(key); MDRAWN.set(key, { sig: sg, d }); el.innerHTML = PICS.html('mv:' + key, sg, d.g, el.offsetWidth || 120); if (performance.now() - t0 > 12) break; }
         setTimeout(step, 0); };
     setTimeout(step, 30); }
 let mPageW = 0, mResizeT = 0;
@@ -2691,13 +2729,13 @@ function drawWall() {
     if (!list.length) { box.innerHTML = '<div class="empty">NOTHING HERE YET</div>'; return; }
     const { r, pos } = wallLayout(list.length, W, H);
     box.innerHTML = list.map((S, i) => { const c = CLCACHE.get(S.id), fresh = c && c.key === clKey(S);
-        return `<div class="wl" data-w="${S.id}" ${fresh ? '' : 'data-fill="1"'} style="width:${(2 * r).toFixed(2)}px;height:${(2 * r).toFixed(2)}px;transform:${at(pos[i][0] - r, pos[i][1] - r)}">${svgOf(fresh ? c.g : PLACEHOLDER)}</div>`; }).join('');
+        return `<div class="wl" data-w="${S.id}" ${fresh ? '' : 'data-fill="1"'} style="width:${(2 * r).toFixed(2)}px;height:${(2 * r).toFixed(2)}px;transform:${at(pos[i][0] - r, pos[i][1] - r)}">${fresh ? PICS.html('cl:' + S.id, c.key, c.g, 2 * r) : svgOf(PLACEHOLDER)}</div>`; }).join('');
     // the ones not drawn yet come in a few per frame, so a big collection opens at once
     const run = ++wallRun;
     const step = () => { if (run !== wallRun) return; const todo = [...box.querySelectorAll('.wl[data-fill]')]; if (!todo.length) return; const t0 = performance.now();
         for (const el of todo) { const S = DB.shows.find(x => x.id === el.dataset.w); el.removeAttribute('data-fill'); if (!S) continue;
             let c = CLCACHE.get(S.id); if (!c || c.key !== clKey(S)) { c = { key: clKey(S), g: drawShow(view(S), 0, true).g }; CLCACHE.set(S.id, c); }
-            el.innerHTML = svgOf(c.g); if (performance.now() - t0 > 12) break; }
+            el.innerHTML = PICS.html('cl:' + S.id, c.key, c.g, el.offsetWidth || 60); if (performance.now() - t0 > 12) break; }
         requestAnimationFrame(step); };
     requestAnimationFrame(step);
 }
@@ -2719,10 +2757,10 @@ function drawFilmWall() {
     if (!list.length) { box.innerHTML = `<div class="empty">${fwallF === 'own' ? 'NO FILMS MARKED AS OWNED YET' : 'NO FILMS HERE'}</div>`; return; }
     const { r, pos } = wallLayout(list.length, W, H);
     box.innerHTML = list.map((m, i) => { const key = 's:' + m.id, d = mReady(key);
-        return `<div class="wl" data-mo="${key}" ${d ? '' : 'data-fill="1"'} style="width:${(2 * r).toFixed(2)}px;height:${(2 * r).toFixed(2)}px;transform:${at(pos[i][0] - r, pos[i][1] - r)}">${svgOf((d || M_EMPTY).g, (d || M_EMPTY).SZ)}</div>`; }).join('');
+        return `<div class="wl" data-mo="${key}" ${d ? '' : 'data-fill="1"'} style="width:${(2 * r).toFixed(2)}px;height:${(2 * r).toFixed(2)}px;transform:${at(pos[i][0] - r, pos[i][1] - r)}">${d ? PICS.html('mv:' + key, mSig(key), d.g, 2 * r) : svgOf(M_EMPTY.g)}</div>`; }).join('');
     const run = ++wallRun;      // the ones not drawn yet come in a few per frame
     const step = () => { if (run !== wallRun) return; const todo = [...box.querySelectorAll('.wl[data-fill]')]; if (!todo.length) return; const t0 = performance.now();
-        for (const el of todo) { const key = el.dataset.mo, d = mDraw(key); el.removeAttribute('data-fill'); if (!d) continue; MDRAWN.set(key, { sig: mSig(key), d }); el.innerHTML = svgOf(d.g, d.SZ); if (performance.now() - t0 > 12) break; }
+        for (const el of todo) { const key = el.dataset.mo, d = mDraw(key); el.removeAttribute('data-fill'); if (!d) continue; const sg = mSig(key); MDRAWN.set(key, { sig: sg, d }); el.innerHTML = PICS.html('mv:' + key, sg, d.g, el.offsetWidth || 60); if (performance.now() - t0 > 12) break; }
         requestAnimationFrame(step); };
     requestAnimationFrame(step);
 }
@@ -2852,7 +2890,7 @@ addEventListener('resize', () => { clearTimeout(rzT); rzT = setTimeout(() => {  
     if (win.classList.contains('mwin') && mo) drawMo(true); else if (!win.classList.contains('on')) render(); }, 150); });
 DB.shows.forEach(warmArt);     // art for every series, loading and decoding before it's needed
 // the kept drawings are read back first (never waiting more than a moment), then the page is shown
-const DRAWLOAD = Promise.all([DRAWDB.all('cl'), DRAWDB.all('mv')]).then(([cl, mv]) => {
+const DRAWLOAD = Promise.all([DRAWDB.all('cl'), DRAWDB.all('mv'), DRAWDB.all('pic')]).then(([cl, mv, pic]) => { PICS.fill(pic);
     const ids = new Set(DB.shows.map(S => S.id)); cl.forEach((v, k) => { if (!ids.has(k)) cl.delete(k); }); CLCACHE.fill(cl); MDRAWN.fill(mv); return true; }).catch(() => false);
 let firstDone = false; const first = () => { if (firstDone) return; firstDone = true; render(); };
 Promise.race([DRAWLOAD, new Promise(r => setTimeout(r, 700))]).then(first);
