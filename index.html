@@ -102,29 +102,37 @@
     #nextbox.on { opacity: 1; transform: none; pointer-events: auto; }
     #nextbox.on.delay { transition: opacity .25s .5s, transform .3s .5s cubic-bezier(.2,.8,.3,1); }
     #nextbox.gold { border-color: var(--gold); } #nextbox.gold.dim { border-color: rgba(200,145,15,.6); }
-    #nextbox .nb-info { position: relative; flex: 1; min-height: 0; overflow: hidden; }
-    #nextbox .nb-info.moving { -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); }
-    #nextbox .nb-ep { position: absolute; inset: 0; display: flex; flex-direction: column; }
-    #nextbox .nb-k { font: 700 12px Arial, sans-serif; letter-spacing: .8px; text-transform: uppercase; color: rgba(255,255,255,.6); }
-    #nextbox .nb-t { padding: 0 14px; font-size: 18px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    #nextbox .nb-m { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 6px; margin-top: 5px; height: 20px; overflow: hidden; }
-    #nextbox .nb-m span { padding: 2px 8px; border-radius: 10px; background: rgba(255,255,255,.08); font: 700 11px Arial, sans-serif; color: rgba(255,255,255,.75); display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
-    #nextbox .nb-m span.fin { background: rgba(200,145,15,.22); color: #f0cf6e; }
-    #nextbox .nb-m i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; border: 2px solid currentColor; }
-    #nextbox .nb-d { flex: 1; min-height: 0; margin: 6px 0 0; padding: 0 16px; display: flex; align-items: center; justify-content: center; font-size: 13.5px; line-height: 1.4; color: rgba(255,255,255,.75); }
-    #nextbox .nb-d span { display: -webkit-box; -webkit-line-clamp: var(--lines, none); -webkit-box-orient: vertical; overflow: hidden; }
-    #nextbox .nb-tr { position: relative; flex: none; margin-top: 8px; height: 50px; border: 3px solid #000; border-radius: 25px; background: #000; overflow: hidden; touch-action: none; }
-    #nextbox .nb-fill { position: absolute; z-index: 1; left: 0; top: 0; bottom: 0; width: 44px; border-radius: 22px; background: var(--done); }
-    #nextbox .nb-lab { position: absolute; inset: 0; padding-left: 40px; display: grid; place-items: center; white-space: nowrap; font: 700 .8rem Georgia, 'Times New Roman', serif; letter-spacing: .14em; text-transform: uppercase; color: rgba(255,255,255,.55); pointer-events: none; }
-    #nextbox .nb-knob { position: absolute; z-index: 2; left: 2px; top: 2px; width: 40px; height: 40px; border-radius: 20px; background: var(--done); display: grid; place-items: center; justify-items: end; padding-right: 11px; cursor: grab; touch-action: none; }
-    #nextbox .nb-knob svg { width: 18px; height: 18px; fill: none; stroke: #fff; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
-    #nextbox .nb-ring { position: absolute; inset: -3px; border-radius: 50%; border: 3px solid var(--done); opacity: 0; pointer-events: none; }
-    #nextbox .nb-wait { flex: none; margin-top: 8px; height: 50px; border: 3px solid #000; border-radius: 25px; background: var(--bg-3); display: flex; align-items: center; justify-content: center; gap: .5em;
+    :where(#nextbox, .fcard) .nb-info { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+    :where(#nextbox, .fcard) .nb-info.moving { -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); }
+    :where(#nextbox, .fcard) .nb-ep { position: absolute; inset: 0; display: flex; flex-direction: column; }
+    :where(#nextbox, .fcard) .nb-k { font: 700 12px Arial, sans-serif; letter-spacing: .8px; text-transform: uppercase; color: rgba(255,255,255,.6); }
+    :where(#nextbox, .fcard) .nb-t { padding: 0 14px; font-size: 18px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    :where(#nextbox, .fcard) .nb-m { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 6px; margin-top: 5px; height: 20px; overflow: hidden; }
+    :where(#nextbox, .fcard) .nb-m span { padding: 2px 8px; border-radius: 10px; background: rgba(255,255,255,.08); font: 700 11px Arial, sans-serif; color: rgba(255,255,255,.75); display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+    :where(#nextbox, .fcard) .nb-m span.fin { background: rgba(200,145,15,.22); color: #f0cf6e; }
+    :where(#nextbox, .fcard) .nb-m i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; border: 2px solid currentColor; }
+    :where(#nextbox, .fcard) .nb-d { flex: 1; min-height: 0; margin: 6px 0 0; padding: 0 16px; display: flex; align-items: center; justify-content: center; font-size: 13.5px; line-height: 1.4; color: rgba(255,255,255,.75); }
+    :where(#nextbox, .fcard) .nb-d span { display: -webkit-box; -webkit-line-clamp: var(--lines, none); -webkit-box-orient: vertical; overflow: hidden; }
+    :where(#nextbox, .fcard) .nb-tr { position: relative; flex: none; margin-top: 8px; height: 50px; border: 3px solid #000; border-radius: 25px; background: #000; overflow: hidden; touch-action: none; }
+    :where(#nextbox, .fcard) .nb-fill { position: absolute; z-index: 1; left: 0; top: 0; bottom: 0; width: 44px; border-radius: 22px; background: var(--done); }
+    :where(#nextbox, .fcard) .nb-lab { position: absolute; inset: 0; padding-left: 40px; display: grid; place-items: center; white-space: nowrap; font: 700 .8rem Georgia, 'Times New Roman', serif; letter-spacing: .14em; text-transform: uppercase; color: rgba(255,255,255,.55); pointer-events: none; }
+    :where(#nextbox, .fcard) .nb-knob { position: absolute; z-index: 2; left: 2px; top: 2px; width: 40px; height: 40px; border-radius: 20px; background: var(--done); display: grid; place-items: center; justify-items: end; padding-right: 11px; cursor: grab; touch-action: none; }
+    :where(#nextbox, .fcard) .nb-knob svg { width: 18px; height: 18px; fill: none; stroke: #fff; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+    :where(#nextbox, .fcard) .nb-ring { position: absolute; inset: -3px; border-radius: 50%; border: 3px solid var(--done); opacity: 0; pointer-events: none; }
+    :where(#nextbox, .fcard) .nb-wait { flex: none; margin-top: 8px; height: 50px; border: 3px solid #000; border-radius: 25px; background: var(--bg-3); display: flex; align-items: center; justify-content: center; gap: .5em;
         font: 700 .8rem Georgia, 'Times New Roman', serif; letter-spacing: .14em; text-transform: uppercase; color: rgba(255,255,255,.6); white-space: nowrap; }
-    #nextbox .nb-wait b { font: inherit; color: #fff; }
-    #nextbox .nb-wait.seen { background: var(--done); color: rgba(0,0,0,.7); } #nextbox .nb-wait.seen b { color: #000; }
+    :where(#nextbox, .fcard) .nb-wait b { font: inherit; color: #fff; }
+    :where(#nextbox, .fcard) .nb-wait.seen { background: var(--done); color: rgba(0,0,0,.7); } #nextbox .nb-wait.seen b { color: #000; }
     #sgrow { position: fixed; z-index: 14; } #sgrow svg { display: block; width: 100%; height: 100%; overflow: visible; font-family: var(--sans); } #sgrow .ep { cursor: pointer; }
-    #nextbox .nb-wait.gold { background: var(--gold); color: #000; } #nextbox .nb-wait.gold b { color: #000; } #nextbox.dim .nb-wait.gold { background: rgba(200,145,15,.62); }
+    :where(#nextbox, .fcard) .nb-wait.gold { background: var(--gold); color: #000; } #nextbox .nb-wait.gold b { color: #000; } #nextbox.dim .nb-wait.gold { background: rgba(200,145,15,.62); }
+    /* the film card under an opened film: like Up next, left aligned, the date tag always the same width */
+    .fcard { position: relative; display: flex; flex-direction: column; height: 250px; margin: 6px auto 8px; padding: 12px 10px; background: var(--bg-2); border: 6px solid rgba(255,255,255,.16); border-radius: 30px; overflow: hidden; -webkit-user-select: none; user-select: none; }
+    .fcard.gold { border-color: var(--gold); }
+    .fcard .fk { font: 700 12px Arial, sans-serif; letter-spacing: .8px; text-transform: uppercase; color: rgba(255,255,255,.6); }
+    .fcard .ft { font-size: 22px; font-weight: 800; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .fcard .nb-m { justify-content: flex-start; } .fcard .nb-m span.dt { width: 180px; justify-content: center; } .fcard .nb-m span.gr { background: rgba(72,169,113,.2); color: #8fdcb0; }
+    .fcard .nb-d { justify-content: flex-start; text-align: left; padding: 0; }
+    .fcard .rew .nb-fill, .fcard .rew .nb-knob { background: var(--gold); } .fcard .rew .nb-ring { border-color: var(--gold); }
     .fix-foot { transition: transform .32s cubic-bezier(.4,0,.2,1); } .fix-foot.away { transform: translateY(calc(100% + 20px)); }
     /* clusters view: one field of every series' map */
     .fieldbox { margin-top: 2px; overflow-x: clip; overflow-clip-margin: 0; }
@@ -159,6 +167,8 @@
     .fm .ib { flex: none; width: 40px; display: flex; align-items: center; justify-content: center; border-left: 3px solid #000; background: #fff; color: #000; font-size: 14px; cursor: pointer; }
     .fm .ib.x { background: var(--color-1); color: #fff; }
     .tpl.on { background: var(--color-4); } .tpl.own { opacity: .5; cursor: default; }
+    .logwin .fm .ib { flex: 0 0 auto; min-width: 46px; display: grid; place-items: center; padding: 0 10px; border-left: 3px solid #000; font: 800 12px Arial, sans-serif; cursor: pointer; }
+    .logwin .fm .ib.red { background: var(--color-1); color: #fff; } .logwin .fm .t { white-space: normal; }
     .ask { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.55); display: flex; align-items: flex-end; justify-content: center; padding: 12px 12px calc(12px + env(safe-area-inset-bottom)); }
     .ask-box { width: 100%; max-width: 480px; padding: 12px; background: var(--bg-2); border: 3px solid #000; border-radius: 12px; }
     .ask-t { font: 800 16px var(--sans); color: #fff; text-align: center; } .ask-q { margin: 2px 0 6px; font-size: 13px; color: rgba(255,255,255,.7); text-align: center; }
@@ -1681,9 +1691,43 @@ function mAdd(mv, w, wa) {
     return m;
 }
 // played today, or played on an unknown date (kept with no date here and on Trakt); unplaying removes it
+// the film's plays, newest first: { at (when, or null for unknown), hid (Trakt's id for it, once known) }
+const mLog = m => { if (!m.log) m.log = m.w ? [{ at: realAt(m.wa) }].concat(Array.from({ length: Math.max(0, (m.plays || 1) - 1) }, () => ({ at: null }))) : []; return m.log; };
+// after the log changes: watched or not, how many plays, the latest dated one
+function mFromLog(m) { const L = mLog(m); m.plays = L.length; m.w = L.length ? 1 : 0; const d = L.map(x => x.at).filter(Boolean).sort().pop();
+    delete m.wa; delete m.wu; if (L.length) { if (d) m.wa = d; else m.wu = 1; } }
+function mPlay(m, unknown) {
+    const at = unknown ? null : new Date().toISOString(); mLog(m).unshift({ at }); mFromLog(m); save();
+    T.sendMovie(m, true, at || 'unknown'); }
 function mWatch(m, w, unknown) { m.w = w ? 1 : 0; delete m.wa; delete m.wu;
     if (w) { if (unknown) m.wu = 1; else m.wa = new Date().toISOString(); }
     save(); T.sendMovie(m, w, w ? (unknown ? 'unknown' : m.wa) : undefined); }
+// ===== the watch log: every play of a film, in a window of its own over the film =====
+// From Trakt when it's linked (each play with its date), otherwise what's been kept here. A play can be taken off.
+let logEl = null, logSure = -1;
+function openLog(m) {
+    logEl = document.createElement('div'); logEl.className = 'win sp on logwin'; logEl.style.zIndex = 40; logSure = -1; document.body.appendChild(logEl);
+    logEl.onclick = ev => { const b = ev.target.closest('[data-lx]'); if (!b) return; const x = b.dataset.lx;
+        if (x === 'back') { logEl.remove(); logEl = null; return drawMo(true); }
+        if (x === 'again') return askPlayed(m, () => drawLog(m), true);
+        const i = +x.slice(3); if (x.startsWith('rm:')) { if (logSure !== i) { logSure = i; return drawLog(m); } logSure = -1; return logRemove(m, i); } };
+    drawLog(m);
+    if (T.on() && m.trakt) T.req('/sync/history/movies/' + m.trakt + '?limit=200', { auth: true }).then(r => { if (!Array.isArray(r)) return;
+        m.log = r.map(h => ({ at: realAt(h.watched_at), hid: h.id })); mFromLog(m); save(); if (logEl) drawLog(m); }).catch(() => {});
+}
+function drawLog(m) {
+    if (!logEl) return; const L = mLog(m), when = at => at ? new Date(at).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) + ' · ' + new Date(at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : 'Date unknown';
+    logEl.innerHTML = `<div class="sh-head"><div class="bk" data-lx="back">Back</div><h2>Watch log</h2></div><div class="body">
+        <div class="nx"><div class="nl"><div class="k">${L.length} play${L.length === 1 ? '' : 's'}</div><div class="t">${esc(m.t)}</div></div><div class="btn nb" data-lx="again">Rewatch</div></div>
+        ${L.length ? L.map((x, i) => `<div class="fm w"><div class="n">${L.length - i}</div><div class="t">${when(x.at)}</div><div class="ib ${logSure === i ? 'red' : ''}" data-lx="rm:${i}">${logSure === i ? 'Sure?' : '✕'}</div></div>`).join('') : '<div class="note">No plays yet.</div>'}
+        <div class="note">Tap ✕ twice to take a play off${T.on() && m.trakt ? ', here and on Trakt' : ''}.</div></div>`;
+}
+async function logRemove(m, i) {
+    const L = mLog(m), x = L[i]; if (!x) return;
+    if (T.on() && m.trakt) { try { if (x.hid) await T.req('/sync/history/remove', { method: 'POST', body: { ids: [x.hid] }, auth: true });
+        else if (L.length === 1) await T.req('/sync/history/remove', { method: 'POST', body: { movies: [{ ids: { trakt: m.trakt } }] }, auth: true }); } catch (e) { toast('Trakt: ' + e.message); return drawLog(m); } }
+    L.splice(i, 1); mFromLog(m); save(); drawLog(m);
+}
 // a film going on the watchlist: the Watchlist playlist here, and Trakt's watchlist
 function mWatchlist(m) {
     let G = DB.mgroups.find(g => g.tl === 'watchlist'); if (!G) { G = { id: uid(), kind: 'list', name: 'Watchlist', color: COLORS[DB.mgroups.length % COLORS.length], films: [], tl: 'watchlist' }; DB.mgroups.push(G); }
@@ -1691,12 +1735,12 @@ function mWatchlist(m) {
     if (T.on() && m.trakt) T.req('/sync/watchlist', { method: 'POST', body: { movies: [{ ids: { trakt: m.trakt } }] }, auth: true }).catch(e => toast('Trakt watchlist: ' + e.message));
 }
 // asks when it was played: today, or an unknown date
-function askPlayed(m, done) {
+function askPlayed(m, done, again) {
     const el = document.createElement('div'); el.className = 'ask';
-    el.innerHTML = `<div class="ask-box"><div class="ask-t">${esc(m.t)}</div><div class="ask-q">When did you watch it?</div>
-        <div class="btn" data-k="now">Played today</div><div class="btn" data-k="unknown">Played · unknown date</div><div class="btn red" data-k="no">Cancel</div></div>`;
+    el.innerHTML = `<div class="ask-box"><div class="ask-t">${esc(m.t)}</div><div class="ask-q">${again ? 'When did you watch it again?' : 'When did you watch it?'}</div>
+        <div class="btn" data-k="now">${again ? 'Rewatched today' : 'Played today'}</div><div class="btn" data-k="unknown">${again ? 'Rewatched' : 'Played'} · unknown date</div><div class="btn red" data-k="no">Cancel</div></div>`;
     el.onclick = ev => { ev.stopPropagation(); const b = ev.target.closest('[data-k]'); if (!b && ev.target !== el) return; el.remove(); const k = b ? b.dataset.k : 'no';
-        if (k === 'no') return; mWatch(m, true, k === 'unknown'); done && done(); };
+        if (k === 'no') return; mPlay(m, k === 'unknown'); done && done(); };
     document.body.appendChild(el);
 }
 
@@ -1998,6 +2042,41 @@ function moviesStats() {
 // ----- an open franchise, playlist or film -----
 let mo = null;      // { key, edit, term, found, msg }
 function openMo(key) { mo = { key, edit: false, term: '', found: [], msg: '' }; win.className = 'win sp mwin on'; win.onclick = moClick; drawMo(); }
+// the card under an opened film: year · runtime · certificate, the title, a date tag (released / releases / last
+// played / played with no date, always the same width), owned, Trakt's summary (shrinking to fit), and the slider:
+// slide to mark it watched today, or, once watched, rewatched. Not out yet: how long to go.
+function filmCard(m) {
+    const out = mOut(m), day = d => new Date(d).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+    const tag = m.w ? (m.wa ? `<span class="dt gr">Last played ${day(m.wa)}</span>` : '<span class="dt gr">Played · date unknown</span>') : `<span class="dt">${out ? 'Released' : 'Releases'}${m.rel ? ' ' + mDay(m.rel) : ''}</span>`;
+    const days = !out && m.rel ? Math.max(0, Math.ceil((Date.parse(m.rel) - Date.now()) / 86400e3)) : null;
+    if (m.d === undefined) filmSummary(m);
+    return `<div class="fcard ${m.w ? 'gold' : ''}" data-fc="${m.id}"><div class="fk">${[m.y, m.rt ? m.rt + ' min' : '', m.cert].filter(Boolean).join(' · ')}</div><div class="ft">${esc(m.t)}</div>
+        <div class="nb-m">${tag}${m.o ? '<span><i></i>Owned</span>' : ''}</div><div class="nb-d"><span>${esc(m.d || '')}</span></div>
+        ${out ? `<div class="nb-tr ${m.w ? 'rew' : ''}"><div class="nb-fill"></div><div class="nb-lab">${m.w ? 'Slide to mark as rewatched' : 'Slide to mark as watched'}</div><div class="nb-knob">${NB_CK}<div class="nb-ring"></div></div></div>`
+            : `<div class="nb-wait">${days === null ? 'Release date <b>TBA</b>' : days <= 1 ? 'Out <b>' + (days ? 'tomorrow' : 'today') + '</b>' : 'Out in <b>' + days + '</b> days'}</div>`}</div>`;
+}
+// the summary from Trakt (and its certificate), fetched once and kept with the film
+async function filmSummary(m) { if (!m.trakt || m.dq) return; m.dq = 1;
+    try { const r = await T.req('/movies/' + m.trakt + '?extended=full'); m.d = ((r && r.overview) || '').trim(); if (r && r.certification) m.cert = r.certification; save(); } catch (e) { delete m.dq; return; }
+    delete m.dq; const c = win.querySelector(`.fcard[data-fc="${m.id}"]`); if (c) { c.querySelector('.nb-d span').textContent = m.d; c.querySelector('.fk').textContent = [m.y, m.rt ? m.rt + ' min' : '', m.cert].filter(Boolean).join(' · '); nbLines(c); } }
+// the film card's slider: the same feel as Up next. At the end it closes round the knob, ripples, and the film is played.
+function filmHook(card) {
+    const tr = card.querySelector('.nb-tr'); nbLines(card); if (!tr) return; const k = tr.querySelector('.nb-knob'), fill = tr.querySelector('.nb-fill'), lab = tr.querySelector('.nb-lab'), m = MV(card.dataset.fc);
+    let x0 = null, max = 0, d = 0, ext = 0, vel = 0, lx = 0, lt = 0, busy = false;
+    const anim = (el, kf, o) => { const a = el.animate(kf, Object.assign({ fill: 'forwards' }, o)); return Promise.race([a.finished.catch(() => {}), new Promise(r => setTimeout(r, (o.duration || 0) + 80))]); }, stop = (...e) => e.forEach(x => x.getAnimations().forEach(a => a.cancel()));
+    const set = x => { d = x; ext += (Math.min(x, Math.min(22, Math.abs(vel) * 18)) - ext) * .2; k.style.width = (40 + ext) + 'px'; k.style.transform = `translateX(${x - ext}px)`; fill.style.width = (x + 44) + 'px'; };
+    k.onpointerdown = e => { if (busy) return; x0 = e.clientX; max = tr.clientWidth - 44; lx = e.clientX; lt = performance.now(); k.setPointerCapture(e.pointerId); d = 0; ext = 0; };
+    k.onpointermove = e => { if (x0 === null) return; const n = performance.now(); vel = vel * .7 + .3 * (e.clientX - lx) / Math.max(8, n - lt); lx = e.clientX; lt = n; set(Math.max(0, Math.min(max, e.clientX - x0))); };
+    k.onpointerup = k.onpointercancel = async () => { if (x0 === null) return; x0 = null; vel = 0; k.style.width = '40px'; k.style.transform = `translateX(${d}px)`;
+        if (d < max * .9) { const f = d; d = 0; await Promise.all([anim(k, [{ transform: `translateX(${f}px)` }, { transform: 'translateX(0)' }], { duration: 450, easing: 'cubic-bezier(.34,1.56,.64,1)' }), anim(fill, [{ width: (f + 44) + 'px' }, { width: '44px' }], { duration: 450, easing: 'cubic-bezier(.34,1.56,.64,1)' })]);
+            stop(k, fill); k.style.transform = 'translateX(0)'; fill.style.width = '44px'; return; }
+        busy = true; try { const W = tr.offsetWidth, ez = 'cubic-bezier(.65,0,.35,1)'; lab.style.opacity = 0;
+            await Promise.all([anim(tr, [{ width: W + 'px', marginLeft: '0px' }, { width: '50px', marginLeft: (W / 2 - 25) + 'px' }], { duration: 420, easing: ez }), anim(k, [{ transform: `translateX(${max}px)` }, { transform: 'translateX(0px)' }], { duration: 420, easing: ez }), anim(fill, [{ width: (max + 44) + 'px' }, { width: '44px' }], { duration: 420, easing: ez })]);
+            stop(k, fill); k.style.transform = 'translateX(0px)'; fill.style.width = '44px';
+            await anim(k.querySelector('.nb-ring'), [{ transform: 'scale(1)', opacity: .9 }, { transform: 'scale(1.8)', opacity: 0 }], { duration: 450, easing: 'ease-out' });
+            if (m) mPlay(m, false); } catch (e) { console.error(e); }
+        drawMo(true); };
+}
 function drawMo(keepScroll) {
     const b = win.querySelector('.body'), sc = keepScroll && b ? b.scrollTop : 0;
     const [k, id] = mo.key.split(':'), size = Math.max(200, Math.min(pageW() - 8, (innerHeight || 800) - 64)); win.style.setProperty('--ring', size + 'px');
@@ -2005,8 +2084,8 @@ function drawMo(keepScroll) {
     if (k === 's') { const m = MV(id); if (!m) { closeWin(); return render(); } head = m.t;
         const out = mOut(m), groups = DB.mgroups.filter(G => G.films.includes(m.id));
         body = `<div class="big">${drawFilm(m, false, size)}</div>
-            <div class="nx"><div class="nl"><div class="k">${m.y || ''}${m.rt ? ' · ' + m.rt + ' min' : ''}${out ? '' : ' · Coming ' + (m.rel ? mDay(m.rel) : 'soon')}${m.w && m.wa ? ' · Watched ' + new Date(m.wa).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : m.w ? ' · Watched, date unknown' : ''}</div><div class="t">${esc(m.t)}</div></div>
-                <div class="btn nb ${out ? '' : 'off'}" data-mw="${m.id}">${m.w ? 'Unplay' : 'Played'}</div></div>
+              ${filmCard(m)}
+            ${m.w ? `<div class="btn" data-mx="log">Watch log · ${mLog(m).length} play${mLog(m).length === 1 ? '' : 's'}</div>` : ''}
             <div class="dv">Franchises and playlists</div>
             ${groups.length ? groups.map(G => `<div class="fm in w" data-mgo="${G.id}"><div class="n" style="background:var(--${G.color})">✓</div><div class="t">${esc(G.name)}</div><div class="y">${G.kind === 'fr' ? 'Franchise' : 'Playlist'}</div></div>`).join('') : '<div class="note">Not in a franchise or playlist yet.</div>'}
             <div class="btn" data-mx="pick">Add to a franchise or playlist</div>
@@ -2068,6 +2147,7 @@ function drawMo(keepScroll) {
     if (k !== 's' && !mo.edit) { const G = DB.mgroups.find(x => x.id === id), f = grpFilms(G);
         win.querySelectorAll('.big .ep').forEach(el => { const m = f[+el.dataset.e]; if (m && mOut(m)) el.dataset.mw = m.id; }); }
     const nb = win.querySelector('.body'); if (nb && sc) nb.scrollTop = sc;
+    const fc = win.querySelector('.fcard'); if (fc) filmHook(fc);
 }
 async function moTrakt() { if (!T.ok() || !mo.term.trim() || mo.busy) return; mo.busy = true; drawMo(true);
     try { mo.found = (await T.req('/search/movie?extended=full&limit=20&query=' + encodeURIComponent(mo.term.trim()))) || []; mo.msg = mo.found.length ? '' : 'Trakt found nothing for that.'; }
@@ -2088,7 +2168,8 @@ function moClick(ev) {
     if (d.mgo) { mo = { key: 'g:' + d.mgo, edit: false, term: '', found: [], msg: '', prev: mo }; return drawMo(); }
     if (d.mnew) { const name = (mo.pq || '').trim(); if (!name) return; const m = MV(id);
         DB.mgroups.push({ id: uid(), kind: d.mnew, name, color: COLORS[DB.mgroups.length % COLORS.length], films: m ? [m.id] : [] }); save(); mo.pq = ''; return drawMo(); }
-    if (d.mw) { const m = MV(d.mw); if (!m) return; if (m.w) { mWatch(m, false); return drawMo(true); } return askPlayed(m, () => drawMo(true)); }
+    if (d.mw) { const m = MV(d.mw); if (!m) return; return askPlayed(m, () => drawMo(true), !!m.w); }      // never unplays: a watched film is rewatched (a wrong play comes off in its watch log)
+    if (d.mx === 'log') { const m = MV(id); if (m) openLog(m); return; }
     if (d.min) { const g = DB.mgroups.find(x => x.id === d.min), m = MV(id); if (!g || !m) return; const i = g.films.indexOf(m.id); i >= 0 ? g.films.splice(i, 1) : g.films.push(m.id); save(); return drawMo(true); }
     if (d.mx === 'edit') { mo.edit = true; return drawMo(); }
     if (d.mx === 'done') { mo.edit = false; return drawMo(); }
