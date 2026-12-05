@@ -1146,11 +1146,12 @@ function renderMain() {
     // top row: Movies, Television, and Data and Settings (shared by both); the second row only for Movies and Television
     const shared = tab === 'data' || tab === 'settings', topAct = shared ? tab : film ? 'movies' : 'tv';
     const kindRow = `<div class="gt-top kind-row">${[['movies', 'Movies', 'var(--color-7)', 'kind'], ['tv', 'Television', 'var(--color-11)', 'kind'], ['data', 'Data', 'var(--color-2)', 'tab'], ['settings', 'Settings', 'var(--color-5)', 'tab']].map(([id, label, color, at]) => `<div class="gt-tab ${id === topAct ? 'active' : ''}" data-${at}="${id}" style="--tab-color:${color}"><span>${label}</span></div>`).join('')}</div>`;
-    const third = film ? tab === 'main' : tab === 'main' || tab === 'stats';      // a third row of header under the tabs
+    const third = tab === 'main' || tab === 'stats';      // a third row of header under the tabs
     const rows = shared ? 1 : third ? 3 : 2;
     const srt = SORTS.find(x => x[0] === L.sort) || SORTS[0];      // the sort's way round, as Stack Tracker shows it: ▲ or ▼
     const dirMark = srt[3] ? `<i class="dir"><svg viewBox="0 0 40 40"><polygon points="${L.desc ? '10.4,11 29.6,11 20,27.6' : '10.4,29 29.6,29 20,12.4'}" fill="var(--ink)" stroke="var(--ink)" stroke-width="5" stroke-linejoin="round"/></svg></i>` : '';
     app.innerHTML = `<div class="fix-top">${kindRow}${shared ? '' : topTabs(tab, [['main', 'Main', 'var(--color-1)'], ['soon', 'Upcoming', 'var(--color-6)'], ['stats', 'Stats', 'var(--color-3)']])}
+        ${film && tab === 'stats' ? `<div class="gt-row2 sxrow"><div class="gt-top">${MSTABS.map(([id, label, color]) => `<div class="gt-tab ${id === (DB.settings.mstab || 'over') ? 'active' : ''}" data-mstab="${id}" style="--tab-color:${color}"><span>${label}</span></div>`).join('')}</div></div>` : ''}
         ${film && tab === 'main' ? `<div class="gt-row2 sxrow"><div class="gt-top">${MSECS.map(([id, label, color]) => `<div class="gt-tab ${id === (DB.settings.msec || 'all') ? 'active' : ''}" data-msec="${id}" style="--tab-color:${color}"><span>${label}</span></div>`).join('')}</div></div>` : ''}
         ${!film && tab === 'stats' ? `<div class="gt-row2 sxrow"><div class="gt-top">${STABS.map(([id, label, color]) => `<div class="gt-tab ${id === (DB.settings.stab || 'over') ? 'active' : ''}" data-stab="${id}" style="--tab-color:${color}"><span>${label}</span></div>`).join('')}</div></div>` : ''}
         ${!film && tab === 'main' ? `<div class="gt-row2"><div id="sort-card" class="${searching ? 'searching' : ''}" data-a="sortwin"><span id="sort-search" data-a="search">${ic('mag', 12)}</span><input id="sort-q" value="${esc(q)}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Search series"><span id="sort-close" data-a="unsearch">${ic('x', 12)}</span>
@@ -1561,19 +1562,143 @@ function moviesSoon() {      // like Television's Upcoming: poster, title, relea
     if (tba.length) h += '<div class="sdiv"><span>Date to be announced</span></div>' + tba.map(card).join('');
     return `<div class="simple">${h}</div>`;
 }
+// ----- Movies Stats: the same six tabs as Television's, worked out from films (and franchises and playlists) -----
+const MSTABS = [['over', 'Overview', 'var(--color-3)'], ['time', 'Time', 'var(--color-7)'], ['act', 'Activity', 'var(--color-5)'], ['habits', 'Habits', 'var(--color-6)'], ['lib', 'Library', 'var(--color-4)'], ['soon', 'Ahead', 'var(--color-2)']];
 function moviesStats() {
     if (!DB.movies.length) return '<div class="empty">NO FILMS YET — ADD SOME TO SEE STATS</div>';
-    const n0 = x => Number(x).toLocaleString(), out = DB.movies.filter(mOut), w = DB.movies.filter(m => m.w), mins = w.reduce((a, m) => a + (m.rt || 0), 0);
-    const left = out.filter(m => !m.w), leftMin = left.reduce((a, m) => a + (m.rt || 0), 0), hm = t => t >= 60 ? Math.floor(t / 60) + 'h ' + (t % 60) + 'm' : t + 'm';
-    const fr = DB.mgroups.filter(G => G.kind === 'fr'), ls = DB.mgroups.filter(G => G.kind === 'list'), full = G => { const f = grpItems(G); return f.length && f.every(x => x.done); };
-    const dec = {}; w.forEach(m => { if (m.y) { const d = Math.floor(m.y / 10) * 10; dec[d] = (dec[d] || 0) + 1; } }); const topDec = Object.entries(dec).sort((a, b) => b[1] - a[1])[0];
-    const yr = new Date().getFullYear(), thisYear = w.filter(m => m.wa && new Date(m.wa).getFullYear() === yr).length;
-    const rew = DB.movies.filter(m => (m.plays || 0) > 1).sort((a, b) => b.plays - a.plays)[0];
-    const tile = (v, l) => `<div class="mst"><b>${v}</b><small>${l}</small></div>`;
-    return `<div class="dv">Films</div><div class="msts">${tile(n0(DB.movies.length), 'In your library')}${tile(n0(w.length), 'Watched')}${tile(n0(left.length), 'Out, not watched')}${tile(n0(DB.movies.length - out.length), 'Not out yet')}
-        ${tile(hm(mins), 'Time watched')}${tile(hm(leftMin), 'Time left to watch')}${tile(n0(thisYear), 'Watched in ' + yr)}${tile(topDec ? topDec[0] + 's' : '—', 'Decade you watch most')}</div>
-        <div class="dv">Franchises and playlists</div><div class="msts">${tile(fr.filter(full).length + ' / ' + fr.length, 'Franchises complete')}${tile(ls.filter(full).length + ' / ' + ls.length, 'Playlists complete')}
-        ${tile(rew ? esc(rew.t) : '—', rew ? 'Most rewatched · ' + rew.plays + ' plays' : 'Most rewatched')}${tile(w.length && out.length ? Math.round(w.length / out.length * 100) + '%' : '—', 'Of films out, watched')}</div>`;
+    const sub = DB.settings.mstab || 'over', now = Date.now(), DAY = 864e5;
+    const n0 = x => Number(x).toLocaleString(), pct = (a, b) => b ? Math.round(a / b * 100) + '%' : '—', pl = (n, w) => n0(n) + ' ' + w + (n === 1 ? '' : 's');
+    const fmtD = t => new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }), dayKey = t => { const d = new Date(t); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
+    const keyD = k => { const p = k.split('-').map(Number); return new Date(p[0], p[1] - 1, p[2]).getTime(); };
+    const hm = t => { t = Math.round(t); const d = Math.floor(t / 1440), h = Math.floor(t % 1440 / 60), m = t % 60; return d ? d + 'd ' + h + 'h' : h ? h + 'h ' + m + 'm' : m + 'm'; };
+    const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const tile = (v, l, tone) => `<div class="sx-t ${tone || ''}"><b>${v}</b><span>${l}</span></div>`, grid = (...t) => `<div class="sx-grid">${t.join('')}</div>`;
+    const row = (l, v, tone) => `<div class="st-row"><span>${l}</span><b class="${tone || ''}">${v}</b></div>`;
+    const card = (h, body) => `<div class="st-card"><div class="st-h">${h}</div>${body}</div>`;
+    const cols = (vals, labels, col, hi) => { const m = Math.max(1, ...vals); return `<div class="sx-cols">${vals.map((v, i) => `<div class="sx-c ${i === hi ? 'hi' : ''}"><i style="height:${(v / m * 100).toFixed(1)}%;${col ? 'background:' + col : ''}"></i><em>${v || ''}</em><span>${labels[i]}</span></div>`).join('')}</div>`; };
+    const bars = list => { const m = Math.max(1, ...list.map(x => x[1])); return list.map(([l, v, c, txt]) => `<div class="sx-b"><span>${esc(l)}</span><div><i style="width:${(v / m * 100).toFixed(1)}%;background:${c || 'var(--color-5)'}"></i></div><b>${txt || n0(v)}</b></div>`).join(''); };
+    const big = (v, l, f) => `<div class="st-card"><div class="st-big"><b>${v}</b><span>${l}</span></div>${f === undefined ? '' : `<div class="st-bar"><i style="width:${(Math.max(0, Math.min(1, f)) * 100).toFixed(1)}%"></i></div>`}</div>`;
+    const relT = m => m.rel ? Date.parse(m.rel + 'T12:00') : m.y ? Date.parse(m.y + '-07-01T12:00') : NaN;
+    const ALL = DB.movies, OUT = ALL.filter(mOut), W = ALL.filter(m => m.w), U = OUT.filter(m => !m.w), SOON = ALL.filter(m => !mOut(m));
+    const dated = W.filter(m => m.wa && !isNaN(Date.parse(m.wa))).map(m => ({ m, wa: Date.parse(m.wa) })).sort((a, b) => a.wa - b.wa);
+    const rt = m => m.rt || 0, plays = m => m.w ? Math.max(1, m.plays || 1) : 0;
+    const FR = DB.mgroups.filter(G => G.kind === 'fr'), LS = DB.mgroups.filter(G => G.kind === 'list');
+    const prog = G => { const it = grpItems(G), d = it.filter(x => x.done).length; return { G, n: it.length, d, f: it.length ? d / it.length : 0 }; };
+    const days = new Map(); dated.forEach(x => { const k = dayKey(x.wa); days.set(k, (days.get(k) || 0) + 1); });
+    const noDates = '<div class="note">No watch dates yet. Films you mark played today, and history synced from Trakt, fill this in. Films played on an unknown date aren\'t counted here.</div>';
+    const wl = DB.mgroups.find(g => g.tl === 'watchlist');
+    let h = '';
+
+    if (sub === 'over') {
+        h += grid(tile(n0(ALL.length), 'Films'), tile(n0(W.length), 'Watched', 'good'), tile(n0(U.length), 'Out, unwatched', 'bad'), tile(n0(SOON.length), 'Not out yet'), tile(n0(FR.length), 'Franchises'), tile(n0(LS.length), 'Playlists'));
+        h += big(pct(W.length, OUT.length), 'of the films that are out, watched', OUT.length ? W.length / OUT.length : 0);
+        h += card('Films by status', row('Watched, with a date', n0(dated.length), 'good') + row('Watched, date unknown', n0(W.filter(m => m.wu || !m.wa).length)) + row('Rewatched', n0(W.filter(m => (m.plays || 1) > 1).length), 'busy')
+            + row('Out, not watched', n0(U.length)) + row('Not out yet', n0(SOON.length)) + row('On your watchlist', wl ? n0(wl.films.length) : '—'));
+        const fp = FR.map(prog);
+        h += card('Franchises', row('Complete', n0(fp.filter(p => p.n && p.d === p.n).length), 'good') + row('In progress', n0(fp.filter(p => p.d && p.d < p.n).length), 'busy') + row('Not started', n0(fp.filter(p => !p.d).length))
+            + row('Films in franchises', n0(new Set(FR.flatMap(G => G.films)).size)) + row('Series in franchises', n0(new Set(FR.flatMap(G => G.shows || [])).size)) + row('Films on their own', n0(ALL.length - inFranchise().size)));
+        const lp = LS.map(prog);
+        if (LS.length) h += card('Playlists', row('Complete', n0(lp.filter(p => p.n && p.d === p.n).length), 'good') + row('In progress', n0(lp.filter(p => p.d && p.d < p.n).length), 'busy') + row('Not started', n0(lp.filter(p => !p.d).length))
+            + row('Biggest playlist', esc(lp.slice().sort((a, b) => b.n - a.n)[0].G.name) + ' · ' + n0(lp.slice().sort((a, b) => b.n - a.n)[0].n)));
+        if (dated.length) { const f = dated[0].wa;
+            h += card('At a glance', row('Watching since', fmtD(f)) + row('Days with a film', n0(days.size)) + row('Per month, on average', (dated.length / Math.max(1, (now - f) / 30.44 / DAY)).toFixed(1))
+                + row('Latest watch', esc(dated.at(-1).m.t) + ' · ' + fmtD(dated.at(-1).wa))); }
+        h += card('Library', row('Linked to Trakt', n0(ALL.filter(m => m.trakt).length) + ' of ' + n0(ALL.length)) + row('With a runtime', n0(ALL.filter(m => m.rt).length)) + row('Total plays', n0(W.reduce((a, m) => a + plays(m), 0))));
+    }
+
+    else if (sub === 'time') {
+        const wt = W.reduce((a, m) => a + rt(m) * plays(m), 0), first = W.reduce((a, m) => a + rt(m), 0), left = U.reduce((a, m) => a + rt(m), 0), lib = ALL.reduce((a, m) => a + rt(m), 0);
+        const withRt = ALL.filter(m => m.rt), wRt = W.filter(m => m.rt);
+        h += grid(tile(hm(wt), 'Time watched', 'good'), tile(hm(left), 'Out, left to watch', 'bad'), tile(hm(SOON.reduce((a, m) => a + rt(m), 0)), 'Not out yet'), tile(hm(wt - first), 'On rewatches'), tile(withRt.length ? Math.round(lib / withRt.length) + 'm' : '—', 'Average film'), tile(hm(lib), 'Whole library'));
+        h += big(pct(first, first + left), 'of the out films\' running time watched', first + left ? first / (first + left) : 0);
+        if (wl) { const wm = wl.films.map(MV).filter(Boolean).filter(m => !m.w); h += card('Watchlist', row('Films not watched', n0(wm.length)) + row('Running time', hm(wm.reduce((a, m) => a + rt(m), 0))) + row('At two films a week', Math.ceil(wm.length / 2) + ' weeks')); }
+        if (wRt.length) { const s = wRt.slice().sort((a, b) => b.rt - a.rt);
+            h += card('Longest and shortest', row('Longest watched', esc(s[0].t) + ' · ' + hm(s[0].rt)) + row('Shortest watched', esc(s.at(-1).t) + ' · ' + hm(s.at(-1).rt))
+                + (U.filter(m => m.rt).length ? row('Longest still to watch', (x => esc(x.t) + ' · ' + hm(x.rt))(U.filter(m => m.rt).sort((a, b) => b.rt - a.rt)[0])) : '')); }
+        const bk = [['Under 90 min', 0, 90], ['90–119 min', 90, 120], ['120–149 min', 120, 150], ['150–179 min', 150, 180], ['3 hours or more', 180, 1e9]];
+        h += card('Watched, by length', bars(bk.map(([l, a, b], i) => [l, wRt.filter(m => m.rt >= a && m.rt < b).length, ['var(--color-4)', 'var(--color-11)', 'var(--color-5)', 'var(--color-6)', 'var(--color-1)'][i]])));
+        if (dated.length) { const yrs = new Map(); dated.forEach(x => { const y = new Date(x.wa).getFullYear(); yrs.set(y, (yrs.get(y) || 0) + rt(x.m)); });
+            h += card('Hours watched, by year', bars([...yrs].sort((a, b) => b[0] - a[0]).slice(0, 10).map(([y, t]) => [String(y), t, 'var(--color-7)', hm(t)]))); }
+        const most = W.filter(m => m.rt && (m.plays || 1) > 1).sort((a, b) => b.rt * b.plays - a.rt * a.plays).slice(0, 5);
+        if (most.length) h += card('Most time on one film', bars(most.map(m => [m.t, m.rt * m.plays, 'var(--color-2)', hm(m.rt * m.plays) + ' · ' + m.plays + '×'])));
+    }
+
+    else if (sub === 'act') {
+        if (!dated.length) return `<div class="sx">${noDates}</div>`;
+        const first = dated[0].wa, since = t => dated.filter(x => x.wa >= t).length, D0 = new Date();
+        const y0 = new Date(D0.getFullYear(), 0, 1).getTime(), m0 = new Date(D0.getFullYear(), D0.getMonth(), 1).getTime(), today0 = new Date(new Date().setHours(0, 0, 0, 0)).getTime();
+        const wk0 = today0 - ((D0.getDay() + 6) % 7) * DAY, ly0 = new Date(D0.getFullYear() - 1, 0, 1).getTime();
+        h += grid(tile(n0(since(today0)), 'Today'), tile(n0(since(wk0)), 'This week'), tile(n0(since(m0)), 'This month'), tile(n0(since(y0)), 'This year'), tile(n0(dated.filter(x => x.wa >= ly0 && x.wa < y0).length), 'Last year'), tile(n0(since(now - 365 * DAY)), 'Last 365 days'));
+        const start = today0 - (25 * 7 + ((D0.getDay() + 6) % 7)) * DAY, mx = Math.max(1, ...days.values()); let cells = '';
+        for (let t = start; t <= today0; t += DAY) { const v = days.get(dayKey(t)) || 0; cells += `<i title="${fmtD(t)}: ${v}" style="${v ? `background:var(--color-4);opacity:${(.3 + .7 * v / mx).toFixed(2)}` : ''}"></i>`; }
+        h += card('Last 26 weeks', `<div class="sx-heat">${cells}</div><div class="sx-heat-k"><span>Mon at top · busier is brighter</span><span>${pl(days.size, 'film day')} all time</span></div>`);
+        const dset = new Set(days.keys()); let best = 0, run = 0, bestEnd = 0, gap = 0, gapEnd = 0, g = 0;
+        for (let t = new Date(first).setHours(12, 0, 0, 0); t <= now; t += DAY) { if (dset.has(dayKey(t))) { run++; if (run > best) { best = run; bestEnd = t; } if (g > gap) { gap = g; gapEnd = t; } g = 0; } else { run = 0; g++; } }
+        let cur = 0; for (let t = new Date().setHours(12, 0, 0, 0), i = 0; i < 4000; i++, t -= DAY) { if (dset.has(dayKey(t))) cur++; else if (i === 0) continue; else break; }
+        const busiest = [...days].sort((a, b) => b[1] - a[1])[0];
+        const moMap = new Map(); dated.forEach(x => { const d = new Date(x.wa), k = d.getFullYear() * 12 + d.getMonth(); moMap.set(k, (moMap.get(k) || 0) + 1); });
+        const bm = [...moMap].sort((a, b) => b[1] - a[1])[0];
+        h += card('Records', row('Most films in a day', busiest[1] + ' · ' + fmtD(keyD(busiest[0])), 'good') + row('Busiest month', bm[1] + ' films · ' + MON[bm[0] % 12] + ' ' + Math.floor(bm[0] / 12))
+            + row('Longest run of film days', pl(best, 'day') + (best > 1 ? ' · to ' + fmtD(bestEnd) : '')) + row('Current run', pl(cur, 'day'), cur ? 'busy' : '') + row('Longest break', pl(gap, 'day') + (gap ? ' · to ' + fmtD(gapEnd) : ''))
+            + row('Double features', n0([...days.values()].filter(v => v >= 2).length) + ' days'));
+        const mv = [], ml = []; for (let i = 11; i >= 0; i--) { const a = new Date(D0.getFullYear(), D0.getMonth() - i, 1).getTime(), b = new Date(D0.getFullYear(), D0.getMonth() - i + 1, 1).getTime();
+            mv.push(dated.filter(x => x.wa >= a && x.wa < b).length); ml.push(MON[new Date(a).getMonth()].slice(0, 1)); }
+        h += card('Last 12 months', cols(mv, ml, 'var(--color-5)', 11));
+        const yrs = new Map(); dated.forEach(x => { const y = new Date(x.wa).getFullYear(); yrs.set(y, (yrs.get(y) || 0) + 1); });
+        h += card('By year', bars([...yrs].sort((a, b) => b[0] - a[0]).map(([y, v]) => [String(y), v, 'var(--color-11)'])));
+        h += card('Latest watched', dated.slice(-8).reverse().map(x => row(esc(x.m.t), fmtD(x.wa))).join(''));
+    }
+
+    else if (sub === 'habits') {
+        if (!dated.length) return `<div class="sx">${noDates}</div>`;
+        const wd = [0, 0, 0, 0, 0, 0, 0], hr = new Array(24).fill(0), mo = new Array(12).fill(0);
+        dated.forEach(x => { const d = new Date(x.wa); wd[d.getDay()]++; hr[d.getHours()]++; mo[d.getMonth()]++; });
+        const order = [1, 2, 3, 4, 5, 6, 0], topWd = order.reduce((a, b) => wd[b] > wd[a] ? b : a, 1), topHr = hr.indexOf(Math.max(...hr));
+        const wkend = wd[0] + wd[6], hl = h24 => new Date(2000, 0, 1, h24).toLocaleTimeString(undefined, { hour: 'numeric' });
+        h += grid(tile(WD[topWd], 'Favourite day'), tile(hl(topHr), 'Favourite hour'), tile(pct(wkend, dated.length), 'On weekends'), tile(MON[mo.indexOf(Math.max(...mo))], 'Busiest month'), tile(n0(W.filter(m => (m.plays || 1) > 1).length), 'Rewatched'), tile((days.size ? dated.length / days.size : 0).toFixed(2), 'Films per film day'));
+        h += card('By day of the week', cols(order.map(i => wd[i]), order.map(i => WD[i].slice(0, 2)), 'var(--color-6)', order.indexOf(topWd)));
+        const parts = [['Morning', 5, 12], ['Afternoon', 12, 17], ['Evening', 17, 21], ['Late night', 21, 29]];
+        h += card('Time of day', bars(parts.map(([l, a, b]) => [l, hr.reduce((s, v, i) => s + ((i >= a && i < b) || (i + 24 >= a && i + 24 < b) ? v : 0), 0), 'var(--color-7)'])));
+        h += card('By month of the year', cols(mo, MON.map(m => m.slice(0, 1)), 'var(--color-5)', mo.indexOf(Math.max(...mo))));
+        // October horror, December holidays: what you watch when
+        const yearsBack = dated.filter(x => x.m.y).map(x => new Date(x.wa).getFullYear() - x.m.y);
+        if (yearsBack.length) { const avg = yearsBack.reduce((a, b) => a + b, 0) / yearsBack.length;
+            h += card('New or old', row('Watched in its release year', n0(yearsBack.filter(v => v <= 0).length)) + row('Within 2 years of release', n0(yearsBack.filter(v => v <= 2).length))
+                + row('10 or more years after', n0(yearsBack.filter(v => v >= 10).length)) + row('On average, watched after release', avg.toFixed(1) + ' years')); }
+        const rw = W.filter(m => (m.plays || 1) > 1).sort((a, b) => b.plays - a.plays).slice(0, 8);
+        if (rw.length) h += card('Most rewatched', bars(rw.map(m => [m.t, m.plays, 'var(--color-2)', m.plays + ' plays'])));
+    }
+
+    else if (sub === 'lib') {
+        const dec = new Map(); ALL.forEach(m => { if (!m.y) return; const d = Math.floor(m.y / 10) * 10, v = dec.get(d) || [0, 0]; v[0]++; if (m.w) v[1]++; dec.set(d, v); });
+        const decs = [...dec].sort((a, b) => a[0] - b[0]);
+        h += grid(tile(decs.length ? decs.reduce((a, b) => b[1][0] > a[1][0] ? b : a)[0] + 's' : '—', 'Most films from'), tile((x => x ? x.y : '—')(ALL.filter(m => m.y).sort((a, b) => a.y - b.y)[0]), 'Oldest film'),
+            tile(n0(ALL.filter(m => m.y && m.y < 1980).length), 'Before 1980'), tile(n0(ALL.filter(m => m.y >= new Date().getFullYear() - 1).length), 'Last 2 years'), tile(n0(FR.length), 'Franchises'), tile(n0(LS.length), 'Playlists'));
+        h += card('By decade · films and watched', bars(decs.map(([d, v]) => [d + 's', v[0], 'var(--color-4)', v[1] + ' / ' + v[0]])));
+        const yrW = W.filter(m => m.y).sort((a, b) => a.y - b.y);
+        if (yrW.length) h += card('Oldest and newest watched', row('Oldest', esc(yrW[0].t) + ' · ' + yrW[0].y) + row('Newest', esc(yrW.at(-1).t) + ' · ' + yrW.at(-1).y)
+            + (U.filter(m => m.y).length ? row('Oldest still to watch', (x => esc(x.t) + ' · ' + x.y)(U.filter(m => m.y).sort((a, b) => a.y - b.y)[0])) : ''));
+        if (FR.length) h += card('Franchises, by progress', bars(FR.map(prog).sort((a, b) => b.f - a.f || b.n - a.n).slice(0, 15).map(p => [p.G.name, Math.max(.001, p.f), `var(--${p.G.color})`, p.d + ' / ' + p.n])));
+        if (LS.length) h += card('Playlists, by progress', bars(LS.map(prog).sort((a, b) => b.f - a.f || b.n - a.n).slice(0, 15).map(p => [p.G.name, Math.max(.001, p.f), `var(--${p.G.color})`, p.d + ' / ' + p.n])));
+        const biggest = FR.map(prog).sort((a, b) => b.n - a.n)[0];
+        if (biggest) h += card('Franchises', row('Biggest', esc(biggest.G.name) + ' · ' + biggest.n) + row('Average size', (FR.reduce((a, G) => a + grpItems(G).length, 0) / FR.length).toFixed(1))
+            + row('With TV series in them', n0(FR.filter(G => (G.shows || []).length).length)) + row('Spanning the most years', (x => x ? esc(x.G.name) + ' · ' + x.span + ' years' : '—')(FR.map(G => { const ys = grpItems(G).map(x => x.year).filter(Boolean); return { G, span: ys.length ? Math.max(...ys) - Math.min(...ys) : 0 }; }).sort((a, b) => b.span - a.span)[0])));
+    }
+
+    else {      // ahead
+        const up = SOON.slice().sort((a, b) => (relT(a) || 9e15) - (relT(b) || 9e15)), dated2 = up.filter(m => m.rel), next = dated2[0];
+        const dleft = m => Math.max(0, Math.round((new Date(m.rel + 'T00:00').getTime() - new Date().setHours(0, 0, 0, 0)) / DAY));
+        h += grid(tile(n0(SOON.length), 'Not out yet'), tile(next ? n0(dleft(next)) : '—', 'Days to the next'), tile(n0(dated2.filter(m => dleft(m) <= 30).length), 'In the next 30 days'), tile(n0(dated2.filter(m => dleft(m) <= 365).length), 'In the next year'), tile(n0(up.length - dated2.length), 'Date to be announced'), tile(hm(SOON.reduce((a, m) => a + rt(m), 0)), 'Running time'));
+        if (next) h += big(esc(next.t), 'is next · ' + fmtD(Date.parse(next.rel + 'T12:00')) + ' · in ' + pl(dleft(next), 'day'));
+        if (dated2.length) h += card('Coming up', dated2.slice(0, 10).map(m => row(esc(m.t), mDay(m.rel) + ' · ' + dleft(m) + 'd')).join(''));
+        const byY = new Map(); up.forEach(m => { const y = m.rel ? +m.rel.slice(0, 4) : m.y || 'TBA'; byY.set(y, (byY.get(y) || 0) + 1); });
+        if (byY.size) h += card('By year', bars([...byY].sort((a, b) => String(a[0]).localeCompare(String(b[0]))).map(([y, v]) => [String(y), v, 'var(--color-2)'])));
+        const frSoon = FR.map(G => ({ G, k: grpItems(G).filter(x => !x.out).length })).filter(x => x.k).sort((a, b) => b.k - a.k);
+        if (frSoon.length) h += card('Franchises with more coming', bars(frSoon.slice(0, 10).map(x => [x.G.name, x.k, `var(--${x.G.color})`])));
+        if (wl) { const wm = wl.films.map(MV).filter(Boolean).filter(m => !m.w && mOut(m)); h += card('Watchlist', row('Out and waiting', n0(wm.length)) + row('Oldest on it', (x => x ? esc(x.t) + ' · ' + (x.y || '') : '—')(wm.filter(m => m.y).sort((a, b) => a.y - b.y)[0]))); }
+        if (!SOON.length) h += '<div class="note">Nothing in your films is waiting on a release.</div>';
+    }
+    return `<div class="sx">${h}</div>`;
 }
 
 // ----- an open franchise, playlist or film -----
@@ -1778,12 +1903,13 @@ async function mImport(what) {
 // ===== TAPS =====
 document.addEventListener('click', ev => {
     if (ev.target.closest('#win')) return;
-    const el = ev.target.closest('#sort-search,#sort-close') || ev.target.closest('[data-a],[data-kind],[data-msec],[data-mo],[data-tab],[data-stab],[data-open],[data-mv],[data-season],[data-ep],[data-sall],[data-smv],[data-sdel],[data-emv],[data-edel],[data-eadd],.sz,.ep[data-s]'); if (!el) return;
+    const el = ev.target.closest('#sort-search,#sort-close') || ev.target.closest('[data-a],[data-kind],[data-msec],[data-mstab],[data-mo],[data-tab],[data-stab],[data-open],[data-mv],[data-season],[data-ep],[data-sall],[data-smv],[data-sdel],[data-emv],[data-edel],[data-eadd],.sz,.ep[data-s]'); if (!el) return;
     const d = el.dataset, a = d.a, S = DB.shows.find(x => x.id === (screen.name === 'series' ? screen.id : big));
     if (!(d.sdel !== undefined || d.edel !== undefined || a === 'del')) sure = null;
     // main window
     if (d.kind) { DB.settings.kind = d.kind; save(); if (screen.name === 'main' && (screen.tab === 'data' || screen.tab === 'settings')) screen.tab = 'main'; window.scrollTo(0, 0); return render(); }
     if (d.msec) { DB.settings.msec = d.msec; save(); window.scrollTo(0, 0); return render(); }
+    if (d.mstab) { DB.settings.mstab = d.mstab; save(); window.scrollTo(0, 0); return render(); }
     if (d.mo) return openMo(d.mo);
     if (d.stab) { DB.settings.stab = d.stab; save(); window.scrollTo(0, 0); return render(); }
     if (d.tab) { if (screen.name === 'main') { screen.tab = d.tab; acting = null; window.scrollTo(0, 0); } else { mode = d.tab; zoom = null; } return render(); }
