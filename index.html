@@ -445,6 +445,8 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 const total = S => S.seasons.reduce((a, s) => a + s.eps.length, 0);
 const seen = S => S.seasons.reduce((a, s) => a + s.eps.filter(e => e.w).length, 0);
 // aired: a manual episode (no date kept) always is; a Trakt one once its first air date has passed (none yet: not aired)
+// Trakt gives a play on an unknown date as 1 Jan 1970 (or no date): that's "date unknown", never a real watch date
+const realAt = t => t && Date.parse(t) > Date.UTC(1971, 0, 1) ? t : null;
 const aired = e => e.a === undefined || (!!e.a && Date.parse(e.a) <= Date.now());
 const nextEp = S => { for (let q = 0; q < S.seasons.length; q++) { const e = S.seasons[q].eps.findIndex(x => !x.w && aired(x)); if (e >= 0) return [q, e]; } return null; };
 const nextAir = S => { let t = null; S.seasons.forEach(s => s.eps.forEach(e => { if (!e.w && !aired(e) && e.a && (!t || e.a < t)) t = e.a; })); return t; };   // the soonest coming air date
@@ -847,9 +849,9 @@ function applyWatched(S, x, exact) {
     (x.seasons || []).forEach(ps => { const s = S.seasons.find(z => z.n === ps.number); if (!s) return;
         (ps.episodes || []).forEach(pe => { if (reset && pe.last_watched_at && Date.parse(pe.last_watched_at) < reset) return;
             const ep = s.eps.find(z => (z.n || 0) === pe.number) || s.eps[pe.number - 1]; if (!ep) return; has.add(ep);
-            if (!ep.w) { ep.w = 1; changed++; } if (pe.last_watched_at && ep.wa !== pe.last_watched_at) ep.wa = pe.last_watched_at; }); });
+            if (!ep.w) { ep.w = 1; changed++; } const at = realAt(pe.last_watched_at); if (at && ep.wa !== at) ep.wa = at; else if (!at && ep.wa && !realAt(ep.wa)) delete ep.wa; }); });
     if (exact && !T.pending()) S.seasons.forEach(s => s.eps.forEach(ep => { if (ep.w && !has.has(ep)) { ep.w = 0; delete ep.wa; changed++; } }));
-    S.lw = x.last_watched_at || S.lw; if (changed) S.updated = Date.now();
+    S.lw = realAt(x.last_watched_at) || S.lw; if (changed) S.updated = Date.now();
     return changed;
 }
 async function pullShow(S, quiet) {
@@ -1379,6 +1381,9 @@ const moveIn = (arr, i, d) => { const j = i + d; if (i < 0 || j < 0 || j >= arr.
 // films: { id, trakt, slug, t, y, rel (release day, YYYY-MM-DD), rt (minutes), w, wa (when watched), plays, added }
 // groups: { id, kind: 'fr' (franchise, kept in release order) | 'list' (playlist, your order), name, color, films: [film ids], tl (Trakt list id) }
 DB.movies = DB.movies || []; DB.mgroups = DB.mgroups || [];
+// plays already saved with Trakt's 1970 stand-in date become "date unknown"
+DB.movies.forEach(m => { if (m.wa && !realAt(m.wa)) { delete m.wa; if (m.w) m.wu = 1; } });
+DB.shows.forEach(S => { if (S.lw && !realAt(S.lw)) delete S.lw; S.seasons.forEach(s => s.eps.forEach(e => { if (e.wa && !realAt(e.wa)) delete e.wa; })); });
 DB.settings.msec = 'all';      // the app opens on Main (of Movies or Television, whichever was last) showing All
 const MV = id => DB.movies.find(m => m.id === id);
 const mOut = m => m.rel ? Date.parse(m.rel + 'T12:00') <= Date.now() : !(m.y && m.y > new Date().getFullYear());
@@ -1870,7 +1875,7 @@ async function maddClick(ev) {
 async function mPullWatched(exact) {
     const r = await T.all('/sync/watched/movies?extended=full', { auth: true }), has = new Set(); let seen = 0, changed = 0, added = 0;
     r.forEach(x => { if (!x || !x.movie || !x.movie.ids) return; const before = DB.movies.length, m0 = DB.movies.find(z => z.trakt === x.movie.ids.trakt), was = m0 && m0.w;
-        const m = mAdd(x.movie, 1, x.last_watched_at); m.plays = x.plays || 1; if (x.last_watched_at) delete m.wu; else { m.wu = 1; delete m.wa; } has.add(m.trakt); seen++; if (DB.movies.length > before) added++; else if (!was) changed++; });
+        const at = realAt(x.last_watched_at), m = mAdd(x.movie, 1, at); m.plays = x.plays || 1; if (at) delete m.wu; else { m.wu = 1; delete m.wa; } has.add(m.trakt); seen++; if (DB.movies.length > before) added++; else if (!was) changed++; });
     if (exact && !T.pending()) DB.movies.forEach(m => { if (m.trakt && m.w && !has.has(m.trakt)) { m.w = 0; delete m.wa; delete m.plays; changed++; } });
     return { seen, changed, added };
 }
@@ -2510,8 +2515,8 @@ async function autoSync(full) {
             for (const h of hist) { if (!h.show || !h.episode) continue; let S = DB.shows.find(z => z.trakt === h.show.ids.trakt);
                 if (!S) { try { S = await addShow(h.show); } catch (e) { continue; } if (!S) continue; }
                 const sea = S.seasons.find(z => z.n === h.episode.season), ep = sea && (sea.eps.find(z => (z.n || 0) === h.episode.number) || sea.eps[h.episode.number - 1]); if (!ep) continue;
-                if (!ep.w) { ep.w = 1; ticked++; } if (!ep.wa || h.watched_at > ep.wa) ep.wa = h.watched_at;
-                if (!S.lw || h.watched_at > S.lw) S.lw = h.watched_at; S.updated = Date.now(); touched.add(S.id); }
+                if (!ep.w) { ep.w = 1; ticked++; } const at = realAt(h.watched_at); if (at && (!ep.wa || at > ep.wa)) ep.wa = at;
+                if (at && (!S.lw || at > S.lw)) S.lw = at; S.updated = Date.now(); touched.add(S.id); }
         }
         s.act = act; s.syncAt = started; save();
         let fm = { changed: 0, added: 0 }; try { fm = await mSync(la, full); save(); } catch (e) { if (full) toast('Films: ' + e.message); }
