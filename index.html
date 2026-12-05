@@ -1005,6 +1005,14 @@ async function epSummary(S, q, e) {
     catch (err) { delete ep.dq; return; }
     delete ep.dq; const el = $('nextbox').querySelector(`.nb-d[data-k="${S.id}:${q}:${e}"] span`); if (el) { el.textContent = ep.d; nbLines(el.closest('.nb-ep')); }
 }
+const realTitle = t => t && !/^(tba|tbd|episode \d+)$/i.test(t.trim());
+function sinceAired(S) {
+    let t = 0; S.seasons.forEach(x => x.eps.forEach(e => { if (e.a && aired(e)) { const v = Date.parse(e.a); if (v > t) t = v; } })); if (!t) return '';
+    const a = new Date(t), b = new Date(); let y = b.getFullYear() - a.getFullYear(), m = b.getMonth() - a.getMonth(), d = b.getDate() - a.getDate();
+    if (d < 0) { m--; d += new Date(b.getFullYear(), b.getMonth(), 0).getDate(); } if (m < 0) { y--; m += 12; }
+    const u = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+    return 'Last aired ' + u(y, 'year') + ' · ' + u(m, 'month') + ' · ' + u(d, 'day') + ' ago';
+}
 function nbInfo(S) {
     const nx = nextEp(S), lastQ = S.seasons.length - 1;
     if (nx) { const [q, e] = nx, se = S.seasons[q], ep = se.eps[e], lastEp = e === se.eps.length - 1, st = showState(S);
@@ -1016,13 +1024,15 @@ function nbInfo(S) {
     const k = 'Caught up · Season ' + (last ? last.n || lastQ + 1 : 1), done = S.seasons.reduce((a, x) => a + x.eps.length, 0);
     let E;
     if (na) { const d = Math.max(0, Math.ceil((Date.parse(na) - Date.now()) / 86400e3)), nq = S.seasons.findIndex(x => x.eps.some(e => !e.w && !aired(e))), ne = nq >= 0 ? S.seasons[nq].eps.findIndex(e => !e.w && !aired(e)) : 0, newSeason = ne === 0;
-        E = { k, t: newSeason ? 'Season ' + (S.seasons[nq].n || nq + 1) + ' next' : 'Next episode coming', m: (newSeason ? 'Premieres ' : 'Airs ') + airDay(na), d: newSeason ? 'You\'re caught up. The new season starts soon.' : 'You\'re caught up. The next episode airs soon.', w: d === 0 ? 'Out <b>today</b>' : d === 1 ? 'Out <b>tomorrow</b>' : `${newSeason ? 'Next season' : 'Next episode'} in <b>${d}</b> days` }; }
+        const ce = nq >= 0 ? S.seasons[nq].eps[ne] : null, named = ce && realTitle(ce.t);
+        E = { k: named ? 'Coming next · S' + pad(S.seasons[nq].n || nq + 1, 10) + ' · E' + pad(ne + 1, 10) : k, t: named ? ce.t : newSeason ? 'Season ' + (S.seasons[nq].n || nq + 1) + ' next' : 'Next episode coming', m: (newSeason ? 'Premieres ' : 'Airs ') + airDay(na), d: newSeason ? 'You\'re caught up. The new season starts soon.' : 'You\'re caught up. The next episode airs soon.', w: d === 0 ? 'Out <b>today</b>' : d === 1 ? 'Out <b>tomorrow</b>' : `${newSeason ? 'Next season' : 'Next episode'} in <b>${d}</b> days` }; }
     else if (st === 'ended') E = { k: 'Series complete', t: S.name, m: 'Ended · ' + S.seasons.length + ' season' + (S.seasons.length > 1 ? 's' : '') + ' · ' + done + ' episodes', d: 'You\'ve watched every episode. The show has ended, so there\'s nothing more to come.', w: '<b>Watched it all</b>', gold: 1 };
     else if (st === 'canceled') E = { k: 'Series complete', t: S.name, m: 'Canceled after season ' + (last ? last.n || lastQ + 1 : 1), d: 'You\'ve watched every episode there is. The show was canceled, so it won\'t be continued.', w: '<b>Canceled</b> · watched it all', gold: 1, dim: 1 };
     else if (st === 'renewed') E = { k, t: 'Season ' + ((last ? last.n || lastQ + 1 : 0) + 1) + ' is coming', m: 'Renewed · date to be announced', d: 'The show is coming back. The countdown starts as soon as a premiere date is set.', w: 'Renewed · <b>date TBA</b>' };
     else E = { k, t: 'Waiting on news', m: 'Renewal not announced', d: 'There\'s no word yet on another season. If it\'s renewed or ended, this card changes on the next sync.', w: 'Renewal <b>unknown</b>' };
     if (left && !na) E.k = k;
-    return { key: S.id + ':end', end: E, html: `<div class="nb-k" style="${E.gold ? 'color:#f0cf6e' + (E.dim ? ';opacity:.7' : '') : ''}">${E.k}</div><div class="nb-t">${esc(E.t)}</div><div class="nb-m"><span class="${E.gold ? 'fin' : ''}">${esc(E.m)}</span></div><div class="nb-d"><span>${E.d}</span></div>` };
+    const ago = sinceAired(S);
+    return { key: S.id + ':end', end: E, html: `<div class="nb-k" style="${E.gold ? 'color:#f0cf6e' + (E.dim ? ';opacity:.7' : '') : ''}">${E.k}</div><div class="nb-t">${esc(E.t)}</div><div class="nb-m"><span class="${E.gold ? 'fin' : ''}">${esc(E.m)}</span></div>${ago ? `<div class="nb-m"><span>${ago}</span></div>` : ''}<div class="nb-d"><span>${E.d}</span></div>` };
 }
 // the summary shrinks until all of it fits (down to 10px); only past that is it cut off
 const nbLines = el => el.querySelectorAll('.nb-d').forEach(d => { const sp = d.firstElementChild; if (!sp) return; let fs = 13.5;
