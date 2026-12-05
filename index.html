@@ -848,7 +848,7 @@ const T = {
         if (!p || p.state !== u.searchParams.get('state')) return toast('That sign-in did not start here. Tap Sign in again.');
         try { await T.token({ code, code_verifier: p.verifier, grant_type: 'authorization_code' });
             try { const me = await T.req('/users/me', { auth: true }); DB.settings.user = me.username; save(); } catch (e) {}
-            toast('Signed in to Trakt'); } catch (e) { toast(e.message); }
+            } catch (e) { toast(e.message); }
         render();
     },
     search: q => T.req('/search/show?limit=15&query=' + encodeURIComponent(q)),
@@ -1928,7 +1928,7 @@ function moClick(ev) {
     if (d.madds && G) { G.shows = G.shows || []; if (!G.shows.includes(d.madds)) G.shows.push(d.madds); save(); return drawMo(true); }
     if (d.mgo) { mo = { key: 'g:' + d.mgo, edit: false, term: '', found: [], msg: '', prev: mo }; return drawMo(); }
     if (d.mnew) { const name = (mo.pq || '').trim(); if (!name) return; const m = MV(id);
-        DB.mgroups.push({ id: uid(), kind: d.mnew, name, color: COLORS[DB.mgroups.length % COLORS.length], films: m ? [m.id] : [] }); save(); mo.pq = ''; toast('Made ' + (d.mnew === 'fr' ? 'franchise' : 'playlist') + ' ' + name); return drawMo(); }
+        DB.mgroups.push({ id: uid(), kind: d.mnew, name, color: COLORS[DB.mgroups.length % COLORS.length], films: m ? [m.id] : [] }); save(); mo.pq = ''; return drawMo(); }
     if (d.mw) { const m = MV(d.mw); if (!m) return; if (m.w) { mWatch(m, false); return drawMo(true); } return askPlayed(m, () => drawMo(true)); }
     if (d.min) { const g = DB.mgroups.find(x => x.id === d.min), m = MV(id); if (!g || !m) return; const i = g.films.indexOf(m.id); i >= 0 ? g.films.splice(i, 1) : g.films.push(m.id); save(); return drawMo(true); }
     if (d.mx === 'edit') { mo.edit = true; return drawMo(); }
@@ -1983,16 +1983,16 @@ async function maddSearch() { const term = madd.term.trim(); if (!term) { madd.f
 async function maddClick(ev) {
     const el = ev.target.closest('[data-tab],[data-x],[data-mpick],[data-ma],[data-col],[data-mi]'); if (!el) return; const d = el.dataset;
     if (d.ma) { const [how, k] = d.ma.split(':'), x = madd.found[+k]; if (!x) return; const m = mAdd(x.movie);
-        if (how === 'wl') { mWatchlist(m); toast('On your watchlist: ' + m.t); }
+        if (how === 'wl') { mWatchlist(m); }
         else if (m.w) toast('Already played. Open the film to unwatch it first.');
-        else { mWatch(m, true, how === 'unk'); toast('Played' + (how === 'unk' ? ' (unknown date)' : ' today') + ': ' + m.t); }
+        else { mWatch(m, true, how === 'unk'); }
         save(); const b = win.querySelector('.body'), sc = b ? b.scrollTop : 0; drawMovieAdd(); const nb = win.querySelector('.body'); if (nb) nb.scrollTop = sc; return; }
     if (d.tab) { madd.tab = d.tab; madd.msg = ''; return drawMovieAdd(); }
     if (d.x === 'cancel') { closeWin(); return render(); }
     if (d.mpick !== undefined) { const k = +d.mpick; madd.pick.has(k) ? madd.pick.delete(k) : madd.pick.add(k); return drawMovieAdd(); }
     if (d.col) { madd.color = d.col; return drawMovieAdd(); }
     if (d.x === 'create') {
-        if (madd.tab === 'trakt') { const n = madd.pick.size; [...madd.pick].forEach(k => mAdd(madd.found[k].movie)); save(); closeWin(); DB.settings.msec = 'films'; save(); render(); return toast('Added ' + n + ' film' + (n === 1 ? '' : 's')); }
+        if (madd.tab === 'trakt') { const n = madd.pick.size; [...madd.pick].forEach(k => mAdd(madd.found[k].movie)); save(); closeWin(); DB.settings.msec = 'films'; save(); render(); return; }
         const name = madd.name.trim(); if (!name) return;
         const G = { id: uid(), kind: madd.tab === 'franchise' ? 'fr' : 'list', name, color: madd.color, films: [] }; DB.mgroups.push(G); save(); closeWin(); render(); openMo('g:' + G.id); mo.edit = true; return drawMo();
     }
@@ -2066,11 +2066,11 @@ document.addEventListener('click', ev => {
     if (a === 'done') { const v = $('sname').value.trim(); if (v) S.name = v; save(); return go({ name: 'series', id: S.id }); }
     if (a === 'zclose') { zoom = null; return render(); }
     if (a === 'sw') { const X = DB.shows.find(x => x.id === d.id), nx = X && nextEp(X); if (!nx) return;
-        tick(X, nx[0], nx[1], true); toast('Watched ' + X.name + ' S' + (X.seasons[nx[0]].n || nx[0] + 1) + '·E' + (nx[1] + 1)); return render(); }
-    if (a === 'bwatch') { const nx = S && nextEp(S); if (!nx) return; tick(S, nx[0], nx[1], true); toast('Watched S' + (S.seasons[nx[0]].n || nx[0] + 1) + '·E' + (nx[1] + 1));
+        tick(X, nx[0], nx[1], true); return render(); }
+    if (a === 'bwatch') { const nx = S && nextEp(S); if (!nx) return; tick(S, nx[0], nx[1], true);
         const g = app.querySelector(`.cl[data-open="${S.id}"]`), d = drawShow(view(S), 0, true); CLCACHE.set(S.id, { key: clKey(S), g: d.g });
         if (g) g.innerHTML = svgOf(d.g); FIELD.keys.set(S.id, clKey(S)); return drawNextBox(false); }
-    if (a === 'next') { const nx = nextEp(S); if (nx) { tick(S, nx[0], nx[1], true); openS.add(nx[0]); toast('Watched S' + (S.seasons[nx[0]].n || nx[0] + 1) + '·E' + (nx[1] + 1)); } return render(); }
+    if (a === 'next') { const nx = nextEp(S); if (nx) { tick(S, nx[0], nx[1], true); openS.add(nx[0]); } return render(); }
     if (d.season !== undefined) { const k = +d.season; openS.has(k) ? openS.delete(k) : openS.add(k); return render(); }
     if (d.ep) { const [k, ee] = d.ep.split(':').map(Number); tick(S, k, ee); return render(); }
     if (d.sall !== undefined) { const k = +d.sall, s = S.seasons[k], v = !s.eps.every(e => e.w); s.eps.forEach((e, ee) => tick(S, k, ee, v)); return render(); }
@@ -2477,7 +2477,7 @@ function openMore(S) {
         if (m === 'edit') { closeWin(); return go({ name: 'series', id: S.id, build: true }); }
         if (m === 'open') { closeWin(); return go({ name: 'series', id: S.id }); }
         if (m === 'del') { if (sure !== 'mdel') { sure = 'mdel'; return openMore(S); } sure = null; DB.shows = DB.shows.filter(x => x !== S); save(); closeWin(); return render(); }
-        if (m === 'unwatch') { if (!confirm('Unmark every episode of ' + S.name + '?')) return; S.seasons.forEach((s, k) => s.eps.forEach((e, ee) => tick(S, k, ee, false))); save(); toast('Unmarked'); return; }   // through tick, so Trakt hears of it too
+        if (m === 'unwatch') { if (!confirm('Unmark every episode of ' + S.name + '?')) return; S.seasons.forEach((s, k) => s.eps.forEach((e, ee) => tick(S, k, ee, false))); save(); return; }   // through tick, so Trakt hears of it too
         if (m === 'pull') { await pullShow(S); return; }
         if (m === 'refresh') { toast('Updating from Trakt…'); try { const added = await refreshShow(S); toast(added ? added + ' new episodes' : 'Episodes up to date'); } catch (e) { toast(e.message); } }
     };
@@ -2683,7 +2683,7 @@ function wireSettings() {
     const keep = () => { s.cid = $('cid').value.trim(); save(); };
     $('cid').onchange = keep;
     app.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => navigator.clipboard.writeText(b.dataset.copy).then(() => toast('Copied'), () => toast('Could not copy')));
-    on('savek', () => { keep(); toast('Saved'); });
+    on('savek', () => { keep(); });
     on('signout', () => { s.token = s.refresh = s.user = ''; s.expires = 0; save(); render(); });
     on('signin', () => { keep(); if (!s.cid) return toast('Add the Client ID first'); T.signIn().catch(e => toast(e.message)); });
 }
