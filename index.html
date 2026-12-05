@@ -1065,7 +1065,8 @@ function drawNextBox(fresh, quiet) {
 // a ring ripples out, the episode is marked, the titles push across to the next one, and the bar opens out again.
 (() => {
     let x0 = null, max = 0, d = 0, ext = 0, vel = 0, lastX = 0, lastT = 0, K = null;
-    const anim = (el, kf, o) => el.animate(kf, Object.assign({ fill: 'forwards' }, o)).finished, stop = (...els) => els.forEach(el => el && el.getAnimations().forEach(a => a.cancel()));
+    const anim = (el, kf, o) => { const a = el.animate(kf, Object.assign({ fill: 'forwards' }, o)); return Promise.race([a.finished.catch(() => {}), new Promise(r => setTimeout(r, (o.duration || 0) + (o.delay || 0) + 80))]); },
+        stop = (...els) => els.forEach(el => el && el.getAnimations().forEach(a => a.cancel()));
     const parts = () => { const box = $('nextbox'); return { box, tr: box.querySelector('.nb-tr'), k: box.querySelector('.nb-knob'), fill: box.querySelector('.nb-fill'), lab: box.querySelector('.nb-lab') }; };
     const set = x => { const { k, fill } = K; d = x; ext += (Math.min(x, Math.min(22, Math.abs(vel) * 18)) - ext) * .2; k.style.width = (40 + ext) + 'px'; k.style.transform = `translateX(${x - ext}px)`; fill.style.width = (x + 44) + 'px'; };
     addEventListener('pointerdown', e => { const k = e.target.closest('#nextbox .nb-knob'); if (!k || $('nextbox').dataset.busy) return; K = parts(); d = 0; ext = 0; vel = 0;
@@ -1078,6 +1079,7 @@ function drawNextBox(fresh, quiet) {
             stop(k, fill); k.style.transform = 'translateX(0)'; fill.style.width = '44px'; return; }
         const S = DB.shows.find(x => x.id === box.dataset.id), nx = S && (box.dataset.sel ? box.dataset.sel.split(',').map(Number) : nextEp(S)); if (!nx) return;
         box.dataset.busy = 1; await new Promise(r => setTimeout(r, 200));
+        try {
         const W = tr.offsetWidth, ez = 'cubic-bezier(.65,0,.35,1)', ring = k.querySelector('.nb-ring'); lab.style.opacity = 0;
         await Promise.all([anim(tr, [{ width: W + 'px', marginLeft: '0px' }, { width: '50px', marginLeft: (W / 2 - 25) + 'px' }], { duration: 420, easing: ez }),
             anim(k, [{ width: '40px', transform: `translateX(${max}px)` }, { width: '40px', transform: 'translateX(0px)' }], { duration: 420, easing: ez }), anim(fill, [{ width: (max + 44) + 'px' }, { width: '44px' }], { duration: 420, easing: ez })]);
@@ -1101,7 +1103,9 @@ function drawNextBox(fresh, quiet) {
             if (I.end) { tvmazeInfo(S).then(() => { if (big === S.id) drawNextBox(false, true); }); showStatus(S); } }
         else { await anim(tr, [{ width: '50px', marginLeft: (W / 2 - 25) + 'px' }, { width: W + 'px', marginLeft: '0px' }], { duration: 480, easing: 'cubic-bezier(.2,.8,.2,1)' }); stop(tr, ring);
             await anim(lab, [{ opacity: 0 }, { opacity: 1 }], { duration: 300 }); stop(lab); lab.style.opacity = 1; }
-        delete box.dataset.busy; };
+        } catch (err) { console.error(err); }
+        delete box.dataset.busy; const t2 = box.querySelector('.nb-tr'); if (t2 && t2.offsetWidth < 60) { stop(t2); drawNextBox(false); }      // still closed up: start the card afresh
+    };
     addEventListener('pointerup', up); addEventListener('pointercancel', up);
 })();
 // ===== a season grown out of its series =====
@@ -1121,7 +1125,7 @@ function seasonDraw(S) {
 // the card below swaps to whatever is chosen, the titles pushing across (dir 1 forward, -1 back)
 async function nbSwap(dir) {
     const box = $('nextbox'), S = DB.shows.find(x => x.id === big); if (!S) return; if (box.dataset.busy) { box.dataset.again = dir; return; } box.dataset.busy = 1;
-    const sel = sOpen && sOpen.id === S.id ? sOpen.sel : null, I = nbInfo(S, sel), ez = 'cubic-bezier(.65,0,.35,1)', anim = (el, kf, o) => el.animate(kf, Object.assign({ fill: 'forwards' }, o)).finished;
+    const sel = sOpen && sOpen.id === S.id ? sOpen.sel : null, I = nbInfo(S, sel), ez = 'cubic-bezier(.65,0,.35,1)', anim = (el, kf, o) => { const a = el.animate(kf, Object.assign({ fill: 'forwards' }, o)); return Promise.race([a.finished.catch(() => {}), new Promise(r => setTimeout(r, (o.duration || 0) + (o.delay || 0) + 80))]); };
     const info = box.querySelector('.nb-info'), old = info.firstElementChild, oldBar = info.nextElementSibling;
     info.insertAdjacentHTML('beforeend', `<div class="nb-ep">${I.html}</div>`); const nw = info.lastElementChild; nbLines(nw); info.classList.add('moving');
     const nb = document.createElement('div'); nb.innerHTML = nbBar(I); const bar = nb.firstElementChild;
