@@ -178,6 +178,7 @@
     .win.wall { background: var(--bg-1); }
     .wall .wbox { flex: 1; position: relative; overflow: hidden; margin-bottom: env(safe-area-inset-bottom); }
     .wall .wl { position: absolute; left: 0; top: 0; }
+    .mfield .mcl, .field .cl:not(.big), .wall .wl { content-visibility: auto; }
     .wall .wl > svg { display: block; width: 100%; height: 100%; overflow: visible; font-family: var(--sans); }
     .wall .wf { display: flex; gap: 4px; padding: 0 4px 4px; }
     .wall .wf div { flex: 1; padding: 9px 2px; border: 2.5px solid #000; border-radius: 6px; background: #fff; color: #000; text-align: center; font: 700 12px Arial, sans-serif; text-transform: uppercase; cursor: pointer; white-space: nowrap; }
@@ -464,7 +465,14 @@ try { DB = JSON.parse(localStorage.getItem(KEY)) || null; } catch (e) { DB = nul
 if (!DB || !Array.isArray(DB.shows)) DB = { shows: [], settings: {} };
 DB.settings = DB.settings || {};
 DB.shows.forEach((S, k) => { if (!S.color) S.color = COLORS[k % COLORS.length]; });
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(DB)); } catch (e) { toast('Could not save: storage is full'); } };
+// saving writes the whole library, which is big: many changes in a row are gathered into one write a moment later
+// (and anything waiting is written at once when the app is hidden or closed)
+let saveT = 0;
+const saveNow = () => { clearTimeout(saveT); saveT = 0; try { localStorage.setItem(KEY, JSON.stringify(DB)); } catch (e) { toast('Could not save: storage is full'); } };
+let DBV = 0;      // goes up with every change
+const save = () => { DBV++; if (!saveT) saveT = setTimeout(saveNow, 400); };
+addEventListener('pagehide', () => { if (saveT) saveNow(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && saveT) saveNow(); });
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const total = S => S.seasons.reduce((a, s) => a + s.eps.length, 0);
 const seen = S => S.seasons.reduce((a, s) => a + s.eps.filter(e => e.w).length, 0);
@@ -537,17 +545,21 @@ const { drawShow, drawSeason, bandText, drawPath } = (() => {
     // proportion to its size (so every ring is as full as the others), each turned the way that keeps it furthest
     // from the ring inside. Of all ways to do that (how many rings, how big the middle), the one where the episodes
     // can be biggest wins, keeping the middle at least HOLE times the gap between episodes (room for the number).
-    const PCACHE = new Map(), HOLE = 1.85;
+    const GEOKEY = 'seriesmap.geo.v1';
+    let GEO = {}; try { GEO = JSON.parse(localStorage.getItem(GEOKEY)) || {}; } catch (e) {}
+    const PCACHE = new Map(Object.entries(GEO.p || {}).map(([k, v]) => [+k, v])), HOLE = 1.85;
+    let geoT = 0; const geoSave = () => { if (geoT) return; geoT = setTimeout(() => { geoT = 0; const r = a => a.map(p => p.map(x => typeof x === 'number' ? Math.round(x * 1e4) / 1e4 : x));
+        try { localStorage.setItem(GEOKEY, JSON.stringify({ p: Object.fromEntries([...PCACHE].map(([k, v]) => [k, r(v)])), g: Object.fromEntries(GCACHE), s: Object.fromEntries([...SCACHE].map(([k, v]) => [k, r(v)])) })); } catch (e) {} }, 3000); };
     // the least gap between any two of a season's dots, worked out once per size (it was every dot against every other
     // on each draw, slow for hundreds)
-    const GCACHE = new Map();
+    const GCACHE = new Map(Object.entries(GEO.g || {}).map(([k, v]) => [+k, v]));
     function packGap(n) { if (GCACHE.has(n)) return GCACHE.get(n); const ep = pack(n); let dm = 1e9;
         const cell = new Map(), key = (x, y) => Math.floor(x / 1.5) + ',' + Math.floor(y / 1.5);
         ep.forEach((p, i) => { const k = key(p[0], p[1]); (cell.get(k) || cell.set(k, []).get(k)).push(i); });
         ep.forEach((p, i) => { const cx = Math.floor(p[0] / 1.5), cy = Math.floor(p[1] / 1.5);
             for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) (cell.get((cx + dx) + ',' + (cy + dy)) || []).forEach(j => { if (j > i) dm = Math.min(dm, Math.hypot(p[0] - ep[j][0], p[1] - ep[j][1])); }); });
         if (dm >= 1.5) { dm = 1e9; for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) dm = Math.min(dm, Math.hypot(ep[a][0] - ep[b][0], ep[a][1] - ep[b][1])); }      // nothing closer than the grid looks: check every pair (a few dots)
-        GCACHE.set(n, dm); return dm; }
+        GCACHE.set(n, dm); geoSave(); return dm; }
     function pack(n) {
         if (PCACHE.has(n)) return PCACHE.get(n);
         const ringAt = (r, m, off) => Array.from({ length: m }, (_, j) => { const a = UP + off + j * TAU / m; return [r * Math.cos(a), r * Math.sin(a)]; });
@@ -576,13 +588,13 @@ const { drawShow, drawSeason, bandText, drawPath } = (() => {
             if (!best || score > best.score + 1e-9) best = { score, radii, cnt, offs };      // the dots are placed only for the winner
         }
         const out = best.pts || best.radii.flatMap((r, k) => ringAt(r, best.cnt[k], best.offs[k]));
-        PCACHE.set(n, out); return out;
+        PCACHE.set(n, out); geoSave(); return out;
     }
     // The seasons of a big series: season 1 in the middle, then rings round it, every ring evenly spaced all the
     // way round and holding a share in proportion to its size, so the gaps between seasons come out alike everywhere
     // (in each ring, between rings, and round the middle). Of all ways to do that, the one where the seasons can be
     // biggest wins. The path then goes round each ring clockwise, stepping out to the nearest place just ahead.
-    const SCACHE = new Map();
+    const SCACHE = new Map(Object.entries(GEO.s || {}).map(([k, v]) => [+k, v]));
     function seasonRings(n) {
         if (SCACHE.has(n)) return SCACHE.get(n);
         const ringAt = (r, m, off, k) => Array.from({ length: m }, (_, j) => { const a = UP + off + j * TAU / m; return [r * Math.cos(a), r * Math.sin(a), k]; });
@@ -611,7 +623,7 @@ const { drawShow, drawSeason, bandText, drawPath } = (() => {
             R.forEach((p, j) => { let da = Math.atan2(p[1], p[0]) - la; da = ((da % TAU) + TAU + .15) % TAU - .15;
                 const dd = Math.hypot(p[0] - last[0], p[1] - last[1]) * (da < Math.PI || Math.hypot(last[0], last[1]) < 1e-6 ? 1 : 1.3); if (dd < bd - 1e-6) { bd = dd; st = j; } });
             for (let j = 0; j < R.length; j++) out.push(R[(st + j) % R.length]); });
-        SCACHE.set(n, out); return out;
+        SCACHE.set(n, out); geoSave(); return out;
     }
     const fit = (pts, R) => { const ext = Math.max(...pts.map(p => Math.hypot(p[0], p[1]))) || 1; return { k: R / ext, ext }; };
     const pad = (a, b) => String(a).padStart(String(b).length, '0');
@@ -943,7 +955,27 @@ const VIEWS = [['cards', 'Cards'], ['simple', 'Simple'], ['compact', 'Compact'],
 // ----- the Clusters view: every series' map, all the same size, fitted together on the page -----
 // A honeycomb: rows of maps, every other row shifted half a step, so each sits in the nook of the row above with
 // the same small gap all round. As many across as suits the width (about 140px each); in the order picked.
-const CLCACHE = new Map();
+// ===== finished drawings, kept on the phone =====
+// Every series and film coin, once drawn, is kept in the browser's database (it holds far more than the app's own
+// storage), each with the key it was drawn for. At launch they're read back before the first page is shown, so the
+// map appears at once; a coin is drawn again only when its show or film has changed.
+const DRAWDB = (() => { let dbp = null;
+    const open = () => dbp || (dbp = new Promise((ok, no) => { if (!self.indexedDB) return no(); const rq = indexedDB.open('seriesmap-draw', 1);
+        rq.onupgradeneeded = () => { const d = rq.result; ['cl', 'mv'].forEach(n => { if (!d.objectStoreNames.contains(n)) d.createObjectStore(n); }); };
+        rq.onsuccess = () => ok(rq.result); rq.onerror = () => no(rq.error); }));
+    const all = name => open().then(d => new Promise(ok => { const out = new Map(), tx = d.transaction(name), st = tx.objectStore(name), rq = st.openCursor();
+        rq.onsuccess = () => { const c = rq.result; if (c) { out.set(c.key, c.value); c.continue(); } else ok(out); }; rq.onerror = () => ok(out); }));
+    const put = (name, entries, gone) => open().then(d => { const tx = d.transaction(name, 'readwrite'), st = tx.objectStore(name); entries.forEach(([k, v]) => st.put(v, k)); (gone || []).forEach(k => st.delete(k)); }).catch(() => {});
+    return { all, put };
+})();
+// a Map that also writes what's put in it to the database, a batch at a time when the app is quiet
+class KeptMap extends Map {
+    constructor(name) { super(); this.name = name; this.dirty = new Set(); this.t = 0; }
+    set(k, v) { super.set(k, v); if (this.name) { this.dirty.add(k); if (!this.t) this.t = setTimeout(() => this.flush(), 1500); } return this; }
+    flush() { this.t = 0; const ks = [...this.dirty]; this.dirty.clear(); DRAWDB.put(this.name, ks.filter(k => super.has(k)).map(k => [k, super.get(k)])); }
+    fill(m) { m.forEach((v, k) => { if (!super.has(k)) super.set(k, v); }); }
+}
+const CLCACHE = new KeptMap('cl');
 // Tap a series and the rest fly off the screen, straight out away from it (all spreading from the same point, so
 // none ever crosses another), then it glides to the middle of the window and springs up as big as fits, and the page
 // stops scrolling. Tap it again (not on a season) and it shrinks back to its place and the rest fly back in.
@@ -1372,7 +1404,7 @@ function renderMain() {
     const qi = $('sort-q'); if (qi) { qi.oninput = () => { clearTimeout(qi.t); qi.t = setTimeout(() => { q = qi.value; const p = qi.selectionStart; renderMain(); const n = $('sort-q'); n.focus(); n.setSelectionRange(p, p); }, 200); };
         qi.onkeydown = e => { if (e.key === 'Enter') qi.blur(); }; }
     if (tab === 'settings') wireSettings(); if (tab === 'data') wireData();
-    if (film) mFill();
+    if (film) { const ms = $('mpslot'); if (ms) mountMPage(ms); mFill(); }
     const slot = $('fieldslot'); if (slot) mountField(slot, libList(), pageW() - 8);
     drawZoom(big && DB.shows.find(x => x.id === big)); drawNextBox(false);
     app.querySelectorAll('.nest-card').forEach(swipe);
@@ -1718,7 +1750,7 @@ function drawFilm(m, raw, size) {
     return raw ? { g, SZ: r.SZ } : `<svg viewBox="0 0 ${r.SZ} ${r.SZ}">${g}</svg>`;
 }
 // each cluster drawn once until something in it changes
-const MDRAWN = new Map();
+const MDRAWN = new KeptMap('mv');
 const mSig = key => { const [k, id] = key.split(':');
     if (k === 's') { const m = MV(id); return m ? [m.t, m.w, mOut(m), m.y].join('|') : ''; }
     const G = DB.mgroups.find(x => x.id === id); return G ? G.name + '|' + G.kind + '|' + grpFilms(G).map(m => m.id + (m.w ? 1 : 0) + (mOut(m) ? 1 : 0)).join(',') + '|' + (G.kind === 'fr' ? grpItems(G).map(x => x.id + ':' + (x.t === 's' ? clKey(x.o) : '')).join(',') : '') : ''; };
@@ -1745,7 +1777,15 @@ let mPageW = 0, mResizeT = 0;
 addEventListener('resize', () => { if (DB.settings.kind !== 'movies' || screen.name !== 'main' || (screen.tab || 'main') !== 'main') return;
     clearTimeout(mResizeT); mResizeT = setTimeout(() => { const vw = document.documentElement.clientWidth || innerWidth; if (Math.abs(vw - mPageW) > 1) render(); }, 120); });
 const MSECS = [['all', 'All', 'var(--color-1)'], ['fr', 'Franchises', 'var(--color-5)'], ['films', 'Films', 'var(--color-4)'], ['lists', 'Playlists', 'var(--color-2)']];
-function moviesPage() {
+function moviesPage() { return '<div id="mpslot"></div>'; }
+const MPAGE = new Map();      // each of All · Franchises · Films · Playlists, built once and kept until the films change
+function mountMPage(slot) {
+    const sec = DB.settings.msec || 'all', vw = document.documentElement.clientWidth || innerWidth || 0;
+    const key = vw + '|' + DB.movies.map(m => m.id + (m.w ? 1 : 0) + (m.o ? 1 : 0) + (mOut(m) ? 1 : 0) + m.t).join() + '|' + DB.mgroups.map(G => G.name + G.kind + G.color + G.films.join() + (G.shows || []).map(id => { const S = DB.shows.find(x => x.id === id); return S ? clKey(S) : id; }).join()).join('/');
+    let c = MPAGE.get(sec); if (!c || c.key !== key) { const n = document.createElement('div'); n.innerHTML = moviesPageHTML(); c = { key, node: n }; MPAGE.set(sec, c); }
+    slot.appendChild(c.node);
+}
+function moviesPageHTML() {
     if (!DB.movies.length && !DB.mgroups.length) return '<div class="empty">NO FILMS YET — TAP ADD NEW</div>';
     // the page's real width: an installed app can start with no width yet (innerWidth 0), which drew every cluster
     // at no size, piled on each other; it's drawn again once the width comes in
@@ -2811,7 +2851,12 @@ addEventListener('resize', () => { clearTimeout(rzT); rzT = setTimeout(() => {  
     if (Math.abs(pageW() - rzW) < 2 && Math.abs(innerHeight - rzH) < 60) return; rzW = pageW(); rzH = innerHeight;
     if (win.classList.contains('mwin') && mo) drawMo(true); else if (!win.classList.contains('on')) render(); }, 150); });
 DB.shows.forEach(warmArt);     // art for every series, loading and decoding before it's needed
-render();
+// the kept drawings are read back first (never waiting more than a moment), then the page is shown
+const DRAWLOAD = Promise.all([DRAWDB.all('cl'), DRAWDB.all('mv')]).then(([cl, mv]) => {
+    const ids = new Set(DB.shows.map(S => S.id)); cl.forEach((v, k) => { if (!ids.has(k)) cl.delete(k); }); CLCACHE.fill(cl); MDRAWN.fill(mv); return true; }).catch(() => false);
+let firstDone = false; const first = () => { if (firstDone) return; firstDone = true; render(); };
+Promise.race([DRAWLOAD, new Promise(r => setTimeout(r, 700))]).then(first);
+DRAWLOAD.then(ok => { if (ok && firstDone) { /* came after the first page: the coins still to draw will find theirs */ } });
 // series saved before air dates were kept get theirs quietly, one after another, so they're ready when opened
 (async () => { for (const S of DB.shows.slice()) if (needsDates(S)) await datesFor(S); })();
 T.finish().then(() => autoSync());
