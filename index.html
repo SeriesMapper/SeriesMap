@@ -135,7 +135,7 @@
     .field .cl.big { z-index: 2; }
     /* ===== Movies ===== */
     .kind-row .gt-tab { height: 40px; }
-    .mfield { position: relative; margin-bottom: 6px; }
+    .mfield { position: relative; margin: 4px 0 6px; }
     .mfield .mcl { position: absolute; left: 0; top: 0; cursor: pointer; }
     .mcl > svg, .mwin .big svg { display: block; width: 100%; height: 100%; overflow: visible; font-family: var(--sans); }
     .mcl svg * { pointer-events: none; }
@@ -1000,7 +1000,7 @@ const PICS = (() => {
         busy = false; };
     const swap = id => document.querySelectorAll(`svg[data-pid="${CSS.escape(id)}"]`).forEach(sv => { const el = sv.parentNode; if (!el || el.classList.contains('big') || el.querySelector(':scope > .coin')) return;
         const u = url(id, sv.dataset.pkey, +sv.dataset.ppx); if (u) el.innerHTML = picTag(id, sv.dataset.pkey, +sv.dataset.ppx, u); });
-    const picTag = (id, key, px, u) => `<img class="pic" src="${u}" data-pid="${esc(id)}" data-pkey="${esc(key)}" data-ppx="${px}" alt="" draggable="false" decoding="async" loading="lazy">`;
+    const picTag = (id, key, px, u) => `<img class="pic" src="${u}" data-pid="${esc(id)}" data-pkey="${esc(key)}" data-ppx="${px}" alt="" draggable="false" decoding="sync">`;
     return {
         // the coin as a picture if there's a current one; otherwise its drawing, with a picture of it on the way
         html(id, key, g, size) { const px = Math.min(768, Math.max(192, Math.ceil(size * (devicePixelRatio || 2) / 64) * 64)), u = url(id, key, px);
@@ -1358,6 +1358,7 @@ function growCluster(id) {
     drawNextBox(opening);
 }
 const owned = S => S.seasons.reduce((a, s) => a + s.eps.filter(e => e.o).length, 0);
+const lookKey = S => total(S) + ':' + seen(S) + ':' + owned(S) + ':' + S.name + ':' + S.seasons.map(x => x.eps.filter(e => !aired(e)).length).join('.') + ':' + (S.color || '');
 const clKey = S => S.updated + ':' + total(S) + ':' + seen(S) + ':' + owned(S) + ':' + S.name + ':' + S.seasons.length + ':' + (S.checked || 0) + ':' + (S.color || '');
 const PLACEHOLDER = '<circle cx="200" cy="200" r="194.5" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="9"/><circle cx="200" cy="200" r="140.5" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="9"/>';
 let fillRun = 0;
@@ -1791,7 +1792,7 @@ function drawFilm(m, raw, size) {
 const MDRAWN = new KeptMap('mv');
 const mSig = key => { const [k, id] = key.split(':');
     if (k === 's') { const m = MV(id); return m ? [m.t, m.w, mOut(m), m.y].join('|') : ''; }
-    const G = DB.mgroups.find(x => x.id === id); return G ? G.name + '|' + G.kind + '|' + grpFilms(G).map(m => m.id + (m.w ? 1 : 0) + (mOut(m) ? 1 : 0)).join(',') + '|' + (G.kind === 'fr' ? grpItems(G).map(x => x.id + ':' + (x.t === 's' ? clKey(x.o) : '')).join(',') : '') : ''; };
+    const G = DB.mgroups.find(x => x.id === id); return G ? G.name + '|' + G.kind + '|' + grpFilms(G).map(m => m.id + (m.w ? 1 : 0) + (mOut(m) ? 1 : 0)).join(',') + '|' + (G.kind === 'fr' ? grpItems(G).map(x => x.id + ':' + (x.t === 's' ? lookKey(x.o) : '')).join(',') : '') : ''; };
 const mDraw = key => { const [k, id] = key.split(':'); return k === 's' ? drawFilm(MV(id), true) : drawGroup(DB.mgroups.find(x => x.id === id), true); };
 const mReady = key => { const c = MDRAWN.get(key); return c && c.sig === mSig(key) ? c.d : null; };
 const M_EMPTY = { SZ: 400, g: '<circle cx="200" cy="200" r="194.5" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="9"/><circle cx="200" cy="200" r="140.5" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="9"/>' };
@@ -1814,12 +1815,12 @@ function mFill() { const run = ++mFillRun;      // the page shows at once; the c
 let mPageW = 0, mResizeT = 0;
 addEventListener('resize', () => { if (DB.settings.kind !== 'movies' || screen.name !== 'main' || (screen.tab || 'main') !== 'main') return;
     clearTimeout(mResizeT); mResizeT = setTimeout(() => { const vw = document.documentElement.clientWidth || innerWidth; if (Math.abs(vw - mPageW) > 1) render(); }, 120); });
-const MSECS = [['all', 'All', 'var(--color-1)'], ['fr', 'Franchises', 'var(--color-5)'], ['films', 'Films', 'var(--color-4)'], ['lists', 'Playlists', 'var(--color-2)']];
+const MSECS = [['all', 'All', 'var(--color-1)'], ['fr', 'Franchises', 'var(--color-5)'], ['lists', 'Playlists', 'var(--color-2)']];
 function moviesPage() { return '<div id="mpslot"></div>'; }
 const MPAGE = new Map();      // each of All · Franchises · Films · Playlists, built once and kept until the films change
 function mountMPage(slot) {
     const sec = DB.settings.msec || 'all', vw = document.documentElement.clientWidth || innerWidth || 0;
-    const key = vw + '|' + DB.movies.map(m => m.id + (m.w ? 1 : 0) + (m.o ? 1 : 0) + (mOut(m) ? 1 : 0) + m.t).join() + '|' + DB.mgroups.map(G => G.name + G.kind + G.color + G.films.join() + (G.shows || []).map(id => { const S = DB.shows.find(x => x.id === id); return S ? clKey(S) : id; }).join()).join('/');
+    const key = vw + '|' + DB.movies.map(m => m.id + (m.w ? 1 : 0) + (m.o ? 1 : 0) + (mOut(m) ? 1 : 0) + m.t).join() + '|' + DB.mgroups.map(G => G.name + G.kind + G.color + G.films.join() + (G.shows || []).map(id => { const S = DB.shows.find(x => x.id === id); return S ? lookKey(S) : id; }).join()).join('/');
     let c = MPAGE.get(sec); if (!c || c.key !== key) { const n = document.createElement('div'); n.innerHTML = moviesPageHTML(); c = { key, node: n }; MPAGE.set(sec, c); }
     slot.appendChild(c.node);
 }
@@ -1827,16 +1828,16 @@ function moviesPageHTML() {
     if (!DB.movies.length && !DB.mgroups.length) return '<div class="empty">NO FILMS YET — TAP ADD NEW</div>';
     // the page's real width: an installed app can start with no width yet (innerWidth 0), which drew every cluster
     // at no size, piled on each other; it's drawn again once the width comes in
-    const vw = document.documentElement.clientWidth || innerWidth || 0, sec = DB.settings.msec || 'all', W = (vw >= 200 ? vw : 360) - 8, inF = inFranchise();
+    const vw = document.documentElement.clientWidth || innerWidth || 0, sec = DB.settings.msec || 'all', W = (vw >= 200 ? vw : 360) - 8;
     mPageW = vw;
     const fr = DB.mgroups.filter(G => G.kind === 'fr').sort((a, b) => sortT(a.name).localeCompare(sortT(b.name)));
     const ls = DB.mgroups.filter(G => G.kind === 'list');
-    const films = DB.movies.filter(m => sec === 'films' || !inF.has(m.id)).sort((a, b) => sortT(a.t).localeCompare(sortT(b.t)));      // the Films tab shows every film; All leaves out the ones its franchises already show
-    const part = (title, keys, none) => `<div class="dv">${title}</div>${keys.length ? mField(keys, W) : `<div class="empty">${none}</div>`}`;
+    const films = DB.movies.slice().sort((a, b) => sortT(a.t).localeCompare(sortT(b.t)));      // All: every film, franchise and playlist ones too
+    const part = (keys, none) => keys.length ? mField(keys, W) : `<div class="empty">${none}</div>`;
     let h = '';
-    if (sec === 'all' || sec === 'fr') h += part('Franchises · ' + fr.length, fr.map(G => 'g:' + G.id), 'NO FRANCHISES YET — ADD NEW › FRANCHISE');
-    if (sec === 'all' || sec === 'films') h += part('Films · ' + films.length, films.map(m => 's:' + m.id), DB.movies.length ? 'EVERY FILM IS IN A FRANCHISE' : 'NO FILMS YET — ADD NEW › TRAKT');
-    if (sec === 'all' || sec === 'lists') h += part('Playlists · ' + ls.length, ls.map(G => 'g:' + G.id), 'NO PLAYLISTS YET — ADD NEW › PLAYLIST');
+    if (sec === 'fr') h += part(fr.map(G => 'g:' + G.id), 'NO FRANCHISES YET — ADD NEW › FRANCHISE');
+    else if (sec === 'lists') h += part(ls.map(G => 'g:' + G.id), 'NO PLAYLISTS YET — ADD NEW › PLAYLIST');
+    else h += part(films.map(m => 's:' + m.id), 'NO FILMS YET — ADD NEW › TRAKT');
     return h;
 }
 function moviesSoon() {      // like Television's Upcoming: poster, title, release day, and how long until
@@ -2150,7 +2151,7 @@ async function maddClick(ev) {
     if (d.mpick !== undefined) { const k = +d.mpick; madd.pick.has(k) ? madd.pick.delete(k) : madd.pick.add(k); return drawMovieAdd(); }
     if (d.col) { madd.color = d.col; return drawMovieAdd(); }
     if (d.x === 'create') {
-        if (madd.tab === 'trakt') { const n = madd.pick.size; [...madd.pick].forEach(k => mAdd(madd.found[k].movie)); save(); closeWin(); DB.settings.msec = 'films'; save(); render(); return; }
+        if (madd.tab === 'trakt') { const n = madd.pick.size; [...madd.pick].forEach(k => mAdd(madd.found[k].movie)); save(); closeWin(); DB.settings.msec = 'all'; save(); render(); return; }
         const name = madd.name.trim(); if (!name) return;
         const G = { id: uid(), kind: madd.tab === 'franchise' ? 'fr' : 'list', name, color: madd.color, films: [] }; DB.mgroups.push(G); save(); closeWin(); render(); openMo('g:' + G.id); mo.edit = true; return drawMo();
     }
