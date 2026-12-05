@@ -112,7 +112,7 @@
     #nextbox .nb-m span.fin { background: rgba(200,145,15,.22); color: #f0cf6e; }
     #nextbox .nb-m i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; border: 2px solid currentColor; }
     #nextbox .nb-d { flex: 1; min-height: 0; margin: 6px 0 0; padding: 0 16px; display: flex; align-items: center; justify-content: center; font-size: 13.5px; line-height: 1.4; color: rgba(255,255,255,.75); }
-    #nextbox .nb-d span { display: -webkit-box; -webkit-line-clamp: var(--lines, 5); -webkit-box-orient: vertical; overflow: hidden; }
+    #nextbox .nb-d span { display: -webkit-box; -webkit-line-clamp: var(--lines, none); -webkit-box-orient: vertical; overflow: hidden; }
     #nextbox .nb-tr { position: relative; flex: none; margin-top: 8px; height: 50px; border: 3px solid #000; border-radius: 25px; background: #000; overflow: hidden; touch-action: none; }
     #nextbox .nb-fill { position: absolute; z-index: 1; left: 0; top: 0; bottom: 0; width: 44px; border-radius: 22px; background: var(--done); }
     #nextbox .nb-lab { position: absolute; inset: 0; display: grid; place-items: center; font: 700 .8rem Georgia, 'Times New Roman', serif; letter-spacing: .14em; text-transform: uppercase; color: rgba(255,255,255,.55); pointer-events: none; }
@@ -1003,7 +1003,7 @@ async function epSummary(S, q, e) {
     const ep = S.seasons[q].eps[e]; if (ep.d !== undefined || ep.dq || !S.trakt) return; ep.dq = 1;
     try { const r = await T.episode(S.trakt, S.seasons[q].n || q + 1, ep.n || e + 1); ep.d = ((r && r.overview) || '').trim(); save(); }
     catch (err) { delete ep.dq; return; }
-    delete ep.dq; const el = $('nextbox').querySelector(`.nb-d[data-k="${S.id}:${q}:${e}"] span`); if (el) el.textContent = ep.d;
+    delete ep.dq; const el = $('nextbox').querySelector(`.nb-d[data-k="${S.id}:${q}:${e}"] span`); if (el) { el.textContent = ep.d; nbLines(el.closest('.nb-ep')); }
 }
 function nbInfo(S) {
     const nx = nextEp(S), lastQ = S.seasons.length - 1;
@@ -1024,7 +1024,11 @@ function nbInfo(S) {
     if (left && !na) E.k = k;
     return { key: S.id + ':end', end: E, html: `<div class="nb-k" style="${E.gold ? 'color:#f0cf6e' + (E.dim ? ';opacity:.7' : '') : ''}">${E.k}</div><div class="nb-t">${esc(E.t)}</div><div class="nb-m"><span class="${E.gold ? 'fin' : ''}">${esc(E.m)}</span></div><div class="nb-d"><span>${E.d}</span></div>` };
 }
-const nbLines = el => el.querySelectorAll('.nb-d').forEach(d => { const lh = parseFloat(getComputedStyle(d).lineHeight) || 19; d.style.setProperty('--lines', Math.max(2, Math.min(6, Math.floor(d.clientHeight / lh)))); });
+// the summary shrinks until all of it fits (down to 10px); only past that is it cut off
+const nbLines = el => el.querySelectorAll('.nb-d').forEach(d => { const sp = d.firstElementChild; if (!sp) return; let fs = 13.5;
+    d.style.setProperty('--lines', 'none'); sp.style.fontSize = fs + 'px';
+    while (sp.scrollHeight > d.clientHeight + 1 && fs > 10) { fs -= .5; sp.style.fontSize = fs + 'px'; }
+    if (sp.scrollHeight > d.clientHeight + 1) d.style.setProperty('--lines', Math.max(2, Math.floor(d.clientHeight / (fs * 1.4)))); });
 function nbBar(I) { return I.end ? `<div class="nb-wait ${I.end.gold ? 'gold' : ''}">${I.end.w}</div>` : `<div class="nb-tr"><div class="nb-fill"></div><div class="nb-lab">Slide · watched</div><div class="nb-knob">${NB_CK}<div class="nb-ring"></div></div></div>`; }
 function drawNextBox(fresh, quiet) {
     const box = $('nextbox'), S = big && geo && screen.name === 'main' && DB.shows.find(x => x.id === big);
