@@ -179,6 +179,9 @@
     .wall .wbox { flex: 1; position: relative; overflow: hidden; margin-bottom: env(safe-area-inset-bottom); }
     .wall .wl { position: absolute; left: 0; top: 0; }
     .wall .wl > svg { display: block; width: 100%; height: 100%; overflow: visible; font-family: var(--sans); }
+    .wall .wf { display: flex; gap: 4px; padding: 0 4px 4px; }
+    .wall .wf div { flex: 1; padding: 9px 2px; border: 2.5px solid #000; border-radius: 6px; background: #fff; color: #000; text-align: center; font: 700 12px Arial, sans-serif; text-transform: uppercase; cursor: pointer; white-space: nowrap; }
+    .wall .wf div.on { background: var(--color-4); color: #fff; } .wall .wf div small { font-size: 10px; opacity: .7; margin-left: 3px; }
     /* coin spin */
     .field { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
     .field .cl { perspective: 1400px; touch-action: pan-y; }
@@ -2595,7 +2598,7 @@ let artStatT = 0;
 const artStatLive = () => { if (artStatT) return; artStatT = setTimeout(() => { artStatT = 0; const el = $('artStat'); if (el) el.innerHTML = artStat(); }, 300); };
 function dataPage() {
     return `<div class="dv" style="--dv:#000">Collection</div><div class="note">Every series' map in one window, all the same size, no scrolling.</div>
-        <div class="brow"><div class="btn" data-x="wall">View all clusters</div></div>
+        <div class="brow"><div class="btn" data-x="wall">View all clusters</div><div class="btn" data-x="fwall">View all films</div></div>
         <div class="dv" style="--dv:#000">Artwork</div><div id="artStat">${artStat()}</div>
         <div class="brow"><div class="btn" data-x="artall">Look up all on iTunes</div><div class="btn" data-x="artretry">Retry missing</div></div>
         <div class="dv" style="--dv:#000">Backup</div><div class="note">${DB.shows.length} series. Save a backup file, or load one (it replaces what's here).</div>
@@ -2623,6 +2626,7 @@ function wireData() {
     on('artretry', () => { let n = 0; DB.shows.forEach(S => { if (S.tpx) { delete S.tpx; n++; } if (S.it && !Object.keys(S.it.s).length) { delete S.it; itWant(S); n++; } warmArt(S); }); save(); artStatLive(); toast(n ? 'Trying ' + n + ' again' : 'Nothing missing'); });
     on('syncnow', () => { autoSync(true); render(); });
     on('wall', openWall);
+    on('fwall', openFilmWall);
 }
 // ===== ALL CLUSTERS window (Data tab): every series fitted in the window at one size =====
 // A honeycomb like the Clusters view, but sized to the window instead of the width: each number across is tried,
@@ -2663,7 +2667,34 @@ function openWall() {
     win.onclick = ev => { if (ev.target.closest('[data-x=back]')) { wallRun++; closeWin(); render(); } };
     requestAnimationFrame(drawWall);
 }
-addEventListener('resize', () => { if (win.classList.contains('wall')) { clearTimeout(drawWall.t); drawWall.t = setTimeout(drawWall, 150); } });
+addEventListener('resize', () => { if (win.classList.contains('wall')) { clearTimeout(drawWall.t); drawWall.t = setTimeout(win.classList.contains('fwall') ? drawFilmWall : drawWall, 150); } });
+// ===== ALL FILMS window (Data tab): a coin for every film, all fitted in the window, filtered =====
+// All, Completed (watched), Incomplete (not yet), Owned (in your collection). Same honeycomb as All clusters.
+let fwallF = 'all';
+const FWALL = [['all', 'All', m => true], ['done', 'Completed', m => !!m.w], ['todo', 'Incomplete', m => !m.w], ['own', 'Owned', m => !!m.o]];
+function drawFilmWall() {
+    const box = win.querySelector('.wbox'); if (!box) return;
+    const f = FWALL.find(x => x[0] === fwallF) || FWALL[0], list = DB.movies.filter(f[2]).sort((a, b) => sortT(a.t).localeCompare(sortT(b.t))), W = box.clientWidth, H = box.clientHeight;
+    win.querySelectorAll('.wf [data-wf]').forEach(el => el.classList.toggle('on', el.dataset.wf === fwallF));
+    if (!list.length) { box.innerHTML = `<div class="empty">${fwallF === 'own' ? 'NO FILMS MARKED AS OWNED YET' : 'NO FILMS HERE'}</div>`; return; }
+    const { r, pos } = wallLayout(list.length, W, H);
+    box.innerHTML = list.map((m, i) => { const key = 's:' + m.id, d = mReady(key);
+        return `<div class="wl" data-mo="${key}" ${d ? '' : 'data-fill="1"'} style="width:${(2 * r).toFixed(2)}px;height:${(2 * r).toFixed(2)}px;transform:${at(pos[i][0] - r, pos[i][1] - r)}">${svgOf((d || M_EMPTY).g, (d || M_EMPTY).SZ)}</div>`; }).join('');
+    const run = ++wallRun;      // the ones not drawn yet come in a few per frame
+    const step = () => { if (run !== wallRun) return; const todo = [...box.querySelectorAll('.wl[data-fill]')]; if (!todo.length) return; const t0 = performance.now();
+        for (const el of todo) { const key = el.dataset.mo, d = mDraw(key); el.removeAttribute('data-fill'); if (!d) continue; MDRAWN.set(key, { sig: mSig(key), d }); el.innerHTML = svgOf(d.g, d.SZ); if (performance.now() - t0 > 12) break; }
+        requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+}
+function openFilmWall() {
+    win.className = 'win sp wall fwall on';
+    const n = k => DB.movies.filter(FWALL.find(x => x[0] === k)[2]).length;
+    win.innerHTML = `<div class="sh-head"><div class="bk" data-x="back">Back</div><h2>All films · ${DB.movies.length}</h2></div>
+        <div class="wf">${FWALL.map(([k, l]) => `<div data-wf="${k}" class="${k === fwallF ? 'on' : ''}">${l}<small>${n(k)}</small></div>`).join('')}</div><div class="wbox"></div>`;
+    win.onclick = ev => { if (ev.target.closest('[data-x=back]')) { wallRun++; closeWin(); render(); return; }
+        const b = ev.target.closest('[data-wf]'); if (b) { fwallF = b.dataset.wf; drawFilmWall(); } };
+    requestAnimationFrame(drawFilmWall);
+}
 // Import: one list from Trakt of every watched show WITH its watched episodes (in pages), so a show already here
 // needs no call at all, and one that hasn't changed since last time is skipped. Only a new show costs a call (its
 // episodes). The screen is kept awake while it runs, each show is saved as it comes in, and it can be run again to
