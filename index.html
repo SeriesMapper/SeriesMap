@@ -106,13 +106,13 @@
     #nextbox .nb-info.moving { -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); }
     #nextbox .nb-ep { position: absolute; inset: 0; display: flex; flex-direction: column; }
     #nextbox .nb-k { font: 700 12px Arial, sans-serif; letter-spacing: .8px; text-transform: uppercase; color: rgba(255,255,255,.6); }
-    #nextbox .nb-t { padding: 0 6px; font-size: 18px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #nextbox .nb-t { padding: 0 14px; font-size: 18px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     #nextbox .nb-m { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 6px; margin-top: 5px; height: 20px; overflow: hidden; }
     #nextbox .nb-m span { padding: 2px 8px; border-radius: 10px; background: rgba(255,255,255,.08); font: 700 11px Arial, sans-serif; color: rgba(255,255,255,.75); display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
     #nextbox .nb-m span.fin { background: rgba(200,145,15,.22); color: #f0cf6e; }
     #nextbox .nb-m i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; border: 2px solid currentColor; }
-    #nextbox .nb-d { flex: 1; min-height: 0; margin: 6px 6px 0; display: flex; align-items: center; justify-content: center; font-size: 13.5px; line-height: 1.4; color: rgba(255,255,255,.75); }
-    #nextbox .nb-d span { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+    #nextbox .nb-d { flex: 1; min-height: 0; margin: 6px 0 0; padding: 0 16px; display: flex; align-items: center; justify-content: center; font-size: 13.5px; line-height: 1.4; color: rgba(255,255,255,.75); }
+    #nextbox .nb-d span { display: -webkit-box; -webkit-line-clamp: var(--lines, 5); -webkit-box-orient: vertical; overflow: hidden; }
     #nextbox .nb-tr { position: relative; flex: none; margin-top: 8px; height: 50px; border: 3px solid #000; border-radius: 25px; background: #000; overflow: hidden; touch-action: none; }
     #nextbox .nb-fill { position: absolute; z-index: 1; left: 0; top: 0; bottom: 0; width: 44px; border-radius: 22px; background: var(--done); }
     #nextbox .nb-lab { position: absolute; inset: 0; display: grid; place-items: center; font: 700 .8rem Georgia, 'Times New Roman', serif; letter-spacing: .14em; text-transform: uppercase; color: rgba(255,255,255,.55); pointer-events: none; }
@@ -987,7 +987,7 @@ function mountField(slot, list, width) {
 // under the grown series: the Up next card. The episode, its length, air date, whether you own it, a finale tag and its
 // summary (up to four lines, centred, so the card never changes size), and a bar you slide across to mark it watched.
 // When there's nothing left to watch it says what's coming: a countdown, renewed, renewal unknown, ended or canceled.
-const NB_H = 246, NB_CK = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+const NB_H = 262, NB_CK = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 // what a show is doing now: 'ended', 'canceled', 'renewed' (coming back, no date), or 'unknown'
 function showState(S) {
     const t = (S.tst && S.tst.st) || '', v = (S.tvm && S.tvm.st) || '';
@@ -1024,6 +1024,7 @@ function nbInfo(S) {
     if (left && !na) E.k = k;
     return { key: S.id + ':end', end: E, html: `<div class="nb-k" style="${E.gold ? 'color:#f0cf6e' + (E.dim ? ';opacity:.7' : '') : ''}">${E.k}</div><div class="nb-t">${esc(E.t)}</div><div class="nb-m"><span class="${E.gold ? 'fin' : ''}">${esc(E.m)}</span></div><div class="nb-d"><span>${E.d}</span></div>` };
 }
+const nbLines = el => el.querySelectorAll('.nb-d').forEach(d => { const lh = parseFloat(getComputedStyle(d).lineHeight) || 19; d.style.setProperty('--lines', Math.max(2, Math.min(6, Math.floor(d.clientHeight / lh)))); });
 function nbBar(I) { return I.end ? `<div class="nb-wait ${I.end.gold ? 'gold' : ''}">${I.end.w}</div>` : `<div class="nb-tr"><div class="nb-fill"></div><div class="nb-lab">Slide · watched</div><div class="nb-knob">${NB_CK}<div class="nb-ring"></div></div></div>`; }
 function drawNextBox(fresh, quiet) {
     const box = $('nextbox'), S = big && geo && screen.name === 'main' && DB.shows.find(x => x.id === big);
@@ -1031,10 +1032,10 @@ function drawNextBox(fresh, quiet) {
     if (!S) { box.className = ''; box.innerHTML = ''; box.dataset.k = ''; return; }
     if (box.dataset.busy) return;
     const b = geo.box, bw = Math.max(2, 9 * geo.R / 200);     // the rings are 9 wide at the 400 the series is drawn at
-    Object.assign(box.style, { left: b.left + 'px', top: b.top + 'px', width: b.w + 'px', height: b.h + 'px', borderWidth: bw.toFixed(1) + 'px' });
+    Object.assign(box.style, { left: '8px', top: b.top + 'px', width: (pageW() - 16) + 'px', height: b.h + 'px', borderWidth: bw.toFixed(1) + 'px' });      // the page's full width, a margin each side
     const I = nbInfo(S); if (quiet && box.dataset.k === I.key + (I.end ? I.end.w : '')) return;
     box.dataset.k = I.key + (I.end ? I.end.w : ''); box.dataset.id = S.id;
-    box.innerHTML = `<div class="nb-info"><div class="nb-ep">${I.html}</div></div>${nbBar(I)}`;
+    box.innerHTML = `<div class="nb-info"><div class="nb-ep">${I.html}</div></div>${nbBar(I)}`; nbLines(box);
     box.classList.toggle('gold', !!(I.end && I.end.gold)); box.classList.toggle('dim', !!(I.end && I.end.dim));
     if (I.end) { tvmazeInfo(S).then(() => { if (big === S.id) drawNextBox(false, true); }); showStatus(S); }
     if (fresh) { box.classList.remove('on', 'delay'); requestAnimationFrame(() => requestAnimationFrame(() => box.classList.add('on', 'delay'))); } else { box.classList.add('on'); box.classList.remove('delay'); }
@@ -1067,7 +1068,7 @@ function drawNextBox(fresh, quiet) {
         if (g) g.innerHTML = svgOf(dd.g); FIELD.keys.set(S.id, clKey(S));
         // the titles push across together: the old one leaves as the new one arrives
         const info = box.querySelector('.nb-info'), old = info.firstElementChild, I = nbInfo(S);
-        info.insertAdjacentHTML('beforeend', `<div class="nb-ep">${I.html}</div>`); const nw = info.lastElementChild; info.classList.add('moving');
+        info.insertAdjacentHTML('beforeend', `<div class="nb-ep">${I.html}</div>`); const nw = info.lastElementChild; nbLines(nw); info.classList.add('moving');
         anim(old, [{ transform: 'translateX(0)' }, { transform: 'translateX(-100%)' }], { duration: 520, easing: ez });
         await anim(nw, [{ transform: 'translateX(100%)' }, { transform: 'translateX(0)' }], { duration: 520, easing: ez });
         old.remove(); stop(nw); info.classList.remove('moving'); box.dataset.k = I.key + (I.end ? I.end.w : '');
