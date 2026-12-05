@@ -122,6 +122,8 @@
     #nextbox .nb-wait { flex: none; margin-top: 8px; height: 50px; border: 3px solid #000; border-radius: 25px; background: var(--bg-3); display: flex; align-items: center; justify-content: center; gap: .5em;
         font: 700 .8rem Georgia, 'Times New Roman', serif; letter-spacing: .14em; text-transform: uppercase; color: rgba(255,255,255,.6); white-space: nowrap; }
     #nextbox .nb-wait b { font: inherit; color: #fff; }
+    #nextbox .nb-wait.seen { background: var(--done); color: rgba(0,0,0,.7); } #nextbox .nb-wait.seen b { color: #000; }
+    #sgrow { position: fixed; z-index: 14; } #sgrow svg { display: block; width: 100%; height: 100%; overflow: visible; font-family: var(--sans); } #sgrow .ep { cursor: pointer; }
     #nextbox .nb-wait.gold { background: var(--gold); color: #000; } #nextbox .nb-wait.gold b { color: #000; } #nextbox.dim .nb-wait.gold { background: rgba(200,145,15,.62); }
     .fix-foot { transition: transform .32s cubic-bezier(.4,0,.2,1); } .fix-foot.away { transform: translateY(calc(100% + 20px)); }
     /* clusters view: one field of every series' map */
@@ -1013,13 +1015,18 @@ function sinceAired(S) {
     const u = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
     return 'Last aired ' + u(y, 'year') + ' · ' + u(m, 'month') + ' · ' + u(d, 'day') + ' ago';
 }
-function nbInfo(S) {
-    const nx = nextEp(S), lastQ = S.seasons.length - 1;
-    if (nx) { const [q, e] = nx, se = S.seasons[q], ep = se.eps[e], lastEp = e === se.eps.length - 1, st = showState(S);
+function nbInfo(S, sel) {
+    const nx = sel || nextEp(S), lastQ = S.seasons.length - 1;
+    if (nx) { const [q, e] = nx, se = S.seasons[q], ep = se.eps[e], lastEp = e === se.eps.length - 1, st = showState(S), up = nextEp(S), isNext = up && up[0] === q && up[1] === e;
+        // a chosen episode: watched shows when, not out yet shows how long to go; only an aired, unwatched one gets the slider
+        let bar = null;
+        if (ep.w) bar = `<div class="nb-wait seen">Watched${ep.wa ? ' · <b>' + airDay(ep.wa) + '</b>' : ''}</div>`;
+        else if (!aired(ep)) { const dd = ep.a ? Math.max(0, Math.ceil((Date.parse(ep.a) - Date.now()) / 86400e3)) : null; bar = `<div class="nb-wait">${dd === null ? 'Air date <b>TBA</b>' : dd <= 1 ? 'Out <b>' + (dd ? 'tomorrow' : 'today') + '</b>' : 'Airs in <b>' + dd + '</b> days'}</div>`; }
+        const lead = isNext ? 'Up next' : ep.w ? 'Watched' : !aired(ep) ? 'Coming' : 'Not watched';
         const fin = lastEp ? (q === lastQ && (st === 'ended' || st === 'canceled') ? 'Series finale' : 'Season finale') : '';
         const m = [ep.r ? ep.r + ' min' : '', ep.a ? airDay(ep.a) : ''].filter(Boolean).map(x => `<span>${x}</span>`).join('') + (ep.o ? '<span><i></i>Owned</span>' : '') + (fin ? `<span class="fin">${fin}</span>` : '');
         if (ep.d === undefined) epSummary(S, q, e);
-        return { key: S.id + ':' + q + ':' + e, html: `<div class="nb-k">Up next · S${pad(se.n || q + 1, 10)} · E${pad(e + 1, 10)}</div><div class="nb-t">${esc(ep.t || 'Episode ' + (e + 1))}</div><div class="nb-m">${m}</div><div class="nb-d" data-k="${S.id}:${q}:${e}"><span>${esc(ep.d || '')}</span></div>` }; }
+        return { key: S.id + ':' + q + ':' + e + (ep.w ? 'w' : ''), bar, html: `<div class="nb-k">${lead} · S${pad(se.n || q + 1, 10)} · E${pad(e + 1, 10)}</div><div class="nb-t">${esc(ep.t || 'Episode ' + (e + 1))}</div><div class="nb-m">${m}</div><div class="nb-d" data-k="${S.id}:${q}:${e}"><span>${esc(ep.d || '')}</span></div>` }; }
     const left = S.seasons.some(x => x.eps.some(e => !e.w)), na = nextAir(S), st = showState(S), last = S.seasons[lastQ];
     const k = 'Caught up · Season ' + (last ? last.n || lastQ + 1 : 1), done = S.seasons.reduce((a, x) => a + x.eps.length, 0);
     let E;
@@ -1039,16 +1046,16 @@ const nbLines = el => el.querySelectorAll('.nb-d').forEach(d => { const sp = d.f
     d.style.setProperty('--lines', 'none'); sp.style.fontSize = fs + 'px';
     while (sp.scrollHeight > d.clientHeight + 1 && fs > 10) { fs -= .5; sp.style.fontSize = fs + 'px'; }
     if (sp.scrollHeight > d.clientHeight + 1) d.style.setProperty('--lines', Math.max(2, Math.floor(d.clientHeight / (fs * 1.4)))); });
-function nbBar(I) { return I.end ? `<div class="nb-wait ${I.end.gold ? 'gold' : ''}">${I.end.w}</div>` : `<div class="nb-tr"><div class="nb-fill"></div><div class="nb-lab">Slide · watched</div><div class="nb-knob">${NB_CK}<div class="nb-ring"></div></div></div>`; }
+function nbBar(I) { return I.bar ? I.bar : I.end ? `<div class="nb-wait ${I.end.gold ? 'gold' : ''}">${I.end.w}</div>` : `<div class="nb-tr"><div class="nb-fill"></div><div class="nb-lab">Slide · watched</div><div class="nb-knob">${NB_CK}<div class="nb-ring"></div></div></div>`; }
 function drawNextBox(fresh, quiet) {
     const box = $('nextbox'), S = big && geo && screen.name === 'main' && DB.shows.find(x => x.id === big);
     const foot = app.querySelector('.fix-foot'); if (foot) foot.classList.toggle('away', !!S);
-    if (!S) { box.className = ''; box.innerHTML = ''; box.dataset.k = ''; return; }
+    if (!S) { box.className = ''; box.innerHTML = ''; box.dataset.k = ''; if (sOpen) { const o = $('sgrow'); if (o) o.remove(); sOpen = null; app.querySelectorAll('.cl').forEach(c => c.style.visibility = ''); } return; }
     if (box.dataset.busy) return;
     const b = geo.box, bw = Math.max(2, 9 * geo.R / 200);     // the rings are 9 wide at the 400 the series is drawn at
     Object.assign(box.style, { left: '8px', top: b.top + 'px', width: (pageW() - 16) + 'px', height: b.h + 'px', borderWidth: bw.toFixed(1) + 'px' });      // the page's full width, a margin each side
-    const I = nbInfo(S); if (quiet && box.dataset.k === I.key + (I.end ? I.end.w : '')) return;
-    box.dataset.k = I.key + (I.end ? I.end.w : ''); box.dataset.id = S.id;
+    const sel = sOpen && sOpen.id === S.id ? sOpen.sel : null, I = nbInfo(S, sel); if (quiet && box.dataset.k === I.key + (I.end ? I.end.w : '')) return;
+    box.dataset.k = I.key + (I.end ? I.end.w : ''); box.dataset.id = S.id; box.dataset.sel = sel ? sel.join(',') : '';
     box.innerHTML = `<div class="nb-info"><div class="nb-ep">${I.html}</div></div>${nbBar(I)}`; nbLines(box);
     box.classList.toggle('gold', !!(I.end && I.end.gold)); box.classList.toggle('dim', !!(I.end && I.end.dim));
     if (I.end) { tvmazeInfo(S).then(() => { if (big === S.id) drawNextBox(false, true); }); showStatus(S); }
@@ -1069,7 +1076,7 @@ function drawNextBox(fresh, quiet) {
         if (d < max * .9) { const from = d; d = 0;
             await Promise.all([anim(k, [{ transform: `translateX(${from}px)` }, { transform: 'translateX(0)' }], { duration: 450, easing: 'cubic-bezier(.34,1.56,.64,1)' }), anim(fill, [{ width: (from + 44) + 'px' }, { width: '44px' }], { duration: 450, easing: 'cubic-bezier(.34,1.56,.64,1)' })]);
             stop(k, fill); k.style.transform = 'translateX(0)'; fill.style.width = '44px'; return; }
-        const S = DB.shows.find(x => x.id === box.dataset.id), nx = S && nextEp(S); if (!nx) return;
+        const S = DB.shows.find(x => x.id === box.dataset.id), nx = S && (box.dataset.sel ? box.dataset.sel.split(',').map(Number) : nextEp(S)); if (!nx) return;
         box.dataset.busy = 1; await new Promise(r => setTimeout(r, 200));
         const W = tr.offsetWidth, ez = 'cubic-bezier(.65,0,.35,1)', ring = k.querySelector('.nb-ring'); lab.style.opacity = 0;
         await Promise.all([anim(tr, [{ width: W + 'px', marginLeft: '0px' }, { width: '50px', marginLeft: (W / 2 - 25) + 'px' }], { duration: 420, easing: ez }),
@@ -1080,21 +1087,72 @@ function drawNextBox(fresh, quiet) {
         tick(S, nx[0], nx[1], true);
         const g = app.querySelector(`.cl[data-open="${S.id}"]`), dd = drawShow(view(S), 0, true); CLCACHE.set(S.id, { key: clKey(S), g: dd.g });
         if (g) g.innerHTML = svgOf(dd.g); FIELD.keys.set(S.id, clKey(S));
+        // in an open season, the choice moves on to the episode after it, and the season redraws (the series under it stays faded)
+        if (sOpen && sOpen.id === S.id) { const se = S.seasons[nx[0]]; sOpen.sel = nx[1] + 1 < se.eps.length ? [nx[0], nx[1] + 1] : nx; seasonDraw(S); }
         // the titles push across together: the old one leaves as the new one arrives
-        const info = box.querySelector('.nb-info'), old = info.firstElementChild, I = nbInfo(S);
+        const info = box.querySelector('.nb-info'), old = info.firstElementChild, I = nbInfo(S, sOpen && sOpen.id === S.id ? sOpen.sel : null); box.dataset.sel = sOpen && sOpen.id === S.id ? sOpen.sel.join(',') : '';
         info.insertAdjacentHTML('beforeend', `<div class="nb-ep">${I.html}</div>`); const nw = info.lastElementChild; nbLines(nw); info.classList.add('moving');
         anim(old, [{ transform: 'translateX(0)' }, { transform: 'translateX(-100%)' }], { duration: 520, easing: ez });
         await anim(nw, [{ transform: 'translateX(100%)' }, { transform: 'translateX(0)' }], { duration: 520, easing: ez });
         old.remove(); stop(nw); info.classList.remove('moving'); box.dataset.k = I.key + (I.end ? I.end.w : '');
-        if (I.end) { await anim(tr, [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.6)' }], { duration: 200 });
-            tr.outerHTML = nbBar(I); box.classList.toggle('gold', !!I.end.gold); box.classList.toggle('dim', !!I.end.dim);
+        if (I.end || I.bar) { await anim(tr, [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.6)' }], { duration: 200 });
+            tr.outerHTML = nbBar(I); box.classList.toggle('gold', !!(I.end && I.end.gold)); box.classList.toggle('dim', !!(I.end && I.end.dim));
             const w = box.querySelector('.nb-wait'); await anim(w, [{ opacity: 0, transform: 'scale(.96)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 300, easing: 'ease-out' }); stop(w);
-            tvmazeInfo(S).then(() => { if (big === S.id) drawNextBox(false, true); }); showStatus(S); }
+            if (I.end) { tvmazeInfo(S).then(() => { if (big === S.id) drawNextBox(false, true); }); showStatus(S); } }
         else { await anim(tr, [{ width: '50px', marginLeft: (W / 2 - 25) + 'px' }, { width: W + 'px', marginLeft: '0px' }], { duration: 480, easing: 'cubic-bezier(.2,.8,.2,1)' }); stop(tr, ring);
             await anim(lab, [{ opacity: 0 }, { opacity: 1 }], { duration: 300 }); stop(lab); lab.style.opacity = 1; }
         delete box.dataset.busy; };
     addEventListener('pointerup', up); addEventListener('pointercancel', up);
 })();
+// ===== a season grown out of its series =====
+// Tap a season on an open series: the series is swapped for the season, full size, in its place.
+// Its episodes don't tick when tapped; each one tap shows in the card below (watched, coming, or the slider to mark it).
+// Tap anywhere else on the season and the series comes back.
+let sOpen = null;      // { id, q (the season), vq (its place in the drawing), sel: [season, episode] }
+function seasonDraw(S) {
+    const ov = $('sgrow'); if (!ov || !sOpen) return; const V = view(S), vq = V.idx.indexOf(sOpen.q), W = 2 * geo.R, C = geo.R, sDone = V.w.map(x => x.every(Boolean));
+    const rs = C - Math.max(10, W * .03), nS = sDone.findIndex(x => !x);
+    ov.innerHTML = `<svg viewBox="0 0 ${W} ${W}"><g class="as-big">${drawSeason(V, 0, vq, C, C, rs, nS, true)}</g></svg>`;
+    // the chosen episode: black, a tight white ring, its number in white
+    const hs = sOpen.sel ? [...ov.querySelectorAll(`.as-big .ep[data-e="${sOpen.sel[1]}"]`)] : [], h = hs[hs.length - 1];      // the dot comes first, the tap target last
+    if (h) { const cx = h.getAttribute('cx'), cy = h.getAttribute('cy'), er = +hs[0].getAttribute('r');
+        h.insertAdjacentHTML('beforebegin', `<circle cx="${cx}" cy="${cy}" r="${(er - er * .06).toFixed(1)}" fill="#000" stroke="#fff" stroke-width="${(er * .12).toFixed(1)}" pointer-events="none"/><text x="${cx}" y="${cy}" dy=".36em" text-anchor="middle" font-size="${(er * .8).toFixed(1)}" font-weight="900" fill="#fff" pointer-events="none">${sOpen.sel[1] + 1}</text>`); }
+}
+// the card below swaps to whatever is chosen, the titles pushing across (dir 1 forward, -1 back)
+async function nbSwap(dir) {
+    const box = $('nextbox'), S = DB.shows.find(x => x.id === big); if (!S) return; if (box.dataset.busy) { box.dataset.again = dir; return; } box.dataset.busy = 1;
+    const sel = sOpen && sOpen.id === S.id ? sOpen.sel : null, I = nbInfo(S, sel), ez = 'cubic-bezier(.65,0,.35,1)', anim = (el, kf, o) => el.animate(kf, Object.assign({ fill: 'forwards' }, o)).finished;
+    const info = box.querySelector('.nb-info'), old = info.firstElementChild, oldBar = info.nextElementSibling;
+    info.insertAdjacentHTML('beforeend', `<div class="nb-ep">${I.html}</div>`); const nw = info.lastElementChild; nbLines(nw); info.classList.add('moving');
+    const nb = document.createElement('div'); nb.innerHTML = nbBar(I); const bar = nb.firstElementChild;
+    const same = oldBar && oldBar.outerHTML === bar.outerHTML;
+    anim(old, [{ transform: 'translateX(0)' }, { transform: `translateX(${-100 * dir}%)` }], { duration: 420, easing: ez });
+    if (!same && oldBar) anim(oldBar, [{ opacity: 1 }, { opacity: 0 }], { duration: 160 }).then(() => { oldBar.replaceWith(bar); anim(bar, [{ opacity: 0 }, { opacity: 1 }], { duration: 220 }).then(() => bar.getAnimations().forEach(a => a.cancel())); });
+    await anim(nw, [{ transform: `translateX(${100 * dir}%)` }, { transform: 'translateX(0)' }], { duration: 420, easing: ez });
+    old.remove(); nw.getAnimations().forEach(a => a.cancel()); info.classList.remove('moving');
+    box.dataset.k = I.key + (I.end ? I.end.w : ''); box.dataset.sel = sel ? sel.join(',') : '';
+    box.classList.toggle('gold', !!(I.end && I.end.gold)); box.classList.toggle('dim', !!(I.end && I.end.dim));
+    await new Promise(r => setTimeout(r, same ? 0 : 200)); delete box.dataset.busy;
+    if (box.dataset.again) { const d2 = +box.dataset.again; delete box.dataset.again; nbSwap(d2); }      // a tap while it was moving: catch up to it
+}
+function openSeason(vq, szEl) {
+    const S = DB.shows.find(x => x.id === big), cl = app.querySelector(`.cl[data-open="${big}"]`); if (!S || !cl || sOpen) return;
+    const V = view(S), q = V.idx[vq], up = nextEp(S);
+    sOpen = { id: S.id, q, vq, sel: up && up[0] === q ? up : [q, 0] };
+    // straight away: the series is hidden and the season fills its place
+    const cr = cl.getBoundingClientRect(), ov = document.createElement('div'); ov.id = 'sgrow';
+    Object.assign(ov.style, { left: cr.left + 'px', top: cr.top + 'px', width: cr.width + 'px', height: cr.height + 'px' }); document.body.appendChild(ov); seasonDraw(S);
+    cl.style.visibility = 'hidden';
+    ov.addEventListener('click', ev => { ev.stopPropagation(); const ep = ev.target.closest('.as-big .ep');
+        if (ep) { const e = +ep.dataset.e, was = sOpen.sel; if (was && was[1] === e) return; sOpen.sel = [sOpen.q, e]; seasonDraw(S); return nbSwap(!was || e > was[1] ? 1 : -1); }
+        closeSeason(); });
+    nbSwap(1);
+}
+function closeSeason() {
+    const ov = $('sgrow'), cl = app.querySelector(`.cl[data-open="${big}"]`); if (!ov || !sOpen) return; sOpen = null;
+    ov.remove(); if (cl) cl.style.visibility = '';
+    nbSwap(-1);
+}
 // the page holds still while a series is open: scrolling gestures are simply ignored (changing the page's overflow
 // instead would make the browser lay out and repaint every series, a long stall)
 let scrollLocked = false;
@@ -2089,7 +2147,7 @@ document.addEventListener('click', ev => {
     if (d.season !== undefined) { const k = +d.season; openS.has(k) ? openS.delete(k) : openS.add(k); return render(); }
     if (d.ep) { const [k, ee] = d.ep.split(':').map(Number); tick(S, k, ee); return render(); }
     if (d.sall !== undefined) { const k = +d.sall, s = S.seasons[k], v = !s.eps.every(e => e.w); s.eps.forEach((e, ee) => tick(S, k, ee, v)); return render(); }
-    if (el.classList.contains('sz')) { zoom = +d.q; return render(); }
+    if (el.classList.contains('sz')) { if (screen.name === 'main' && big) return openSeason(+d.q, el); zoom = +d.q; return render(); }
     if (el.classList.contains('ep') && d.s !== undefined) { const V = view(S); tick(S, V.idx[+d.q], +d.e); return render(); }
     // BUILD
     if (a === 'sadd') { const last = S.seasons[S.seasons.length - 1], n = last ? (last.n || S.seasons.length) + 1 : 1;
