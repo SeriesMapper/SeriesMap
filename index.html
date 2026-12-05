@@ -97,14 +97,33 @@
     .compact .nest-card .nm { font-size: 13px; }
     .compact .nest-card .acts > div { font-size: 11px; }
     /* the up-next box under a grown series */
-    #nextbox { position: fixed; z-index: 15; display: flex; flex-direction: column; justify-content: space-between; gap: 8px; padding: 12px 18px; background: var(--bg-2); border: 3px solid rgba(255,255,255,.16);
-        border-radius: 34px; opacity: 0; transform: translateY(10px); pointer-events: none; transition: opacity .12s, transform .12s; }
+    #nextbox { position: fixed; z-index: 15; display: flex; flex-direction: column; padding: 12px 14px; background: var(--bg-2); border: 3px solid rgba(255,255,255,.16);
+        border-radius: 30px; text-align: center; overflow: hidden; opacity: 0; transform: translateY(10px); pointer-events: none; transition: opacity .12s, transform .12s; -webkit-user-select: none; user-select: none; }
     #nextbox.on { opacity: 1; transform: none; pointer-events: auto; }
     #nextbox.on.delay { transition: opacity .25s .5s, transform .3s .5s cubic-bezier(.2,.8,.3,1); }
-    #nextbox .nb-k { flex: none; font: 700 12px Arial, sans-serif; letter-spacing: .8px; text-transform: uppercase; color: rgba(255,255,255,.6); text-align: center; }
-    #nextbox .nb-t { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; font-size: 18px; font-weight: 700; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    #nextbox .nb-t span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    #nextbox .gt-add { flex: none; height: 44px; border-radius: 22px; font-size: min(.9rem, 3.6vw); }
+    #nextbox.gold { border-color: var(--gold); } #nextbox.gold.dim { border-color: rgba(200,145,15,.6); }
+    #nextbox .nb-info { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+    #nextbox .nb-info.moving { -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); }
+    #nextbox .nb-ep { position: absolute; inset: 0; display: flex; flex-direction: column; }
+    #nextbox .nb-k { font: 700 12px Arial, sans-serif; letter-spacing: .8px; text-transform: uppercase; color: rgba(255,255,255,.6); }
+    #nextbox .nb-t { padding: 0 6px; font-size: 18px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #nextbox .nb-m { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 6px; margin-top: 5px; height: 20px; overflow: hidden; }
+    #nextbox .nb-m span { padding: 2px 8px; border-radius: 10px; background: rgba(255,255,255,.08); font: 700 11px Arial, sans-serif; color: rgba(255,255,255,.75); display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+    #nextbox .nb-m span.fin { background: rgba(200,145,15,.22); color: #f0cf6e; }
+    #nextbox .nb-m i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; border: 2px solid currentColor; }
+    #nextbox .nb-d { flex: 1; min-height: 0; margin: 6px 6px 0; display: flex; align-items: center; justify-content: center; font-size: 13.5px; line-height: 1.4; color: rgba(255,255,255,.75); }
+    #nextbox .nb-d span { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+    #nextbox .nb-tr { position: relative; flex: none; margin-top: 8px; height: 50px; border: 3px solid #000; border-radius: 25px; background: #000; overflow: hidden; touch-action: none; }
+    #nextbox .nb-fill { position: absolute; z-index: 1; left: 0; top: 0; bottom: 0; width: 44px; border-radius: 22px; background: var(--done); }
+    #nextbox .nb-lab { position: absolute; inset: 0; display: grid; place-items: center; font: 700 .8rem Georgia, 'Times New Roman', serif; letter-spacing: .14em; text-transform: uppercase; color: rgba(255,255,255,.55); pointer-events: none; }
+    #nextbox .nb-knob { position: absolute; z-index: 2; left: 2px; top: 2px; width: 40px; height: 40px; border-radius: 20px; background: var(--done); display: grid; place-items: center; justify-items: end; padding-right: 11px; cursor: grab; touch-action: none; }
+    #nextbox .nb-knob svg { width: 18px; height: 18px; fill: none; stroke: #fff; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+    #nextbox .nb-ring { position: absolute; inset: -3px; border-radius: 50%; border: 3px solid var(--done); opacity: 0; pointer-events: none; }
+    #nextbox .nb-wait { flex: none; margin-top: 8px; height: 50px; border: 3px solid #000; border-radius: 25px; background: var(--bg-3); display: flex; align-items: center; justify-content: center; gap: .5em;
+        font: 700 .8rem Georgia, 'Times New Roman', serif; letter-spacing: .14em; text-transform: uppercase; color: rgba(255,255,255,.6); white-space: nowrap; }
+    #nextbox .nb-wait b { font: inherit; color: #fff; }
+    #nextbox .nb-wait.gold { background: var(--gold); color: #000; } #nextbox .nb-wait.gold b { color: #000; } #nextbox.dim .nb-wait.gold { background: rgba(200,145,15,.62); }
+    .fix-foot { transition: transform .32s cubic-bezier(.4,0,.2,1); } .fix-foot.away { transform: translateY(calc(100% + 20px)); }
     /* clusters view: one field of every series' map */
     .fieldbox { margin-top: 2px; overflow-x: clip; overflow-clip-margin: 0; }
     .field { position: relative; }
@@ -843,6 +862,8 @@ const T = {
             .filter(s => s.eps.length);
     },
     progress: id => T.req('/shows/' + id + '/progress/watched?specials=false', { auth: true }),
+    episode: (id, s, e) => T.req('/shows/' + id + '/seasons/' + s + '/episodes/' + e + '?extended=full'),
+    show: id => T.req('/shows/' + id + '?extended=full'),
     // ticks wait a moment and go to Trakt together
     queue: { add: [], remove: [] }, qt: null,
     pending: () => T.queue.add.length + T.queue.remove.length > 0 || !!T.qt,
@@ -963,17 +984,102 @@ function mountField(slot, list, width) {
     FIELD = { sig, node, keys: new Map(list.map(S => { const c = CLCACHE.get(S.id); return [S.id, c && c.key === clKey(S) ? c.key : '']; })) };
     node.querySelectorAll('.cl').forEach(el => el.addEventListener('contextmenu', e => { e.preventDefault(); openMore(DB.shows.find(x => x.id === el.dataset.tile)); }));
 }
-// under the grown series: a rounded box (its edge as thick as the rings) with the next episode to watch and a button
-function drawNextBox(fresh) {
-    const box = $('nextbox'), S = big && geo && screen.name === 'main' && DB.shows.find(x => x.id === big);
-    if (!S) { box.className = ''; box.innerHTML = ''; return; }
-    const b = geo.box, nx = nextEp(S), bw = Math.max(2, 9 * geo.R / 200);     // the rings are 9 wide at the 400 the series is drawn at
-    Object.assign(box.style, { left: b.left + 'px', top: b.top + 'px', width: b.w + 'px', height: b.h + 'px', borderWidth: bw.toFixed(1) + 'px' });
-    const ep = nx && S.seasons[nx[0]].eps[nx[1]];
-    box.innerHTML = nx ? `<div class="nb-k">Up next · S${pad(S.seasons[nx[0]].n || nx[0] + 1, 10)} · E${pad(nx[1] + 1, 10)}</div><div class="nb-t"><span>${esc(ep.t || 'Episode ' + (nx[1] + 1))}</span></div><div class="gt-add" data-a="bwatch">Watched</div>`
-        : `<div class="nb-k">${S.seasons.some(x => x.eps.some(e => !e.w)) ? 'Next airs ' + airDay(nextAir(S)) : 'Complete'}</div><div class="nb-t"><span>${S.seasons.some(x => x.eps.some(e => !e.w)) ? 'Caught up' : 'Every episode watched'}</span></div><div class="gt-add off">All watched</div>`;
-    if (fresh) { box.className = ''; requestAnimationFrame(() => requestAnimationFrame(() => { box.className = 'on delay'; })); } else box.className = 'on';
+// under the grown series: the Up next card. The episode, its length, air date, whether you own it, a finale tag and its
+// summary (up to four lines, centred, so the card never changes size), and a bar you slide across to mark it watched.
+// When there's nothing left to watch it says what's coming: a countdown, renewed, renewal unknown, ended or canceled.
+const NB_H = 246, NB_CK = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+// what a show is doing now: 'ended', 'canceled', 'renewed' (coming back, no date), or 'unknown'
+function showState(S) {
+    const t = (S.tst && S.tst.st) || '', v = (S.tvm && S.tvm.st) || '';
+    if (t === 'canceled') return 'canceled'; if (t === 'ended' || v === 'Ended') return 'ended';
+    if (['in production', 'planned', 'upcoming', 'pilot'].includes(t) || v === 'Running' || v === 'In Development') return 'renewed';
+    return 'unknown';
 }
+async function showStatus(S) {
+    if (!S.trakt || (S.tst && Date.now() - S.tst.at < 7 * 86400e3)) return;
+    try { const r = await T.show(S.trakt); S.tst = { at: Date.now(), st: (r && r.status) || '' }; save(); if (big === S.id) drawNextBox(false, true); } catch (e) {}
+}
+async function epSummary(S, q, e) {
+    const ep = S.seasons[q].eps[e]; if (ep.d !== undefined || ep.dq || !S.trakt) return; ep.dq = 1;
+    try { const r = await T.episode(S.trakt, S.seasons[q].n || q + 1, ep.n || e + 1); ep.d = ((r && r.overview) || '').trim(); save(); }
+    catch (err) { delete ep.dq; return; }
+    delete ep.dq; const el = $('nextbox').querySelector(`.nb-d[data-k="${S.id}:${q}:${e}"] span`); if (el) el.textContent = ep.d;
+}
+function nbInfo(S) {
+    const nx = nextEp(S), lastQ = S.seasons.length - 1;
+    if (nx) { const [q, e] = nx, se = S.seasons[q], ep = se.eps[e], lastEp = e === se.eps.length - 1, st = showState(S);
+        const fin = lastEp ? (q === lastQ && (st === 'ended' || st === 'canceled') ? 'Series finale' : 'Season finale') : '';
+        const m = [ep.r ? ep.r + ' min' : '', ep.a ? airDay(ep.a) : ''].filter(Boolean).map(x => `<span>${x}</span>`).join('') + (ep.o ? '<span><i></i>Owned</span>' : '') + (fin ? `<span class="fin">${fin}</span>` : '');
+        if (ep.d === undefined) epSummary(S, q, e);
+        return { key: S.id + ':' + q + ':' + e, html: `<div class="nb-k">Up next · S${pad(se.n || q + 1, 10)} · E${pad(e + 1, 10)}</div><div class="nb-t">${esc(ep.t || 'Episode ' + (e + 1))}</div><div class="nb-m">${m}</div><div class="nb-d" data-k="${S.id}:${q}:${e}"><span>${esc(ep.d || '')}</span></div>` }; }
+    const left = S.seasons.some(x => x.eps.some(e => !e.w)), na = nextAir(S), st = showState(S), last = S.seasons[lastQ];
+    const k = 'Caught up · Season ' + (last ? last.n || lastQ + 1 : 1), done = S.seasons.reduce((a, x) => a + x.eps.length, 0);
+    let E;
+    if (na) { const d = Math.max(0, Math.ceil((Date.parse(na) - Date.now()) / 86400e3)), nq = S.seasons.findIndex(x => x.eps.some(e => !e.w && !aired(e))), ne = nq >= 0 ? S.seasons[nq].eps.findIndex(e => !e.w && !aired(e)) : 0, newSeason = ne === 0;
+        E = { k, t: newSeason ? 'Season ' + (S.seasons[nq].n || nq + 1) + ' next' : 'Next episode coming', m: (newSeason ? 'Premieres ' : 'Airs ') + airDay(na), d: newSeason ? 'You\'re caught up. The new season starts soon.' : 'You\'re caught up. The next episode airs soon.', w: d === 0 ? 'Out <b>today</b>' : d === 1 ? 'Out <b>tomorrow</b>' : `${newSeason ? 'Next season' : 'Next episode'} in <b>${d}</b> days` }; }
+    else if (st === 'ended') E = { k: 'Series complete', t: S.name, m: 'Ended · ' + S.seasons.length + ' season' + (S.seasons.length > 1 ? 's' : '') + ' · ' + done + ' episodes', d: 'You\'ve watched every episode. The show has ended, so there\'s nothing more to come.', w: '<b>Watched it all</b>', gold: 1 };
+    else if (st === 'canceled') E = { k: 'Series complete', t: S.name, m: 'Canceled after season ' + (last ? last.n || lastQ + 1 : 1), d: 'You\'ve watched every episode there is. The show was canceled, so it won\'t be continued.', w: '<b>Canceled</b> · watched it all', gold: 1, dim: 1 };
+    else if (st === 'renewed') E = { k, t: 'Season ' + ((last ? last.n || lastQ + 1 : 0) + 1) + ' is coming', m: 'Renewed · date to be announced', d: 'The show is coming back. The countdown starts as soon as a premiere date is set.', w: 'Renewed · <b>date TBA</b>' };
+    else E = { k, t: 'Waiting on news', m: 'Renewal not announced', d: 'There\'s no word yet on another season. If it\'s renewed or ended, this card changes on the next sync.', w: 'Renewal <b>unknown</b>' };
+    if (left && !na) E.k = k;
+    return { key: S.id + ':end', end: E, html: `<div class="nb-k" style="${E.gold ? 'color:#f0cf6e' + (E.dim ? ';opacity:.7' : '') : ''}">${E.k}</div><div class="nb-t">${esc(E.t)}</div><div class="nb-m"><span class="${E.gold ? 'fin' : ''}">${esc(E.m)}</span></div><div class="nb-d"><span>${E.d}</span></div>` };
+}
+function nbBar(I) { return I.end ? `<div class="nb-wait ${I.end.gold ? 'gold' : ''}">${I.end.w}</div>` : `<div class="nb-tr"><div class="nb-fill"></div><div class="nb-lab">Slide · watched</div><div class="nb-knob">${NB_CK}<div class="nb-ring"></div></div></div>`; }
+function drawNextBox(fresh, quiet) {
+    const box = $('nextbox'), S = big && geo && screen.name === 'main' && DB.shows.find(x => x.id === big);
+    const foot = app.querySelector('.fix-foot'); if (foot) foot.classList.toggle('away', !!S);
+    if (!S) { box.className = ''; box.innerHTML = ''; box.dataset.k = ''; return; }
+    if (box.dataset.busy) return;
+    const b = geo.box, bw = Math.max(2, 9 * geo.R / 200);     // the rings are 9 wide at the 400 the series is drawn at
+    Object.assign(box.style, { left: b.left + 'px', top: b.top + 'px', width: b.w + 'px', height: b.h + 'px', borderWidth: bw.toFixed(1) + 'px' });
+    const I = nbInfo(S); if (quiet && box.dataset.k === I.key + (I.end ? I.end.w : '')) return;
+    box.dataset.k = I.key + (I.end ? I.end.w : ''); box.dataset.id = S.id;
+    box.innerHTML = `<div class="nb-info"><div class="nb-ep">${I.html}</div></div>${nbBar(I)}`;
+    box.classList.toggle('gold', !!(I.end && I.end.gold)); box.classList.toggle('dim', !!(I.end && I.end.dim));
+    if (I.end) { tvmazeInfo(S).then(() => { if (big === S.id) drawNextBox(false, true); }); showStatus(S); }
+    if (fresh) { box.classList.remove('on', 'delay'); requestAnimationFrame(() => requestAnimationFrame(() => box.classList.add('on', 'delay'))); } else { box.classList.add('on'); box.classList.remove('delay'); }
+}
+// the slider: drag the knob; short of the end it springs back. At the end the bar closes round the knob into a circle,
+// a ring ripples out, the episode is marked, the titles push across to the next one, and the bar opens out again.
+(() => {
+    let x0 = null, max = 0, d = 0, ext = 0, vel = 0, lastX = 0, lastT = 0, K = null;
+    const anim = (el, kf, o) => el.animate(kf, Object.assign({ fill: 'forwards' }, o)).finished, stop = (...els) => els.forEach(el => el && el.getAnimations().forEach(a => a.cancel()));
+    const parts = () => { const box = $('nextbox'); return { box, tr: box.querySelector('.nb-tr'), k: box.querySelector('.nb-knob'), fill: box.querySelector('.nb-fill'), lab: box.querySelector('.nb-lab') }; };
+    const set = x => { const { k, fill } = K; d = x; ext += (Math.min(x, Math.min(22, Math.abs(vel) * 18)) - ext) * .2; k.style.width = (40 + ext) + 'px'; k.style.transform = `translateX(${x - ext}px)`; fill.style.width = (x + 44) + 'px'; };
+    addEventListener('pointerdown', e => { const k = e.target.closest('#nextbox .nb-knob'); if (!k || $('nextbox').dataset.busy) return; K = parts(); d = 0; ext = 0; vel = 0;
+        x0 = e.clientX; max = K.tr.clientWidth - 44; lastX = e.clientX; lastT = performance.now(); k.setPointerCapture(e.pointerId); k.style.cursor = 'grabbing'; });
+    addEventListener('pointermove', e => { if (x0 === null) return; const now = performance.now(); vel = vel * .7 + .3 * (e.clientX - lastX) / Math.max(8, now - lastT); lastX = e.clientX; lastT = now; set(Math.max(0, Math.min(max, e.clientX - x0))); });
+    const up = async () => { if (x0 === null) return; x0 = null; const { box, tr, k, fill, lab } = K; k.style.cursor = ''; vel = 0;
+        if (ext > .5) { const e0 = ext; ext = 0; anim(k, [{ width: (40 + e0) + 'px', transform: `translateX(${d - e0}px)` }, { width: '40px', transform: `translateX(${d}px)` }], { duration: 180, easing: 'ease-out' }).then(() => { stop(k); k.style.width = '40px'; k.style.transform = `translateX(${d}px)`; }); }
+        if (d < max * .9) { const from = d; d = 0;
+            await Promise.all([anim(k, [{ transform: `translateX(${from}px)` }, { transform: 'translateX(0)' }], { duration: 450, easing: 'cubic-bezier(.34,1.56,.64,1)' }), anim(fill, [{ width: (from + 44) + 'px' }, { width: '44px' }], { duration: 450, easing: 'cubic-bezier(.34,1.56,.64,1)' })]);
+            stop(k, fill); k.style.transform = 'translateX(0)'; fill.style.width = '44px'; return; }
+        const S = DB.shows.find(x => x.id === box.dataset.id), nx = S && nextEp(S); if (!nx) return;
+        box.dataset.busy = 1; await new Promise(r => setTimeout(r, 200));
+        const W = tr.offsetWidth, ez = 'cubic-bezier(.65,0,.35,1)', ring = k.querySelector('.nb-ring'); lab.style.opacity = 0;
+        await Promise.all([anim(tr, [{ width: W + 'px', marginLeft: '0px' }, { width: '50px', marginLeft: (W / 2 - 25) + 'px' }], { duration: 420, easing: ez }),
+            anim(k, [{ width: '40px', transform: `translateX(${max}px)` }, { width: '40px', transform: 'translateX(0px)' }], { duration: 420, easing: ez }), anim(fill, [{ width: (max + 44) + 'px' }, { width: '44px' }], { duration: 420, easing: ez })]);
+        stop(k, fill); k.style.transform = 'translateX(0px)'; fill.style.width = '44px';
+        await anim(ring, [{ transform: 'scale(1)', opacity: .9 }, { transform: 'scale(1.8)', opacity: 0 }], { duration: 450, easing: 'ease-out' });
+        // mark it, and redraw the series behind
+        tick(S, nx[0], nx[1], true);
+        const g = app.querySelector(`.cl[data-open="${S.id}"]`), dd = drawShow(view(S), 0, true); CLCACHE.set(S.id, { key: clKey(S), g: dd.g });
+        if (g) g.innerHTML = svgOf(dd.g); FIELD.keys.set(S.id, clKey(S));
+        // the titles push across together: the old one leaves as the new one arrives
+        const info = box.querySelector('.nb-info'), old = info.firstElementChild, I = nbInfo(S);
+        info.insertAdjacentHTML('beforeend', `<div class="nb-ep">${I.html}</div>`); const nw = info.lastElementChild; info.classList.add('moving');
+        anim(old, [{ transform: 'translateX(0)' }, { transform: 'translateX(-100%)' }], { duration: 520, easing: ez });
+        await anim(nw, [{ transform: 'translateX(100%)' }, { transform: 'translateX(0)' }], { duration: 520, easing: ez });
+        old.remove(); stop(nw); info.classList.remove('moving'); box.dataset.k = I.key + (I.end ? I.end.w : '');
+        if (I.end) { await anim(tr, [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.6)' }], { duration: 200 });
+            tr.outerHTML = nbBar(I); box.classList.toggle('gold', !!I.end.gold); box.classList.toggle('dim', !!I.end.dim);
+            const w = box.querySelector('.nb-wait'); await anim(w, [{ opacity: 0, transform: 'scale(.96)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 300, easing: 'ease-out' }); stop(w);
+            tvmazeInfo(S).then(() => { if (big === S.id) drawNextBox(false, true); }); showStatus(S); }
+        else { await anim(tr, [{ width: '50px', marginLeft: (W / 2 - 25) + 'px' }, { width: W + 'px', marginLeft: '0px' }], { duration: 480, easing: 'cubic-bezier(.2,.8,.2,1)' }); stop(tr, ring);
+            await anim(lab, [{ opacity: 0 }, { opacity: 1 }], { duration: 300 }); stop(lab); lab.style.opacity = 1; }
+        delete box.dataset.busy; };
+    addEventListener('pointerup', up); addEventListener('pointercancel', up);
+})();
 // the page holds still while a series is open: scrolling gestures are simply ignored (changing the page's overflow
 // instead would make the browser lay out and repaint every series, a long stall)
 let scrollLocked = false;
@@ -997,10 +1103,10 @@ const fanartOf = S => { const pk = S.pick && S.pick.f; if (pk) return pk === 'no
 const fanartAuto = S => (S.tvm && S.tvm.art) || (S.trakt && !S.fax ? `https://media.trakt.tv/shows/${S.trakt}/thumb/fanart.webp` : '');
 // TVmaze (free, no key): the show's run of years (its status says if it's still going), and fanart when Trakt has none
 async function tvmazeInfo(S) {
-    if (S.tvm && Date.now() - S.tvm.at < 30 * 86400e3) return;
+    if (S.tvm && 'st' in S.tvm && Date.now() - S.tvm.at < 30 * 86400e3) return;
     try { const sh = await (await fetch('https://api.tvmaze.com/singlesearch/shows?q=' + encodeURIComponent(S.name))).json();
         const y0 = (sh.premiered || '').slice(0, 4), y1 = (sh.ended || '').slice(0, 4), on = ['Running', 'To Be Determined', 'In Development'].includes(sh.status);
-        const ok = y0 && (!S.year || Math.abs(+y0 - S.year) <= 1), tvm = { at: Date.now(), id: ok ? sh.id : null };
+        const ok = y0 && (!S.year || Math.abs(+y0 - S.year) <= 1), tvm = { at: Date.now(), id: ok ? sh.id : null, st: ok ? sh.status || '' : '' };
         if (ok) { tvm.rt = sh.averageRuntime || sh.runtime || 0; tvm.years = y0 + (on ? '–PRESENT' : y1 && y1 !== y0 ? '–' + y1 : '');
             const im = await (await fetch('https://api.tvmaze.com/shows/' + sh.id + '/images')).json(), bgs = (im || []).filter(x => x.type === 'background'), bg = bgs.find(x => x.main) || bgs[0];
             if (bg) tvm.art = (bg.resolutions.medium || bg.resolutions.original).url; }
@@ -1074,7 +1180,7 @@ function growCluster(id) {
     if (opening) {
         // the window between the bars: the series as big as fits with the up-next box under it, centred top to bottom
         const top = (app.querySelector('.fix-top') || {}).getBoundingClientRect?.().bottom || 0,
-            bot = (app.querySelector('.fix-foot') || {}).getBoundingClientRect?.().top || innerHeight, BOX = 170, GAPB = 14;
+            bot = innerHeight - 10, BOX = NB_H, GAPB = 14;      // the footer slides away while it's open
         const R = Math.max(80, Math.min(width / 2, (bot - top - BOX - GAPB - 24) / 2)), gTop = top + (bot - top - (2 * R + GAPB + BOX)) / 2;
         const o = [base[bi][0], base[bi][1]], corner = Math.max(...[[0, -f.top], [width, -f.top], [0, innerHeight - f.top], [width, innerHeight - f.top]].map(c => Math.hypot(c[0] - o[0], c[1] - o[1])));
         let dmin = 1e9; base.forEach((p, i) => { if (i !== bi) dmin = Math.min(dmin, Math.hypot(p[0] - o[0], p[1] - o[1])); });
@@ -1182,7 +1288,7 @@ function renderMain() {
         ${!film && tab === 'main' ? `<div class="gt-row2"><div id="sort-card" class="${searching ? 'searching' : ''}" data-a="sortwin"><span id="sort-search" data-a="search">${ic('mag', 12)}</span><input id="sort-q" value="${esc(q)}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Search series"><span id="sort-close" data-a="unsearch">${ic('x', 12)}</span>
             <span class="sk">Filter:</span><span class="sv">${SHORT[L.filter] || 'All'}</span><span class="sk">• Sort:</span><span class="sv">${dirMark}${SHORT[srt[0]]}</span><span class="sk">• View:</span><span class="sv">${esc((VIEWS.find(x => x[0] === L.view) || VIEWS[0])[1])}</span></div></div>` : ''}</div>
         <div class="page" style="padding-top:calc(env(safe-area-inset-top) + ${[54, 99, 131][rows - 1]}px)">${body}</div>
-        ${tab === 'main' ? '<div class="fix-foot"><div class="gt-foot"><div class="gt-add" data-a="add">+ Add New</div></div></div>' : ''}`;
+        ${tab === 'main' ? '<div class="fix-foot' + (big ? ' away' : '') + '"><div class="gt-foot"><div class="gt-add" data-a="add">+ Add New</div></div></div>' : ''}`;
     const qi = $('sort-q'); if (qi) { qi.oninput = () => { clearTimeout(qi.t); qi.t = setTimeout(() => { q = qi.value; const p = qi.selectionStart; renderMain(); const n = $('sort-q'); n.focus(); n.setSelectionRange(p, p); }, 200); };
         qi.onkeydown = e => { if (e.key === 'Enter') qi.blur(); }; }
     if (tab === 'settings') wireSettings(); if (tab === 'data') wireData();
