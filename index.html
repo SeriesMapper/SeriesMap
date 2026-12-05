@@ -115,7 +115,7 @@
     #nextbox .nb-d span { display: -webkit-box; -webkit-line-clamp: var(--lines, none); -webkit-box-orient: vertical; overflow: hidden; }
     #nextbox .nb-tr { position: relative; flex: none; margin-top: 8px; height: 50px; border: 3px solid #000; border-radius: 25px; background: #000; overflow: hidden; touch-action: none; }
     #nextbox .nb-fill { position: absolute; z-index: 1; left: 0; top: 0; bottom: 0; width: 44px; border-radius: 22px; background: var(--done); }
-    #nextbox .nb-lab { position: absolute; inset: 0; display: grid; place-items: center; font: 700 .8rem Georgia, 'Times New Roman', serif; letter-spacing: .14em; text-transform: uppercase; color: rgba(255,255,255,.55); pointer-events: none; }
+    #nextbox .nb-lab { position: absolute; inset: 0; padding-left: 40px; display: grid; place-items: center; white-space: nowrap; font: 700 .8rem Georgia, 'Times New Roman', serif; letter-spacing: .14em; text-transform: uppercase; color: rgba(255,255,255,.55); pointer-events: none; }
     #nextbox .nb-knob { position: absolute; z-index: 2; left: 2px; top: 2px; width: 40px; height: 40px; border-radius: 20px; background: var(--done); display: grid; place-items: center; justify-items: end; padding-right: 11px; cursor: grab; touch-action: none; }
     #nextbox .nb-knob svg { width: 18px; height: 18px; fill: none; stroke: #fff; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
     #nextbox .nb-ring { position: absolute; inset: -3px; border-radius: 50%; border: 3px solid var(--done); opacity: 0; pointer-events: none; }
@@ -923,7 +923,7 @@ const FILTERS = [
     ['done', 'Complete', 'Every episode watched']];
 const stateOf = S => { const n = total(S), w = seen(S); if (n && w === n) return 'done'; if (!w) return 'fresh';
     return S.seasons.some(s => s.eps.some(e => !e.w && aired(e))) ? 'watching' : 'caught'; };
-const article = t => t.toLowerCase().replace(/^(the|a|an)\s+/, '');
+const article = t => t.toLowerCase().replace(/^[^\p{L}\p{N}]+/u, '').replace(/^(the|a|an)\s+/, '').replace(/^[^\p{L}\p{N}]+/u, '');
 const lastWatched = S => Math.max(S.lastTick || 0, S.lw ? Date.parse(S.lw) : 0);
 const leftOf = S => S.seasons.reduce((a, s) => a + s.eps.filter(e => !e.w && aired(e)).length, 0);
 // [key, name, caption one way, caption the other way, how to order (a before b when negative)]
@@ -1046,7 +1046,7 @@ const nbLines = el => el.querySelectorAll('.nb-d').forEach(d => { const sp = d.f
     d.style.setProperty('--lines', 'none'); sp.style.fontSize = fs + 'px';
     while (sp.scrollHeight > d.clientHeight + 1 && fs > 10) { fs -= .5; sp.style.fontSize = fs + 'px'; }
     if (sp.scrollHeight > d.clientHeight + 1) d.style.setProperty('--lines', Math.max(2, Math.floor(d.clientHeight / (fs * 1.4)))); });
-function nbBar(I) { return I.bar ? I.bar : I.end ? `<div class="nb-wait ${I.end.gold ? 'gold' : ''}">${I.end.w}</div>` : `<div class="nb-tr"><div class="nb-fill"></div><div class="nb-lab">Slide · watched</div><div class="nb-knob">${NB_CK}<div class="nb-ring"></div></div></div>`; }
+function nbBar(I) { return I.bar ? I.bar : I.end ? `<div class="nb-wait ${I.end.gold ? 'gold' : ''}">${I.end.w}</div>` : `<div class="nb-tr"><div class="nb-fill"></div><div class="nb-lab">Slide to mark as watched</div><div class="nb-knob">${NB_CK}<div class="nb-ring"></div></div></div>`; }
 function drawNextBox(fresh, quiet) {
     const box = $('nextbox'), S = big && geo && screen.name === 'main' && DB.shows.find(x => x.id === big);
     const foot = app.querySelector('.fix-foot'); if (foot) foot.classList.toggle('away', !!S);
@@ -1593,7 +1593,7 @@ DB.shows.forEach(S => { if (S.lw && !realAt(S.lw)) delete S.lw; S.seasons.forEac
 DB.settings.msec = 'all';      // the app opens on Main (of Movies or Television, whichever was last) showing All
 const MV = id => DB.movies.find(m => m.id === id);
 const mOut = m => m.rel ? Date.parse(m.rel + 'T12:00') <= Date.now() : !(m.y && m.y > new Date().getFullYear());
-const sortT = t => String(t || '').replace(/^(the|a|an)\s+/i, '');
+const sortT = t => String(t || '').replace(/^[^\p{L}\p{N}]+/u, '').replace(/^(the|a|an)\s+/i, '').replace(/^[^\p{L}\p{N}]+/u, '');      // sorts by its first letter or number: 'Twas under T, ¡Three! under T, “The Thing” under T
 const relKey = m => m.rel || (m.y ? m.y + '-12-31' : '9999');
 const grpFilms = G => { const f = G.films.map(MV).filter(Boolean); return G.kind === 'fr' ? f.sort((a, b) => relKey(a).localeCompare(relKey(b))) : f; };
 const inFranchise = () => new Set(DB.mgroups.filter(G => G.kind === 'fr').flatMap(G => G.films));
@@ -1750,7 +1750,7 @@ function moviesPage() {
     mPageW = vw;
     const fr = DB.mgroups.filter(G => G.kind === 'fr').sort((a, b) => sortT(a.name).localeCompare(sortT(b.name)));
     const ls = DB.mgroups.filter(G => G.kind === 'list');
-    const films = DB.movies.filter(m => !inF.has(m.id)).sort((a, b) => sortT(a.t).localeCompare(sortT(b.t)));
+    const films = DB.movies.filter(m => sec === 'films' || !inF.has(m.id)).sort((a, b) => sortT(a.t).localeCompare(sortT(b.t)));      // the Films tab shows every film; All leaves out the ones its franchises already show
     const part = (title, keys, none) => `<div class="dv">${title}</div>${keys.length ? mField(keys, W) : `<div class="empty">${none}</div>`}`;
     let h = '';
     if (sec === 'all' || sec === 'fr') h += part('Franchises · ' + fr.length, fr.map(G => 'g:' + G.id), 'NO FRANCHISES YET — ADD NEW › FRANCHISE');
