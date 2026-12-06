@@ -2203,6 +2203,7 @@ function drawMo(keepScroll) {
               ${filmCard(m)}
               <div class="setc" data-mx="set" role="button"><div class="sl"><b>Settings</b><i>${esc(parts.join(' · '))}</i></div>${SET_SVG}</div>`;
         else { head = 'Settings · ' + m.t; body = `
+            <div class="dv">Collection</div><div class="tr3"><div class="btn ${m.o ? 'on' : ''}" data-mx="own:1">Owned</div><div class="btn ${m.o ? '' : 'on'}" data-mx="own:0">Not owned</div></div>
             ${m.w ? `<div class="btn" data-mx="log">Watch log · ${mLog(m).length} play${mLog(m).length === 1 ? '' : 's'}</div>` : ''}
             <div class="dv">Franchises and playlists</div>
             ${groups.length ? groups.map(G => `<div class="fm in w" data-mgo="${G.id}"><div class="n" style="background:var(--${G.color})">✓</div><div class="t">${esc(G.name)}</div><div class="y">${G.kind === 'fr' ? 'Franchise' : 'Playlist'}</div></div>`).join('') : '<div class="note">Not in a franchise or playlist yet.</div>'}
@@ -2278,6 +2279,7 @@ function moClick(ev) {
         if (mo.prev) { const p = mo.prev; mo = p; return drawMo(); } if (mGrown && mGrown.key === mo.key) return mShrink(); closeWin(); mo = null; mGrown = null; return render(); }
     if (d.mx === 'pick') { mo.pick = true; mo.pq = ''; return drawMo(); }
     if (d.mx === 'set') { mo.set = true; return drawMo(); }
+    if (d.mx && d.mx.startsWith('own:')) { const m = MV(mo.key.slice(2)); if (!m) return; if (d.mx === 'own:1') m.o = 1; else delete m.o; save(); return drawMo(true); }      // whether you own the film
     if (d.mser) { closeWin(); mo = null; return go({ name: 'series', id: d.mser }); }
     if (el.classList.contains('pn') && G) { const x = grpItems(G)[+d.pi]; if (!x) return; if (x.t === 's') { closeWin(); mo = null; return go({ name: 'series', id: x.id }); }
         mo = { key: 's:' + x.id, edit: false, term: '', found: [], msg: '', prev: mo }; return drawMo(); }
