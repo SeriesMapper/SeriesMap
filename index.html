@@ -2395,30 +2395,55 @@ function drawMovieAdd() {
     if (t === 'discover') discDraw();
     const n = $('mgn0'); if (n) n.oninput = () => { madd.name = n.value; win.querySelector('[data-x=create]').classList.toggle('off', !madd.name.trim()); };
 }
-// ----- Discover: films like the ones in the app, from Trakt's related films of a sample of them, ranked by how many of
-// yours each is like, with a lift for a shared director or cast. Kept a day in DB.settings.mdisc; passes in mrej for 30 days -----
-const DREJ = 30 * 864e5;
+// ----- Discover: a steady stream of films like the ones in the app. Trakt's related films of your films, asked about a few at a
+// time, make a pool, ranked by how many of yours each is like, lifted for a director or actor shared with them. 10 are loaded;
+// each card is a random one of those, and each one placed brings the pool's best in. Kept in DB.settings.mdisc; passes in mrej 30 days -----
+const DREJ = 30 * 864e5, DLOAD = 10;
+let dFilling = 0;
 function dRej() { const r = DB.settings.mrej || (DB.settings.mrej = {}), now = Date.now(); for (const k in r) if (now - r[k] > DREJ) delete r[k]; return r; }
-function discList() { const c = DB.settings.mdisc; if (!c) return []; const have = new Set(DB.movies.map(m => m.trakt)), rej = dRej();
-    return c.list.filter(x => !have.has(x.ids.trakt) && !rej[x.ids.trakt]); }
+const dHave = () => new Set(DB.movies.map(m => m.trakt));
+const dFree = (x, have, rej) => !have.has(x.ids.trakt) && !rej[x.ids.trakt];
+function discList() { const c = DB.settings.mdisc; if (!c || !c.pool) return []; const have = dHave(), rej = dRej(); return c.list.filter(x => dFree(x, have, rej)); }
+function discCur() { const c = DB.settings.mdisc, L = discList(); if (!L.length) return null;      // the card showing: a random one of the loaded
+    let x = L.find(z => z.ids.trakt === c.cur); if (!x) { x = L[Math.floor(Math.random() * L.length)]; c.cur = x.ids.trakt; save(); } return x; }
 const dGenre = g => String(g).split('-').map(w => w ? w[0].toUpperCase() + w.slice(1) : w).join(' ');
 const dPpl = id => T.req('/movies/' + id + '/people').catch(() => null);
 const dDirs = p => ((p && p.crew && p.crew.directing) || []).filter(x => x.job === 'Director' || (x.jobs || []).includes('Director')).map(x => x.person.ids.trakt);
 const dCast = (p, n) => ((p && p.cast) || []).slice(0, n).map(x => x.person.name);
-// first the deck: Trakt's related films of 10 of yours (one call each), ranked by how many of yours each is like
-async function discBuild() {
-    const have = new Set(DB.movies.map(m => m.trakt).filter(Boolean));
-    const pool = DB.movies.filter(m => m.trakt).sort((a, b) => (b.w || 0) - (a.w || 0) || (b.added || 0) - (a.added || 0)).slice(0, 40);
-    if (!pool.length) throw new Error('Add a few films first. Suggestions come from the films in your app.');
-    const seeds = pool.sort(() => Math.random() - .5).slice(0, 10), C = new Map();
-    await Promise.all(seeds.map(async m => { const rel = await T.req('/movies/' + m.trakt + '/related?extended=full&limit=12').catch(() => []);
-        (rel || []).forEach(mv => { const id = mv.ids && mv.ids.trakt; if (!id || have.has(id)) return; let x = C.get(id); if (!x) C.set(id, x = { mv, from: [] }); if (!x.from.includes(m.t)) x.from.push(m.t); }); }));
-    const list = [...C.values()].map(({ mv, from }) => ({ ids: mv.ids, title: mv.title, year: mv.year || null, released: mv.released || null, runtime: mv.runtime || null, rating: mv.rating || 0,
-        genres: (mv.genres || []).slice(0, 3).map(dGenre), overview: mv.overview || '', from, cast: null, tilt: +(Math.random() * 6 - 3).toFixed(1) }));
-    list.forEach(x => discWhy(x)); list.sort((a, b) => b.s - a.s);
-    if (!list.length) throw new Error('Trakt had no films like yours that aren\'t in the app already.');
-    DB.settings.mdisc = { at: Date.now(), seeds: seeds.map(m => ({ id: m.trakt, t: m.t })), list: list.slice(0, 30) }; save();
-}
+const dItem = mv => ({ ids: mv.ids, title: mv.title, year: mv.year || null, released: mv.released || null, runtime: mv.runtime || null, rating: mv.rating || 0,
+    genres: (mv.genres || []).slice(0, 3).map(dGenre), overview: mv.overview || '', from: [], cast: null, tilt: +(Math.random() * 6 - 3).toFixed(1) });
+// a film's people: its top cast for the card, and its directors and wider cast for the lift
+async function dPeople(x, sp) { const p = await dPpl(x.ids.trakt); x.cast = dCast(p, 3); x.pd = dDirs(p); x.pa = dCast(p, 8); discWhy(x, sp); }
+// one of your films' directors and casts, into the shared lists the lift is measured against
+async function dSpAdd(sp, id) { const m = DB.movies.find(z => z.trakt === id); if (!m) return; const p = await dPpl(id);
+    dDirs(p).forEach(d => sp.d[d] || (sp.d[d] = m.t)); dCast(p, 6).forEach(a => (sp.a[a] || (sp.a[a] = [])).includes(m.t) || sp.a[a].push(m.t)); }
+// ask Trakt about one more of your films (one not asked about yet; once all have been, start over), its related films into the pool
+async function dSeed(c) { let left = DB.movies.filter(m => m.trakt && !c.asked.includes(m.trakt));
+    if (!left.length) { if (!c.asked.length) return false; c.asked = []; left = DB.movies.filter(m => m.trakt); }
+    const m = left[Math.floor(Math.random() * left.length)]; c.asked.push(m.trakt);
+    const rel = await T.req('/movies/' + m.trakt + '/related?extended=full&limit=12').catch(() => []);
+    const have = dHave(), all = new Map(c.list.concat(c.pool).map(x => [x.ids.trakt, x]));
+    (rel || []).forEach(mv => { const id = mv.ids && mv.ids.trakt; if (!id || have.has(id)) return; let x = all.get(id); if (!x) { x = dItem(mv); all.set(id, x); c.pool.push(x); }
+        if (!x.from.includes(m.t)) { x.from.push(m.t); discWhy(x, c.sp); } });
+    if (c.sp) await dSpAdd(c.sp, m.trakt);
+    return true; }
+// bring the loaded films up to 10: each time the pool's best (its top few checked for a shared director or actor first),
+// asking about another of your films whenever the pool runs low
+async function dFill(c) { if (dFilling) return; dFilling = 1;
+    try { for (let n = 0; n < 40; n++) { if (DB.settings.mdisc !== c) break;
+            const have = dHave(), rej = dRej(), keep = new Set(((madd && madd.dh) || []).map(h => h.id));
+            c.list = c.list.filter(x => dFree(x, have, rej) || keep.has(x.ids.trakt)); c.pool = c.pool.filter(x => dFree(x, have, rej) && !c.list.includes(x)).slice(0, 200);
+            if (discList().length >= DLOAD) break;
+            if (c.pool.length < 12) { if (await dSeed(c)) continue; if (!c.pool.length) break; }
+            c.pool.sort((a, b) => b.s - a.s);
+            if (c.sp) { for (const x of c.pool.slice(0, 3)) if (!x.cast) await dPeople(x, c.sp); c.pool.sort((a, b) => b.s - a.s); }
+            if (DB.settings.mdisc !== c) break; c.list.push(c.pool.shift()); save(); } }
+    finally { dFilling = 0; if (madd && madd.tab === 'discover' && win.classList.contains('on') && $('ddeck') && !$('ddeck').querySelector('.card')) discDraw(true); } }
+async function discBuild() { if (!DB.movies.some(m => m.trakt)) throw new Error('Add a few films first. Suggestions come from the films in your app.');
+    const c = { at: Date.now(), asked: [], pool: [], list: [], cur: null, sp: null };
+    await Promise.all([0, 1, 2, 3, 4, 5].map(() => dSeed(c)));      // a first handful of your films
+    DB.settings.mdisc = c; save(); await dFill(c);
+    if (!discList().length) throw new Error('Trakt had no films like yours that aren\'t in the app already.'); }
 // the why tags and the rank: how many of yours it's like, lifted for a director or actor it shares with them (once their people are known)
 function discWhy(x, sp) { let dir, act;
     if (sp && x.pd) { dir = x.pd.map(d => sp.d[d]).find(Boolean); act = x.pa.map(a => [a, sp.a[a] || []]).filter(z => z[1].length).sort((a, b) => b[1].length - a[1].length)[0]; }
@@ -2426,18 +2451,19 @@ function discWhy(x, sp) { let dir, act;
     if (dir) x.why.push('Same director as ' + dir);
     if (act) x.why.push(act[1].length > 1 ? act[0] + ' also in ' + act[1].length : act[0] + ' from ' + act[1][0]);
     x.s = x.from.length + (dir ? 2 : 0) + (act ? .5 * act[1].length : 0) + (x.rating || 0) / 20; }
-// then, while the deck is open: the showing film's cast, then your films' directors and casts (which re-rank the films still to come), then the rest's
+// while the deck is open: the showing film's cast, then your films' directors and casts, then the other loaded films' people
 async function discEnrich() { const c = DB.settings.mdisc; if (madd.den || !c) return; madd.den = 1;
     const live = () => DB.settings.mdisc === c && madd && madd.tab === 'discover' && win.classList.contains('on');
-    try { for (;;) { if (!live()) break; const L = discList(), x = L.slice(0, 1).concat(c.sp ? L.slice(1) : []).find(z => !z.cast);
-        if (!x) { if (c.sp || !L.length) break;
-            const sp = { d: {}, a: {} }; for (const f of c.seeds) { const p = await dPpl(f.id); dDirs(p).forEach(d => sp.d[d] || (sp.d[d] = f.t)); dCast(p, 6).forEach(a => (sp.a[a] || (sp.a[a] = [])).includes(f.t) || sp.a[a].push(f.t)); }
-            c.sp = sp; const cur = discList()[0]; c.list.forEach(z => discWhy(z, sp)); c.list.sort((a, b) => (b === cur) - (a === cur) || b.s - a.s); save(); discPatch(); continue; }
-        const p = await dPpl(x.ids.trakt); x.cast = dCast(p, 3); x.pd = dDirs(p); x.pa = dCast(p, 8); discWhy(x, c.sp); save(); if (live() && discList()[0] === x) discPatch(); } }
+    try { for (;;) { if (!live()) break; const cur = discCur(), x = cur && !cur.cast ? cur : c.sp ? discList().find(z => !z.cast) : null;
+        if (!x) { if (c.sp || !cur) break;
+            const sp = { d: {}, a: {} }; for (let i = 0; i < c.asked.length; i++) await dSpAdd(sp, c.asked[i]);
+            c.sp = sp; c.list.concat(c.pool).forEach(z => discWhy(z, sp)); save(); if (live()) discPatch(); continue; }
+        await dPeople(x, c.sp); save(); if (live() && discCur() === x) discPatch(); } }
     finally { madd.den = 0; } }
-function discPatch() { const x = discList()[0], el = $('ddeck') && $('ddeck').querySelector('.card .info'); if (x && el) el.innerHTML = discInfo(x); }
+function discPatch() { const x = discCur(), el = $('ddeck') && $('ddeck').querySelector('.card .info'); if (x && el) el.innerHTML = discInfo(x); }
 function discStart(force) { if (!T.ok() || madd.dbusy) return; madd.dh = madd.dh || [];
-    const c = DB.settings.mdisc; if (!force && c && Date.now() - c.at < 864e5 && discList().length) return;
+    const c = DB.settings.mdisc;
+    if (!force && c && c.pool && Date.now() - c.at < 7 * 864e5) { if (discList().length < DLOAD) dFill(c); if (discList().length || dFilling) return; }
     madd.dbusy = 1; madd.dmsg = ''; if (madd.tab === 'discover') discDraw();
     discBuild().catch(e => { madd.dmsg = e.message; }).finally(() => { madd.dbusy = 0; if (madd.tab === 'discover' && win.classList.contains('on')) discDraw(true); }); }
 const dHm = m => Math.floor(m / 60) + 'h ' + String(m % 60).padStart(2, '0') + 'm';
@@ -2449,26 +2475,27 @@ const discInfo = x => `<div class="tt">${esc(x.title)}</div><div class="why">${x
     ${x.genres.length ? `<div><div class="lab">Genres</div><div class="row">${x.genres.map(g => `<b>${esc(g)}</b>`).join('')}</div></div>` : ''}
     ${!x.cast || x.cast.length ? `<div><div class="lab">Starring</div><div class="row"><i>${x.cast ? x.cast.map(esc).join(' · ') : '…'}</i></div></div>` : ''}
     ${x.overview ? `<div class="desc">${esc(x.overview)}</div>` : ''}`;
-function discDraw(anim) { const deck = $('ddeck'); if (!deck) return; const L = madd.dbusy ? [] : discList(); madd.dh = madd.dh || [];
+function discDraw(anim) { const deck = $('ddeck'); if (!deck) return; const L = madd.dbusy ? [] : discList(), wait = madd.dbusy || (!L.length && dFilling); madd.dh = madd.dh || [];
     win.querySelectorAll('.dsc-bar button').forEach(b => { b.disabled = b.dataset.dx === 'undo' ? !madd.dh.length || !!madd.dbusy : !L.length; });
-    if (madd.dbusy) { deck.innerHTML = `<div class="done"><div><b>Finding films</b><span>Looking on Trakt for films like the ones in your app…</span></div></div>`; return; }
-    if (!L.length) { deck.innerHTML = `<div class="done"><div><b>${madd.dmsg ? 'No suggestions' : "That's all for now"}</b><span>${esc(madd.dmsg || 'Passed films stay away for 30 days. Find more looks at another mix of your films.')}</span><div class="btn" data-dx="more">Find more</div></div></div>`; return; }
-    deck.innerHTML = discCard(L[0]); const c = deck.firstElementChild; if (anim) c.classList.add('in'); discHook(c); discEnrich(); }
-function discGo(how) { if (madd.dgo || madd.dbusy) return; const x = discList()[0], c = $('ddeck') && $('ddeck').querySelector('.card'); if (!x || !c) return; madd.dgo = 1;
+    const cur = discCur();
+    if (wait) { deck.innerHTML = `<div class="done"><div><b>Finding films</b><span>Looking on Trakt for films like the ones in your app…</span></div></div>`; return; }
+    if (!L.length) { deck.innerHTML = `<div class="done"><div><b>${madd.dmsg ? 'No suggestions' : "That's all for now"}</b><span>${esc(madd.dmsg || 'Trakt has no more films like yours right now. Passed films come back after 30 days.')}</span><div class="btn" data-dx="more">Find more</div></div></div>`; return; }
+    deck.innerHTML = discCard(cur); const c = deck.firstElementChild; if (anim) c.classList.add('in'); discHook(c); discEnrich(); }
+function discGo(how) { if (madd.dgo || madd.dbusy) return; const x = discCur(), c = $('ddeck') && $('ddeck').querySelector('.card'); if (!x || !c) return; madd.dgo = 1;
     c.querySelector('.stamp.' + (how === 'add' ? 'y' : how === 'pass' ? 'n' : 's')).style.opacity = 1;
     c.classList.remove('in', 'home'); c.classList.add('fly');      // straight off: right, left, or up; the next waits till it's gone
     c.style.transform = how === 'seen' ? `translateY(${-innerHeight * 1.1}px)` : `translateX(${(how === 'add' ? 1 : -1) * innerWidth * 1.1}px)`;
     const h = { id: x.ids.trakt, how };
     if (how === 'pass') dRej()[x.ids.trakt] = Date.now();
     else { const m = mAdd({ ids: x.ids, title: x.title, year: x.year, released: x.released, runtime: x.runtime }); h.mid = m.id; if (how === 'seen') mWatch(m, true, true); }
-    save(); madd.dh.push(h); toast(how === 'add' ? 'Added to your films' : how === 'seen' ? 'Added as played, date unknown' : 'Passed for 30 days', 1400);
+    save(); madd.dh.push(h); dFill(DB.settings.mdisc); toast(how === 'add' ? 'Added to your films' : how === 'seen' ? 'Added as played, date unknown' : 'Passed for 30 days', 1400);
     setTimeout(() => { madd.dgo = 0; if (madd.tab === 'discover' && win.classList.contains('on')) discDraw(true); }, 300); }
 function discUndo() { if (madd.dgo || madd.dbusy) return; const h = madd.dh.pop(); if (!h) return;
     if (h.how === 'pass') delete dRej()[h.id];
     else { const m = DB.movies.find(z => z.id === h.mid);
         if (m) { if (m.w) { const q = T.queue.add, k = q.findIndex(e => e.movie === m.trakt); if (k >= 0) q.splice(k, 1); else T.sendMovie(m, false); }
             DB.movies = DB.movies.filter(z => z.id !== h.mid); DB.mgroups.forEach(g => { g.films = g.films.filter(f => f !== h.mid); }); } }
-    save(); toast('Back in the deck', 1400); discDraw(true); }
+    DB.settings.mdisc.cur = h.id; save(); toast('Back in the deck', 1400); discDraw(true); }
 function discHook(c) { let x0 = 0, y0 = 0, dx = 0, dy = 0, on = false, ax = '';
     const st = k => c.querySelector('.stamp.' + k), cl = v => Math.max(0, Math.min(1, v));
     c.onpointerdown = e => { on = true; x0 = e.clientX; y0 = e.clientY; dx = dy = 0; ax = ''; c.classList.remove('home'); c.setPointerCapture(e.pointerId); };
