@@ -1797,7 +1797,11 @@ function autoWL() { if (!DB.movies || !DB.mgroups) return;
     if (!K) { K = { id: uid(), kind: 'list', name: 'Coming soon', color: COLORS[DB.mgroups.length % COLORS.length], films: [], auto: 'soon' }; DB.mgroups.push(K); }
     const soon = DB.movies.filter(m => !m.w && !mOut(m)), dated = soon.filter(m => m.rel).sort((a, b) => a.rel.localeCompare(b.rel) || a.t.localeCompare(b.t)),
         tba = soon.filter(m => !m.rel).sort((a, b) => sortT(a.t).localeCompare(sortT(b.t), undefined, { sensitivity: 'base' }));
-    const kids = dated.concat(tba).map(m => m.id); if (K.films.join() !== kids.join()) K.films = kids; }
+    const kids = dated.concat(tba).map(m => m.id); if (K.films.join() !== kids.join()) K.films = kids;
+    //  Owned: every film you own (out), by title; its Edit is a checklist of your films, ticking one owns it
+    let O = DB.mgroups.find(g => g.auto === 'owned');
+    if (!O) { O = { id: uid(), kind: 'list', name: 'Owned', color: 'color-4', films: [], auto: 'owned' }; DB.mgroups.push(O); }
+    const own = DB.movies.filter(mOwn).sort((a, b) => sortT(a.t).localeCompare(sortT(b.t), undefined, { sensitivity: 'base' })).map(m => m.id); if (O.films.join() !== own.join()) O.films = own; }
 // a film going on the watchlist: the Watchlist playlist here, and Trakt's watchlist
 function mWatchlist(m) {
     let G = DB.mgroups.find(g => g.tl === 'watchlist'); if (!G) { G = { id: uid(), kind: 'list', name: 'Watchlist', color: COLORS[DB.mgroups.length % COLORS.length], films: [], tl: 'watchlist' }; DB.mgroups.push(G); }
@@ -1821,7 +1825,7 @@ function mView(G) {
     // Coming soon: each film's ring by how far off its year is: this year red, then orange, yellow, green, blue, purple, pink; later, grey
     if (G.auto === 'soon') { const Y = new Date().getFullYear(), YC = ['#814444', '#805a3c', '#888142', '#3a7051', '#446078', '#5f576f', '#785262'];      // the palette's red to pink, dimmed into charcoal
         v.rc = [f.map(m => (m.rel && YC[+m.rel.slice(0, 4) - Y]) || '')]; }
-    v.sub = G.auto === 'soon' ? `•${n} COMING•` : G.auto ? `•${n} TO WATCH•` : G.kind === 'list' ? (w < n || !n ? `•PLAYLIST · ${w} OF ${n}•` : `•${n} PLAYED•`) : w < n || !n ? `•${w} OF ${n} FILM${n === 1 ? '' : 'S'}•` : undefined;
+    v.sub = G.auto === 'soon' ? `•${n} COMING•` : G.auto === 'owned' ? `•${n} OWNED•` : G.auto ? `•${n} TO WATCH•` : G.kind === 'list' ? (w < n || !n ? `•PLAYLIST · ${w} OF ${n}•` : `•${n} PLAYED•`) : w < n || !n ? `•${w} OF ${n} FILM${n === 1 ? '' : 'S'}•` : undefined;
     return v;
 }
 function mRings(raw, size, col, dashed, inner) {      // the double ring, nothing inside
@@ -1894,7 +1898,7 @@ function drawGroup(G, raw, size) {
         const nodes = it.map(x => ({ g: x.t === 'f' ? drawFilm(x.o, true, 0, false, true).g : drawSeasonCoin(x.o, x.q, true).g, done: x.done, started: x.started }));
         return drawPath({ name: G.name, sub: done === n ? '•COMPLETE•' : `•${done} OF ${n}•`, all: done === n, caught: frCaught(G), frac, nodes }, raw, size); }
     if (!G.films.some(MV)) { const r = mRings(raw, size, 'rgba(255,255,255,.16)', G.kind === 'list');
-        const g = r.g + bandText(r.C, r.C, (r.RI + r.RO) / 2, G.name.toUpperCase(), G.auto === 'soon' ? '•NOTHING COMING•' : G.auto ? '•ALL WATCHED•' : G.kind === 'list' ? '•PLAYLIST · EMPTY•' : '•NO FILMS YET•', r.FS, '#fff', 'rgba(255,255,255,.8)');
+        const g = r.g + bandText(r.C, r.C, (r.RI + r.RO) / 2, G.name.toUpperCase(), G.auto === 'soon' ? '•NOTHING COMING•' : G.auto === 'owned' ? '•NONE OWNED•' : G.auto ? '•ALL WATCHED•' : G.kind === 'list' ? '•PLAYLIST · EMPTY•' : '•NO FILMS YET•', r.FS, '#fff', 'rgba(255,255,255,.8)');
         return raw ? { g, SZ: r.SZ } : `<svg viewBox="0 0 ${r.SZ} ${r.SZ}">${g}</svg>`; }
     if (raw) return drawShow(mView(G), 0, true);
     const d = drawShow(mView(G), 0, true); return `<svg viewBox="0 0 ${d.SZ} ${d.SZ}">${d.g}</svg>`;
@@ -1955,7 +1959,8 @@ function moviesPageHTML() {
     const vw = document.documentElement.clientWidth || innerWidth || 0, sec = DB.settings.msec || 'all', W = (vw >= 200 ? vw : 360) - 8;
     mPageW = vw;
     const fr = DB.mgroups.filter(G => G.kind === 'fr').sort((a, b) => sortT(a.name).localeCompare(sortT(b.name)));
-    const ls = DB.mgroups.filter(G => G.kind === 'list');
+    const AUTO = ['unplayed', 'owned', 'soon'], ls = DB.mgroups.filter(G => G.kind === 'list').map((G, i) => [G, i])      // the automatic playlists first
+        .sort((a, b) => ((AUTO.indexOf(a[0].auto) + 1 || 9) - (AUTO.indexOf(b[0].auto) + 1 || 9)) || a[1] - b[1]).map(x => x[0]);
     const films = DB.movies.slice().sort((a, b) => sortT(a.t).localeCompare(sortT(b.t)));      // All: every film, franchise and playlist ones too
     const part = (keys, none) => keys.length ? mField(keys, W) : `<div class="empty">${none}</div>`;
     let h = '';
@@ -2194,7 +2199,7 @@ function mShrink() {      // back from the window: the coin shrinks home, the ot
     g.moved.forEach(([c, t]) => { c.style.transition = 'transform .3s cubic-bezier(.2,.7,.3,1) .05s'; c.style.transform = t; });
     if (head) head.classList.remove('away'); if (foot) foot.classList.remove('away');
     setTimeout(() => { g.el.style.zIndex = ''; g.el.style.transition = ''; g.moved.forEach(([c]) => c.style.transition = '');
-        if (changed) { MPAGE.clear?.(); return render(); }
+        if (changed) { const y = scrollY; MPAGE.clear?.(); render(); return scrollTo(0, y); }      // redrawn, but kept where it was
         const d = mReady(g.key); if (d) g.el.innerHTML = PICS.html('mv:' + g.key, mSig(g.key), d.g, g.el.offsetWidth || 120); }, 360);
 }
 // a coin opened in its window is the very drawing shown among the others, only bigger (as a series' is), so it doesn't change as it grows
@@ -2232,8 +2237,13 @@ function drawMo(keepScroll) {
             body = `<div class="big">${bigSvg(drawGroup(G, true))}</div>
                 <div class="dv">${G.kind === 'fr' || G.auto ? 'Films · release order' : 'Films · your order'}</div>
                 ${f.length ? f.map((m, i) => { const out = mOut(m); return `<div class="fm ${m.w ? 'w' : ''} ${out ? '' : 'u'}" ${out ? `data-mw="${m.id}"` : ''}><div class="n">${i + 1}</div><div class="t">${esc(m.t)}</div>${out ? '' : `<span class="tag">${m.rel ? 'Coming' : 'TBA'}</span>`}<div class="y">${m.y || ''}</div></div>`; }).join('')
-                    : `<div class="note">${G.auto === 'soon' ? 'No films coming.' : G.auto ? 'Every film here has been played.' : 'No films yet. Tap Edit to add some.'}</div>`}
-                ${G.auto ? `<div class="note">${G.auto === 'soon' ? 'Made by itself: every film in your library not out yet, by release date. Those with no date yet come last, by title.' : 'Made by itself: every film in your library that\'s out and you haven\'t played yet, in release order.'}</div>` : '<div class="brow"><div class="btn" data-mx="edit">Edit</div></div>'}`;
+                    : `<div class="note">${G.auto === 'soon' ? 'No films coming.' : G.auto === 'owned' ? 'No films owned yet. Tap Choose films.' : G.auto ? 'Every film here has been played.' : 'No films yet. Tap Edit to add some.'}</div>`}
+                ${G.auto === 'owned' ? '<div class="note">Made by itself: every film you own, by title.</div><div class="brow"><div class="btn" data-mx="edit">Choose films</div></div>' : G.auto ? `<div class="note">${G.auto === 'soon' ? 'Made by itself: every film in your library not out yet, by release date. Those with no date yet come last, by title.' : 'Made by itself: every film in your library that\'s out and you haven\'t played yet, in release order.'}</div>` : '<div class="brow"><div class="btn" data-mx="edit">Edit</div></div>'}`;
+        } else if (G.auto === 'owned') {      // Owned's Edit: every film that's out, tick to own it
+            const q = mo.term.trim().toLowerCase(), all = DB.movies.filter(m => mOut(m) && (!q || m.t.toLowerCase().includes(q))).sort((a, b) => sortT(a.t).localeCompare(sortT(b.t), undefined, { sensitivity: 'base' }));
+            body = `<input class="fld" id="mfs" placeholder="Find a film..." value="${esc(mo.term)}">
+                <div class="dv">Tick the films you own · ${DB.movies.filter(mOwn).length} owned</div>
+                ${all.map(m => `<div class="fm ${m.o ? 'in' : ''}" data-mown="${m.id}"><div class="n">${m.o ? '✓' : ''}</div><div class="t">${esc(m.t)}</div><div class="y">${m.y || ''}</div></div>`).join('') || '<div class="note">No films match.</div>'}`;
         } else {
             const have = new Set(G.films), lib = mo.term.trim() ? DB.movies.filter(m => !have.has(m.id) && m.t.toLowerCase().includes(mo.term.trim().toLowerCase())).slice(0, 20) : [];
             body = `<div class="dv">Name</div><input class="fld" id="mgn" value="${esc(G.name)}">
@@ -2281,13 +2291,14 @@ async function moTrakt() { if (!T.ok() || !mo.term.trim() || mo.busy) return; mo
     catch (e) { mo.msg = e.message; }
     mo.busy = false; drawMo(true); }
 function moClick(ev) {
-    const el = ev.target.closest('[data-x],[data-mw],[data-mx],[data-min],[data-mgo],[data-mnew],[data-mser],[data-mrms],[data-madds],.pn,[data-mcol],[data-mup],[data-mdn],[data-mrm],[data-madd],[data-mtadd]'); if (!el) return;
+    const el = ev.target.closest('[data-x],[data-mw],[data-mx],[data-mown],[data-min],[data-mgo],[data-mnew],[data-mser],[data-mrms],[data-madds],.pn,[data-mcol],[data-mup],[data-mdn],[data-mrm],[data-madd],[data-mtadd]'); if (!el) return;
     const d = el.dataset, [k, id] = mo.key.split(':'), G = k === 'g' ? DB.mgroups.find(x => x.id === id) : null;
     if (!(d.mx === 'delfilm' || d.mx === 'delgroup')) sure = null;
     if (d.x === 'back') { if (mo.edit) { mo.edit = false; return drawMo(); } if (mo.pick) { mo.pick = false; return drawMo(); } if (mo.set) { mo.set = false; return drawMo(); }
         if (mo.prev) { const p = mo.prev; mo = p; return drawMo(); } if (mGrown && mGrown.key === mo.key) return mShrink(); closeWin(); mo = null; mGrown = null; return render(); }
     if (d.mx === 'pick') { mo.pick = true; mo.pq = ''; return drawMo(); }
     if (d.mx === 'set') { mo.set = true; return drawMo(); }
+    if (d.mown) { const m = MV(d.mown); if (!m || !mOut(m)) return; if (m.o) delete m.o; else m.o = 1; save(); return drawMo(true); }      // Owned's checklist
     if (d.mx && d.mx.startsWith('own:')) { const m = MV(mo.key.slice(2)); if (!m || !mOut(m)) return; if (d.mx === 'own:1') m.o = 1; else delete m.o; save(); return drawMo(true); }      // whether you own the film
     if (d.mser) { closeWin(); mo = null; return go({ name: 'series', id: d.mser }); }
     if (el.classList.contains('pn') && G) { const x = grpItems(G)[+d.pi]; if (!x) return; if (x.t === 's') { closeWin(); mo = null; return go({ name: 'series', id: x.id }); }
@@ -2300,7 +2311,7 @@ function moClick(ev) {
     if (d.mw) { const m = MV(d.mw); if (!m) return; return askPlayed(m, () => drawMo(true), !!m.w); }      // never unplays: a watched film is rewatched (a wrong play comes off in its watch log)
     if (d.mx === 'log') { const m = MV(id); if (m) openLog(m); return; }
     if (d.min) { const g = DB.mgroups.find(x => x.id === d.min), m = MV(id); if (!g || !m) return; const i = g.films.indexOf(m.id); i >= 0 ? g.films.splice(i, 1) : g.films.push(m.id); save(); return drawMo(true); }
-    if (d.mx === 'edit') { const G = mo.key.startsWith('g:') && DB.mgroups.find(x => x.id === mo.key.slice(2)); if (G && G.auto) return; mo.edit = true; return drawMo(); }
+    if (d.mx === 'edit') { const G = mo.key.startsWith('g:') && DB.mgroups.find(x => x.id === mo.key.slice(2)); if (G && G.auto && G.auto !== 'owned') return; mo.edit = true; return drawMo(); }
     if (d.mx === 'done') { mo.edit = false; return drawMo(); }
     if (d.mx === 'tsearch') return moTrakt();
     if (d.mx === 'delfilm') { if (sure !== 'mdel:' + id) { sure = 'mdel:' + id; return drawMo(true); } sure = null;
