@@ -830,7 +830,7 @@ const { drawShow, drawSeason, seasonTabs, cornerTab, bandText, drawPath } = (() 
         else { const sn = Math.sin(Math.PI / n); rs = Math.min(RS * .42, (2 * sn * (RS - E) - 2 * E - 6) / (2 * sn + 2)); const Rc = Math.min(RS - rs - E, (rs + E) / sn + 4);
             place = Array.from({ length: n }, (_, q) => [C + Rc * Math.cos(UP + q * TAU / n), C + Rc * Math.sin(UP + q * TAU / n)]); }
         const ringCol = P.all ? 'var(--gold)' : 'rgba(255,255,255,.16)';
-        let g = `<circle cx="${C}" cy="${C}" r="${RO}" fill="none" stroke="${ringCol}" stroke-width="${RW}"/><circle cx="${C}" cy="${C}" r="${RI}" fill="none" stroke="${ringCol}" stroke-width="${RW}"/>`;
+        let g = `<circle cx="${C}" cy="${C}" r="${RO}" fill="none" stroke="${P.caught ? '#8f670c' : ringCol}" stroke-width="${RW}"/><circle cx="${C}" cy="${C}" r="${RI}" fill="none" stroke="${ringCol}" stroke-width="${RW}"/>`;      // caught up, the rest not out yet: a darker gold
         if (!P.all && P.frac > 0) g += `<circle cx="${C}" cy="${C}" r="${RI}" fill="none" stroke="rgba(255,255,255,${raw ? .6 : .45})" stroke-width="${RW}" pathLength="1" stroke-dasharray="${Math.max(.01, P.frac).toFixed(3)} 2" transform="rotate(-90 ${C} ${C})" stroke-linecap="round"/>`;
         const top = bandText(C, C, (RI + RO) / 2, P.name.toUpperCase(), P.sub, FS, P.all ? 'var(--gold)' : '#fff', P.all ? 'var(--gold)' : 'rgba(255,255,255,.8)');
         for (let q = 1; q < n; q++) { const a = place[q - 1], b = place[q], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / d, uy = (b[1] - a[1]) / d;
@@ -1450,6 +1450,7 @@ function libList(every) {      // every: all series in the chosen sort, no filte
 const app = $('app');
 function go(s) { if (big) { big = null; geo = null; lockScroll(false); drawNextBox(); } screen = s; zoom = null; sure = null; acting = null; if (s.name === 'series') openS = new Set(); window.scrollTo(0, 0); render(); }
 function render() {
+    autoWL();      // the Watchlist keeps up with what's been played
     if (screen.name === 'main') return renderMain();
     const S = DB.shows.find(x => x.id === screen.id); if (!S) return go({ name: 'main', tab: 'main' });
     screen.build ? renderBuild(S) : renderView(S);
@@ -1777,6 +1778,13 @@ async function logRemove(m, i) {
         else if (L.length === 1) await T.req('/sync/history/remove', { method: 'POST', body: { movies: [{ ids: { trakt: m.trakt } }] }, auth: true }); } catch (e) { toast('Trakt: ' + e.message); return drawLog(m); } }
     L.splice(i, 1); mFromLog(m); save(); drawLog(m);
 }
+// the Watchlist playlist is made by itself: every film in the library not played yet, in release order. It takes over a
+// Watchlist already here (from Trakt, or one named so); a film from Trakt's watchlist joins the library, so it's on it too.
+function autoWL() { if (!DB.movies || !DB.mgroups) return;
+    let G = DB.mgroups.find(g => g.auto === 'unplayed') || DB.mgroups.find(g => g.tl === 'watchlist') || DB.mgroups.find(g => g.kind === 'list' && /^watch ?list$/i.test(g.name.trim()));
+    if (!G) { G = { id: uid(), kind: 'list', name: 'Watchlist', color: COLORS[DB.mgroups.length % COLORS.length], films: [], tl: 'watchlist' }; DB.mgroups.push(G); }
+    const ids = DB.movies.filter(m => !m.w).sort((a, b) => relKey(a).localeCompare(relKey(b)) || a.t.localeCompare(b.t)).map(m => m.id);
+    G.auto = 'unplayed'; G.tl = 'watchlist'; if (G.films.join() !== ids.join()) G.films = ids; }
 // a film going on the watchlist: the Watchlist playlist here, and Trakt's watchlist
 function mWatchlist(m) {
     let G = DB.mgroups.find(g => g.tl === 'watchlist'); if (!G) { G = { id: uid(), kind: 'list', name: 'Watchlist', color: COLORS[DB.mgroups.length % COLORS.length], films: [], tl: 'watchlist' }; DB.mgroups.push(G); }
@@ -1797,7 +1805,7 @@ function askPlayed(m, done, again) {
 function mView(G) {
     const f = grpFilms(G), n = f.length, w = f.filter(m => m.w).length;
     const v = { name: G.name, kind: G.kind, flat: true, seasons: [n], w: [f.map(m => !!m.w)], u: [f.map(m => !mOut(m))] };
-    v.sub = G.kind === 'list' ? (w < n || !n ? `•PLAYLIST · ${w} OF ${n}•` : '•PLAYLIST · COMPLETE•') : w < n || !n ? `•${w} OF ${n} FILM${n === 1 ? '' : 'S'}•` : undefined;
+    v.sub = G.auto ? `•${n} TO WATCH•` : G.kind === 'list' ? (w < n || !n ? `•PLAYLIST · ${w} OF ${n}•` : '•PLAYLIST · COMPLETE•') : w < n || !n ? `•${w} OF ${n} FILM${n === 1 ? '' : 'S'}•` : undefined;
     return v;
 }
 function mRings(raw, size, col, dashed, inner) {      // the double ring, nothing inside
@@ -1861,13 +1869,16 @@ function drawSeasonCoin(S, q, raw, size) {
     return raw ? { g, SZ: r.SZ } : `<svg viewBox="0 0 ${r.SZ} ${r.SZ}">${g}</svg>`;
 }
 const showCoin = S => { const c = CLCACHE.get(S.id); if (c && c.key === clKey(S)) return c.g; const g = drawShow(view(S), 0, true).g; CLCACHE.set(S.id, { key: clKey(S), g }); return g; };
+// a franchise caught up: everything out so far is watched, and all that's left hasn't come out yet (films not released, episodes not aired)
+function frCaught(G) { const it = grpItems(G); if (!it.length || it.every(x => x.done)) return false;
+    return it.every(x => x.t === 'f' ? x.done || !x.out : x.o.seasons[x.q].eps.every(e => e.w || !aired(e))); }
 function drawGroup(G, raw, size) {
     if (G.kind === 'fr' && grpItems(G).length) { const it = grpItems(G), n = it.length, done = it.filter(x => x.done).length;
         const frac = it.reduce((a, x) => a + (x.t === 'f' ? (x.done ? 1 : 0) : x.n ? x.w / x.n : 0), 0) / n;
         const nodes = it.map(x => ({ g: x.t === 'f' ? drawFilm(x.o, true).g : drawSeasonCoin(x.o, x.q, true).g, done: x.done, started: x.started }));
-        return drawPath({ name: G.name, sub: done === n ? '•COMPLETE•' : `•${done} OF ${n}•`, all: done === n, frac, nodes }, raw, size); }
+        return drawPath({ name: G.name, sub: done === n ? '•COMPLETE•' : `•${done} OF ${n}•`, all: done === n, caught: frCaught(G), frac, nodes }, raw, size); }
     if (!G.films.some(MV)) { const r = mRings(raw, size, 'rgba(255,255,255,.16)', G.kind === 'list');
-        const g = r.g + bandText(r.C, r.C, (r.RI + r.RO) / 2, G.name.toUpperCase(), G.kind === 'list' ? '•PLAYLIST · EMPTY•' : '•NO FILMS YET•', r.FS, '#fff', 'rgba(255,255,255,.8)');
+        const g = r.g + bandText(r.C, r.C, (r.RI + r.RO) / 2, G.name.toUpperCase(), G.auto ? '•ALL WATCHED•' : G.kind === 'list' ? '•PLAYLIST · EMPTY•' : '•NO FILMS YET•', r.FS, '#fff', 'rgba(255,255,255,.8)');
         return raw ? { g, SZ: r.SZ } : `<svg viewBox="0 0 ${r.SZ} ${r.SZ}">${g}</svg>`; }
     if (raw) return drawShow(mView(G), 0, true);
     const d = drawShow(mView(G), 0, true); return `<svg viewBox="0 0 ${d.SZ} ${d.SZ}">${d.g}</svg>`;
@@ -1886,7 +1897,7 @@ function drawFilm(m, raw, size, back) {      // back: a Back tab under the coin,
 const MDRAWN = new KeptMap('mv');
 const mSig = key => { const [k, id] = key.split(':');
     if (k === 's') { const m = MV(id); return m ? [m.t, m.w, mOut(m), m.y].join('|') : ''; }
-    const G = DB.mgroups.find(x => x.id === id); return G ? G.name + '|' + G.kind + '|' + grpFilms(G).map(m => m.id + (m.w ? 1 : 0) + (mOut(m) ? 1 : 0)).join(',') + '|' + (G.kind === 'fr' ? grpItems(G).map(x => x.id + ':' + (x.t === 's' ? lookKey(x.o) : '')).join(',') : '') : ''; };
+    const G = DB.mgroups.find(x => x.id === id); return G ? G.name + '|' + G.kind + '|' + grpFilms(G).map(m => m.id + (m.w ? 1 : 0) + (mOut(m) ? 1 : 0)).join(',') + '|' + (G.kind === 'fr' ? grpItems(G).map(x => x.id + ':' + (x.t === 's' ? lookKey(x.o) : '')).join(',') + '|' + frCaught(G) : '') : ''; };
 const mDraw = key => { const [k, id] = key.split(':'); return k === 's' ? drawFilm(MV(id), true) : drawGroup(DB.mgroups.find(x => x.id === id), true); };
 const mReady = key => { const c = MDRAWN.get(key); return c && c.sig === mSig(key) ? c.d : null; };
 const M_EMPTY = { SZ: 400, g: '<circle cx="200" cy="200" r="194.5" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="9"/><circle cx="200" cy="200" r="140.5" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="9"/>' };
@@ -2170,6 +2181,7 @@ function mShrink() {      // back from the window: the coin shrinks home, the ot
 // a coin opened in its window is the very drawing shown among the others, only bigger (as a series' is), so it doesn't change as it grows
 const bigSvg = d => `<svg viewBox="0 0 ${d.SZ} ${d.SZ}">${d.g}</svg>`;
 function drawMo(keepScroll) {
+    autoWL();
     const b = win.querySelector('.body'), sc = keepScroll && b ? b.scrollTop : 0;
     const [k, id] = mo.key.split(':'), size = Math.max(200, Math.min(pageW() - 8, (innerHeight || 800) - 64)); win.style.setProperty('--ring', size + 'px');
     let head = '', body = '';
@@ -2202,10 +2214,10 @@ function drawMo(keepScroll) {
             body = `<div class="big">${bigSvg(drawGroup(G, true))}</div>
                 ${!f.length ? '' : next ? `<div class="nx"><div class="nl"><div class="k">Up next · ${f.indexOf(next) + 1} of ${f.length}</div><div class="t">${esc(next.t)}</div></div><div class="btn nb" data-mw="${next.id}">Played</div></div>`
                     : `<div class="nx"><div class="nl"><div class="k">${f.some(m => !m.w) ? 'Caught up' : 'Complete'}</div><div class="t">${f.some(m => !m.w) ? 'The next one isn\'t out yet' : 'Every film watched'}</div></div></div>`}
-                <div class="dv">${G.kind === 'fr' ? 'Films · release order' : 'Films · your order'}</div>
+                <div class="dv">${G.kind === 'fr' || G.auto ? 'Films · release order' : 'Films · your order'}</div>
                 ${f.length ? f.map((m, i) => { const out = mOut(m); return `<div class="fm ${m.w ? 'w' : ''} ${out ? '' : 'u'}" ${out ? `data-mw="${m.id}"` : ''}><div class="n">${i + 1}</div><div class="t">${esc(m.t)}</div>${out ? '' : '<span class="tag">Coming</span>'}<div class="y">${m.y || ''}</div></div>`; }).join('')
-                    : '<div class="note">No films yet. Tap Edit to add some.</div>'}
-                <div class="brow"><div class="btn" data-mx="edit">Edit</div></div>`;
+                    : `<div class="note">${G.auto ? 'Every film here has been played.' : 'No films yet. Tap Edit to add some.'}</div>`}
+                ${G.auto ? '<div class="note">Made by itself: every film in your library you haven\'t played yet, in release order.</div>' : '<div class="brow"><div class="btn" data-mx="edit">Edit</div></div>'}`;
         } else {
             const have = new Set(G.films), lib = mo.term.trim() ? DB.movies.filter(m => !have.has(m.id) && m.t.toLowerCase().includes(mo.term.trim().toLowerCase())).slice(0, 20) : [];
             body = `<div class="dv">Name</div><input class="fld" id="mgn" value="${esc(G.name)}">
@@ -2271,7 +2283,7 @@ function moClick(ev) {
     if (d.mw) { const m = MV(d.mw); if (!m) return; return askPlayed(m, () => drawMo(true), !!m.w); }      // never unplays: a watched film is rewatched (a wrong play comes off in its watch log)
     if (d.mx === 'log') { const m = MV(id); if (m) openLog(m); return; }
     if (d.min) { const g = DB.mgroups.find(x => x.id === d.min), m = MV(id); if (!g || !m) return; const i = g.films.indexOf(m.id); i >= 0 ? g.films.splice(i, 1) : g.films.push(m.id); save(); return drawMo(true); }
-    if (d.mx === 'edit') { mo.edit = true; return drawMo(); }
+    if (d.mx === 'edit') { const G = mo.key.startsWith('g:') && DB.mgroups.find(x => x.id === mo.key.slice(2)); if (G && G.auto) return; mo.edit = true; return drawMo(); }
     if (d.mx === 'done') { mo.edit = false; return drawMo(); }
     if (d.mx === 'tsearch') return moTrakt();
     if (d.mx === 'delfilm') { if (sure !== 'mdel:' + id) { sure = 'mdel:' + id; return drawMo(true); } sure = null;
