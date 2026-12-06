@@ -2138,7 +2138,10 @@ function mGrow(el, key) {
     const T = bg.getBoundingClientRect(), C0 = el.getBoundingClientRect(), d = mReady(key);
     if (d) el.innerHTML = svgOf(d.g);      // the live drawing, sharp as it grows
     const base = el.style.transform, bx = parseFloat(base.match(/translate\(([-\d.]+)px/)[1]), by = parseFloat(base.match(/,\s*([-\d.]+)px/)[1]);
-    const ox = bx + C0.width / 2, oy = by + C0.height / 2, k = 3.2, moved = [];
+    const ox = bx + C0.width / 2, oy = by + C0.height / 2, moved = [], vx = C0.left + C0.width / 2, vy = C0.top + C0.height / 2, rr = C0.width / 2;
+    // as a series does: far enough that even the nearest coin ends up past the farthest corner of the screen
+    let dmin = 1e9; field.querySelectorAll('.mcl').forEach(c => { if (c === el) return; const r = c.getBoundingClientRect(); dmin = Math.min(dmin, Math.hypot(r.left + r.width / 2 - vx, r.top + r.height / 2 - vy)); });
+    const corner = Math.max(...[[0, 0], [innerWidth, 0], [0, innerHeight], [innerWidth, innerHeight]].map(([x, y]) => Math.hypot(x - vx, y - vy))), k = Math.max(1.5, (corner + rr + 20) / Math.max(dmin, 1));
     field.querySelectorAll('.mcl').forEach(c => { if (c === el) return; const r = c.getBoundingClientRect(); if (r.bottom < -40 || r.top > innerHeight + 40) return;
         const t = c.style.transform, cx = parseFloat(t.match(/translate\(([-\d.]+)px/)[1]), cy = parseFloat(t.match(/,\s*([-\d.]+)px/)[1]), w = c.offsetWidth / 2;
         moved.push([c, t]); c.style.transition = 'transform .26s cubic-bezier(.3,.6,.6,1)'; c.style.transform = `translate(${(ox + (cx + w - ox) * k - w).toFixed(1)}px,${(oy + (cy + w - oy) * k - w).toFixed(1)}px)`; });
