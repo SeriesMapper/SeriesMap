@@ -2167,6 +2167,8 @@ function mShrink() {      // back from the window: the coin shrinks home, the ot
         if (changed) { MPAGE.clear?.(); return render(); }
         const d = mReady(g.key); if (d) g.el.innerHTML = PICS.html('mv:' + g.key, mSig(g.key), d.g, g.el.offsetWidth || 120); }, 360);
 }
+// a coin opened in its window is the very drawing shown among the others, only bigger (as a series' is), so it doesn't change as it grows
+const bigSvg = d => `<svg viewBox="0 0 ${d.SZ} ${d.SZ}">${d.g}</svg>`;
 function drawMo(keepScroll) {
     const b = win.querySelector('.body'), sc = keepScroll && b ? b.scrollTop : 0;
     const [k, id] = mo.key.split(':'), size = Math.max(200, Math.min(pageW() - 8, (innerHeight || 800) - 64)); win.style.setProperty('--ring', size + 'px');
@@ -2175,7 +2177,7 @@ function drawMo(keepScroll) {
         const out = mOut(m), groups = DB.mgroups.filter(G => G.films.includes(m.id));
         const parts = [m.w ? mLog(m).length + (mLog(m).length === 1 ? ' play' : ' plays') : '', groups.length ? groups.length + (groups.length === 1 ? ' franchise or playlist' : ' franchises and playlists') : 'Franchises', 'Film'].filter(Boolean);
         // the film's view: its coin, its watch card, and a Settings card that opens everything else
-        if (!mo.set) body = `<div class="big">${drawFilm(m, false, size, true)}</div>
+        if (!mo.set) body = `<div class="big">${bigSvg(drawFilm(m, true, 0, true))}</div>
               ${filmCard(m)}
               <div class="setc" data-mx="set" role="button"><div class="sl"><b>Settings</b><i>${esc(parts.join(' · '))}</i></div>${SET_SVG}</div>`;
         else { head = 'Settings · ' + m.t; body = `
@@ -2188,7 +2190,7 @@ function drawMo(keepScroll) {
         const f = grpFilms(G);
         if (!mo.edit && G.kind === 'fr') { const it = grpItems(G), next = it.find(x => !x.done && x.out);
             // up to ten: the ring, as on the main page; more: the road across the screen
-            body = `${it.length <= 10 ? `<div class="big">${drawGroup(G, false, size)}</div>` : `<div class="story">${drawStory(G, pageW())}</div>`}
+            body = `${it.length <= 10 ? `<div class="big">${bigSvg(drawGroup(G, true))}</div>` : `<div class="story">${drawStory(G, pageW())}</div>`}
                 ${!it.length ? '' : next ? `<div class="nx"><div class="nl"><div class="k">Up next · ${it.indexOf(next) + 1} of ${it.length}${next.t === 's' ? ' · series' : ''}</div><div class="t">${esc(next.name)}</div></div>${next.t === 'f' ? `<div class="btn nb" data-mw="${next.id}">Played</div>` : `<div class="btn nb" data-mser="${next.id}">Open</div>`}</div>`
                     : `<div class="nx"><div class="nl"><div class="k">${it.some(x => !x.done) ? 'Caught up' : 'Complete'}</div><div class="t">${it.some(x => !x.done) ? 'The next one isn\'t out yet' : 'Everything watched'}</div></div></div>`}
                 <div class="dv">Release order</div>
@@ -2197,7 +2199,7 @@ function drawMo(keepScroll) {
                     : '<div class="note">Nothing in it yet. Tap Edit to add films and series.</div>'}
                 <div class="brow"><div class="btn" data-mx="edit">Edit</div></div>`;
         } else if (!mo.edit) { const next = f.find(m => !m.w && mOut(m));
-            body = `<div class="big">${drawGroup(G, false, size)}</div>
+            body = `<div class="big">${bigSvg(drawGroup(G, true))}</div>
                 ${!f.length ? '' : next ? `<div class="nx"><div class="nl"><div class="k">Up next · ${f.indexOf(next) + 1} of ${f.length}</div><div class="t">${esc(next.t)}</div></div><div class="btn nb" data-mw="${next.id}">Played</div></div>`
                     : `<div class="nx"><div class="nl"><div class="k">${f.some(m => !m.w) ? 'Caught up' : 'Complete'}</div><div class="t">${f.some(m => !m.w) ? 'The next one isn\'t out yet' : 'Every film watched'}</div></div></div>`}
                 <div class="dv">${G.kind === 'fr' ? 'Films · release order' : 'Films · your order'}</div>
