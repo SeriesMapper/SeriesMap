@@ -102,6 +102,14 @@
     #nextbox.on { opacity: 1; transform: none; pointer-events: auto; }
     #nextbox.on.delay { transition: opacity .25s .5s, transform .3s .5s cubic-bezier(.2,.8,.3,1); }
     #nextbox.gold { border-color: var(--gold); } #nextbox.gold.dim { border-color: rgba(200,145,15,.6); }
+    /* Settings: a card like the watch card, under it; everything in the view that isn't the coin or the watch card lives behind it */
+    .setc { display: flex; align-items: center; gap: 10px; padding: 0 18px; background: var(--bg-2); border: 3px solid rgba(255,255,255,.16); border-radius: 30px; cursor: pointer; -webkit-user-select: none; user-select: none; }
+    .setc .sl { flex: 1; min-width: 0; display: flex; flex-direction: column; text-align: left; }
+    .setc .sl b { font-size: 17px; font-weight: 700; color: #fff; } .setc .sl i { font: 700 11px Arial, sans-serif; font-style: normal; letter-spacing: .6px; text-transform: uppercase; color: rgba(255,255,255,.5); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .setc svg { flex: none; width: 20px; height: 20px; fill: none; stroke: rgba(255,255,255,.7); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+    #setcard { position: fixed; z-index: 15; height: 60px; opacity: 0; transform: translateY(10px); pointer-events: none; transition: opacity .12s, transform .12s; }
+    #setcard.on { opacity: 1; transform: none; pointer-events: auto; } #setcard.on.delay { transition: opacity .25s .6s, transform .3s .6s cubic-bezier(.2,.8,.3,1); }
+    .fcard + .setc { height: 60px; margin: 0 auto 8px; border-width: 6px; }      /* the film card's own edge */
     :where(#nextbox, .fcard) .nb-info { position: relative; flex: 1; min-height: 0; overflow: hidden; }
     :where(#nextbox, .fcard) .nb-info.moving { -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); }
     :where(#nextbox, .fcard) .nb-ep { position: absolute; inset: 0; display: flex; flex-direction: column; }
@@ -123,7 +131,11 @@
         font: 700 .8rem Georgia, 'Times New Roman', serif; letter-spacing: .14em; text-transform: uppercase; color: rgba(255,255,255,.6); white-space: nowrap; }
     :where(#nextbox, .fcard) .nb-wait b { font: inherit; color: #fff; }
     :where(#nextbox, .fcard) .nb-wait.seen { background: var(--done); color: rgba(0,0,0,.7); } #nextbox .nb-wait.seen b { color: #000; }
-    .cl.big .otab-t { display: none; } .cl.big .otab-s { display: inline !important; }
+    /* the leaning tab of the Clusters view turns square as its series opens (and back as it closes), its symbol kept upright */
+    .cl .otab-t { transform-box: view-box; transform-origin: 50% 50%; transform: rotate(15deg); transition: transform .26s cubic-bezier(.4,0,.6,1); }      /* closing: with the coin as it shrinks back */
+    .cl .otab-t .tsym { transform-box: fill-box; transform-origin: 50% 50%; transform: rotate(-15deg); transition: transform .26s cubic-bezier(.4,0,.6,1); }
+    .cl.big .otab-t, .cl.big .otab-t .tsym { transform: none; transition: transform .45s cubic-bezier(.34,1.3,.64,1) .24s; }      /* opening: turns with the coin as it grows (its same timing) */
+    .cl.big.closing .otab-t { transform: rotate(15deg); transition: transform .26s cubic-bezier(.4,0,.6,1); } .cl.big.closing .otab-t .tsym { transform: rotate(-15deg); transition: transform .26s cubic-bezier(.4,0,.6,1); }
     #sgrow { position: fixed; z-index: 14; } #sgrow svg { display: block; width: 100%; height: 100%; overflow: visible; font-family: var(--sans); } #sgrow .ep { cursor: pointer; }
     :where(#nextbox, .fcard) .nb-wait.gold { background: var(--gold); color: #000; } #nextbox .nb-wait.gold b { color: #000; } #nextbox.dim .nb-wait.gold { background: rgba(200,145,15,.62); }
     /* the film card under an opened film: like Up next, left aligned, the date tag always the same width */
@@ -135,6 +147,8 @@
     .fcard .nb-d { justify-content: flex-start; text-align: left; padding: 0; }
     .fcard .rew .nb-fill, .fcard .rew .nb-knob { background: var(--gold); } .fcard .rew .nb-ring { border-color: var(--gold); }
     .fix-foot { transition: transform .32s cubic-bezier(.4,0,.2,1); } .fix-foot.away { transform: translateY(calc(100% + 20px)); }
+    #app > .fix-top { transition: transform .32s cubic-bezier(.4,0,.2,1); } #app > .fix-top.away { transform: translateY(calc(-100% - 20px)); }      /* the headers go up while a series is open */
+    .mwin .sh-head { transition: margin-top .32s cubic-bezier(.4,0,.2,1); } .mwin .sh-head + .body { transition: padding-top .32s; } .mwin .sh-head.away + .body { padding-top: calc(10px + env(safe-area-inset-top)); } .mwin .sh-head.away { margin-top: calc(-48px - env(safe-area-inset-top)); }      /* and a film's window loses its head, the coin moving up */
     /* clusters view: one field of every series' map */
     .fieldbox { margin-top: 2px; overflow-x: clip; overflow-clip-margin: 0; }
     .field { position: relative; }
@@ -439,7 +453,7 @@
 </head>
 <body>
 <div id="app"></div>
-<div id="nextbox"></div>
+<div id="nextbox"></div><div id="setcard" class="setc" data-a="setcard" role="button"></div>
 <div id="zoom"></div>
 <div class="win" id="win"></div>
 <div class="toast" id="toast"></div>
@@ -504,7 +518,7 @@ const sName = (s, q) => s.title || 'Season ' + (s.n || q + 1);
 const view = S => { const ss = S.seasons.filter(s => s.eps.length); return { name: S.name, seasons: ss.map(s => s.eps.length), w: ss.map(s => s.eps.map(e => !!e.w)), u: ss.map(s => s.eps.map(e => !aired(e))), o: ss.map(s => s.eps.map(e => !!e.o)), idx: ss.map(s => S.seasons.indexOf(s)) }; };
 
 // ===== THE MAP (rings, paths and sizes, from the series map demo) =====
-const { drawShow, drawSeason, seasonTabs, bandText, drawPath } = (() => {
+const { drawShow, drawSeason, seasonTabs, cornerTab, bandText, drawPath } = (() => {
     function PAT(n, hole) {
         if (n === 1) return [[0, hole ? 2 : 0]];
         if (n <= 8) { const r = Math.max(hole ? 2.1 : 1.25, n * 1.12 / TAU); return Array.from({ length: n }, (_, k) => [r * Math.cos(UP + k * TAU / n), r * Math.sin(UP + k * TAU / n)]); }
@@ -694,7 +708,7 @@ const { drawShow, drawSeason, seasonTabs, bandText, drawPath } = (() => {
         const d = b[0] / Math.SQRT2, [ix, iy] = f(C + d, C - d);
         return `<g ${attrs || ''} ${turn ? `transform="rotate(${turn} ${C} ${C})"` : ''}><clipPath id="${id}"><path d="${path}"/></clipPath><path d="${path}" fill="var(--later)"/>`
             + `<circle cx="${C}" cy="${C}" r="${(OUT + 2.2 * s).toFixed(1)}" fill="none" stroke="var(--bg-1)" stroke-width="${(4.4 * s).toFixed(1)}" clip-path="url(#${id})"/>`
-            + `<g transform="translate(${ix.toFixed(1)} ${iy.toFixed(1)})${turn ? ` rotate(${-turn})` : ''}">${sym(b[1] * .95)}</g></g>`;
+            + `<g transform="translate(${ix.toFixed(1)} ${iy.toFixed(1)})"><g class="tsym"${turn ? ` transform="rotate(${-turn})"` : ''}>${sym(b[1] * .95)}</g></g></g>`;
     }
     // an opened season's tabs: what you own of it (top-right) and Back (bottom-left); o, u: the season's owned and not-aired lists
     function seasonTabs(C, rs, rw, s, o, u) { const st = ownOf(o, u), back = t => `<path d="M ${t * .62} ${-t * .9} L ${-t} 0 L ${t * .62} ${t * .9} Z" fill="var(--white)"/>`;
@@ -769,9 +783,8 @@ const { drawShow, drawSeason, seasonTabs, bandText, drawPath } = (() => {
         { const all = S.o ? S.o.flat() : [], uu = S.u ? S.u.flat() : [], st = all.length ? ownOf(all, uu) : 'none';
           if (st !== 'none') { tabbed = true; const sym = t => tagOf(st, t);
             // among the Clusters the tab leans 15° into the nook between neighbours (they sit 30° and 90° from the top);
-            // the same drawing opened big shows it square again (the page's CSS swaps the two; a picture only sees the leaning one)
-            g += (raw ? cornerTab(C, RO, RW, SZ / 382, sym, false, 'class="otab-t"', 15) + cornerTab(C, RO, RW, SZ / 382, sym, false, 'class="otab-s" style="display:none"')
-                : cornerTab(C, RO, RW, SZ / 382, sym)) + `<circle cx="${C}" cy="${C}" r="${RO}" fill="var(--bg-1)"/>`; } }      // then the disc, over the tab
+            // opened big, the page's CSS turns it square again, smoothly (a picture keeps the lean)
+            g += (raw ? cornerTab(C, RO, RW, SZ / 382, sym, false, 'class="otab-t"', 15) : cornerTab(C, RO, RW, SZ / 382, sym)) + `<circle cx="${C}" cy="${C}" r="${RO}" fill="var(--bg-1)"/>`; } }      // then the disc, over the tab
         // the double ring and the words between
         const ringCol = all ? 'var(--gold)' : 'rgba(255,255,255,.16)';
         g += `<circle cx="${C}" cy="${C}" r="${RO}" fill="none" stroke="${tabbed && !all ? '#424242' : ringCol}" stroke-width="${RW}" ${S.kind === 'list' ? `stroke-dasharray="${(RW * 1.6).toFixed(1)} ${(RW * 1.1).toFixed(1)}"` : ''}/><circle cx="${C}" cy="${C}" r="${RI}" fill="none" stroke="${ringCol}" stroke-width="${RW}"/>`;
@@ -824,7 +837,7 @@ const { drawShow, drawSeason, seasonTabs, bandText, drawPath } = (() => {
             g += `<g transform="translate(${(x - rs).toFixed(2)} ${(y - rs).toFixed(2)}) scale(${k.toFixed(4)})">${nd.g}</g><circle class="pn" data-pi="${q}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${rs.toFixed(1)}" fill="transparent"/>`; });
         return raw ? { g: g + top, SZ } : `<svg viewBox="0 0 ${SZ} ${SZ}">${g}${top}</svg>`;
     }
-    return { drawShow, drawSeason, seasonTabs, bandText, drawPath };
+    return { drawShow, drawSeason, seasonTabs, cornerTab, bandText, drawPath };
 })();
 
 // ===== TRAKT =====
@@ -1095,7 +1108,8 @@ function mountField(slot, list, width) {
 // under the grown series: the Up next card. The episode, its length, air date, whether you own it, a finale tag and its
 // summary (up to four lines, centred, so the card never changes size), and a bar you slide across to mark it watched.
 // When there's nothing left to watch it says what's coming: a countdown, renewed, renewal unknown, ended or canceled.
-const NB_H = 262, NB_CK = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+const NB_H = 262, SET_H = 60 + 8,      // the watch card's height; the Settings card under it and its gap
+    SET_SVG = '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>', NB_CK = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 // what a show is doing now: 'ended', 'canceled', 'renewed' (coming back, no date), or 'unknown'
 function showState(S) {
     const t = (S.tst && S.tst.st) || '', v = (S.tvm && S.tvm.st) || '';
@@ -1156,10 +1170,16 @@ function nbBar(I) { return I.bar ? I.bar : I.end ? `<div class="nb-wait ${I.end.
 function drawNextBox(fresh, quiet) {
     const box = $('nextbox'), S = big && geo && screen.name === 'main' && DB.shows.find(x => x.id === big);
     const foot = app.querySelector('.fix-foot'); if (foot) foot.classList.toggle('away', !!S);
-    if (!S) { box.className = ''; box.innerHTML = ''; box.dataset.k = ''; if (sOpen) { const o = $('sgrow'); if (o) o.remove(); sOpen = null; app.querySelectorAll('.cl').forEach(c => c.style.visibility = ''); } return; }
+    const head = app.querySelector(':scope > .fix-top'); if (head) head.classList.toggle('away', !!S);      // the headers go up together
+    const sc = $('setcard');
+    if (!S) { sc.className = 'setc'; box.className = ''; box.innerHTML = ''; box.dataset.k = ''; if (sOpen) { const o = $('sgrow'); if (o) o.remove(); sOpen = null; app.querySelectorAll('.cl').forEach(c => c.style.visibility = ''); } return; }
     if (box.dataset.busy) return;
     const b = geo.box, bw = Math.max(2, 9 * geo.R / 200);     // the rings are 9 wide at the 400 the series is drawn at
     Object.assign(box.style, { left: '8px', top: b.top + 'px', width: (pageW() - 16) + 'px', height: b.h + 'px', borderWidth: bw.toFixed(1) + 'px' });      // the page's full width, a margin each side
+    Object.assign(sc.style, { left: '8px', top: (b.top + b.h + 8) + 'px', width: (pageW() - 16) + 'px', borderWidth: bw.toFixed(1) + 'px' });
+    const inG = DB.mgroups.filter(G => (G.shows || []).includes(S.id)).length;
+    sc.innerHTML = `<div class="sl"><b>Settings</b><i>${['Color', S.trakt ? 'Trakt' : '', inG ? inG + (inG === 1 ? ' franchise' : ' franchises') : '', 'Progress', 'Series'].filter(Boolean).join(' · ')}</i></div>${SET_SVG}`;
+    if (fresh) { sc.classList.remove('on', 'delay'); requestAnimationFrame(() => requestAnimationFrame(() => sc.classList.add('on', 'delay'))); } else sc.classList.add('on');
     const sel = sOpen && sOpen.id === S.id ? sOpen.sel : null, I = nbInfo(S, sel); if (quiet && box.dataset.k === I.key + (I.end ? I.end.w : '')) return;
     box.dataset.k = I.key + (I.end ? I.end.w : ''); box.dataset.id = S.id; box.dataset.sel = sel ? sel.join(',') : '';
     box.innerHTML = `<div class="nb-info"><div class="nb-ep">${I.html}</div></div>${nbBar(I)}`; nbLines(box);
@@ -1360,12 +1380,13 @@ function growCluster(id) {
     const list = libList(), width = field.offsetWidth, f = field.getBoundingClientRect();
     const keep = big; big = null; const base = fieldLayout(list, width).pos; big = keep;
     const bi = list.findIndex(S => S.id === id); if (bi < 0) return;
-    const r = base[bi][2], el = field.querySelector(`.cl[data-open="${id}"]`); if (opening) liveCl(el); const seen = (x, y, rr) => f.top + y + rr > -20 && f.top + y - rr < innerHeight + 20;
+    const r = base[bi][2], el = field.querySelector(`.cl[data-open="${id}"]`); if (opening) { liveCl(el); void el.offsetWidth; } const seen = (x, y, rr) => f.top + y + rr > -20 && f.top + y - rr < innerHeight + 20;
     if (opening) {
         // the window between the bars: the series as big as fits with the up-next box under it, centred top to bottom
-        const top = (app.querySelector('.fix-top') || {}).getBoundingClientRect?.().bottom || 0,
-            bot = innerHeight - 10, BOX = NB_H, GAPB = 14;      // the footer slides away while it's open
-        const R = Math.max(80, Math.min(width / 2, (bot - top - BOX - GAPB - 24) / 2)), gTop = top + (bot - top - (2 * R + GAPB + BOX)) / 2;
+        const ft = app.querySelector(':scope > .fix-top'), top = (ft ? parseFloat(getComputedStyle(ft).paddingTop) || 0 : 0) + 10,      // the headers slide away too: only the safe area stays
+            bot = innerHeight - 10, GAPB = 14;      // the footer slides away while it's open
+        const R = Math.max(80, Math.min(width / 2, (bot - top - NB_H - SET_H - GAPB - 24) / 2)), BOX = Math.min(NB_H + 120, Math.max(NB_H, bot - top - 2 * R - GAPB - SET_H - 24)),      // the up-next box takes the room left
+            gTop = top + (bot - top - (2 * R + GAPB + BOX + SET_H)) / 2;
         const o = [base[bi][0], base[bi][1]], corner = Math.max(...[[0, -f.top], [width, -f.top], [0, innerHeight - f.top], [width, innerHeight - f.top]].map(c => Math.hypot(c[0] - o[0], c[1] - o[1])));
         let dmin = 1e9; base.forEach((p, i) => { if (i !== bi) dmin = Math.min(dmin, Math.hypot(p[0] - o[0], p[1] - o[1])); });
         geo = { at: [width / 2, gTop + R - f.top], R, o, k: Math.max(1.5, (corner + r + 20) / Math.max(dmin, 1)), box: { left: f.left + width / 2 - R, top: gTop + 2 * R + GAPB, w: 2 * R, h: BOX }, moved: [] };
@@ -1376,12 +1397,12 @@ function growCluster(id) {
             c.style.transition = 'transform .26s cubic-bezier(.3,.6,.6,1)'; c.style.transform = at(x - r, y - r); geo.moved.push(S.id); });
         // the chosen one: made its full size at once but scaled down to exactly where it was, then let go to spring up
         const R2 = geo.R; el.style.transition = 'none'; el.style.width = el.style.height = (2 * R2) + 'px'; el.style.transform = at(base[bi][0] - r, base[bi][1] - r, r / R2);
-        el.classList.add('big'); void el.offsetWidth;
+        el.classList.remove('closing'); el.classList.add('big'); void el.offsetWidth;
         el.style.transition = 'transform .45s cubic-bezier(.34,1.3,.64,1) .24s'; el.style.transform = at(geo.at[0] - R2, geo.at[1] - R2);
     } else {
-        const R2 = geo.R, moved = geo.moved || []; big = null;
+        const R2 = geo.R, moved = geo.moved || []; big = null; el.classList.add('closing');      // its tab leans again as it shrinks
         el.style.transition = 'transform .26s cubic-bezier(.4,0,.6,1)'; el.style.transform = at(base[bi][0] - r, base[bi][1] - r, r / R2);
-        setTimeout(() => { if (big === id) return; el.style.transition = 'none'; el.style.width = el.style.height = (2 * r) + 'px'; el.style.transform = at(base[bi][0] - r, base[bi][1] - r); el.classList.remove('big'); picCl(el); }, 280);
+        setTimeout(() => { if (big === id) return; el.style.transition = 'none'; el.style.width = el.style.height = (2 * r) + 'px'; el.style.transform = at(base[bi][0] - r, base[bi][1] - r); el.classList.remove('big', 'closing'); picCl(el); }, 280);
         // the ones that flew come back into sight; any others just go home unseen
         const flew = new Set(moved), els = field.querySelectorAll('.cl'); let i = 0;
         list.forEach((S, k) => { const c = els[k]; if (!c || k === bi) return; const tf = at(base[k][0] - r, base[k][1] - r); if (c.style.transform === tf) return;
@@ -1392,8 +1413,8 @@ function growCluster(id) {
     drawNextBox(opening);
 }
 const owned = S => S.seasons.reduce((a, s) => a + s.eps.filter(e => e.o).length, 0);
-const lookKey = S => 't7:' + total(S) + ':' + seen(S) + ':' + owned(S) + ':' + S.name + ':' + S.seasons.map(x => x.eps.filter(e => !aired(e)).length).join('.') + ':' + (S.color || '');
-const clKey = S => 't7:' + S.updated + ':' + total(S) + ':' + seen(S) + ':' + owned(S) + ':' + S.name + ':' + S.seasons.length + ':' + (S.checked || 0) + ':' + (S.color || '');
+const lookKey = S => 't8:' + total(S) + ':' + seen(S) + ':' + owned(S) + ':' + S.name + ':' + S.seasons.map(x => x.eps.filter(e => !aired(e)).length).join('.') + ':' + (S.color || '');
+const clKey = S => 't8:' + S.updated + ':' + total(S) + ':' + seen(S) + ':' + owned(S) + ':' + S.name + ':' + S.seasons.length + ':' + (S.checked || 0) + ':' + (S.color || '');
 const PLACEHOLDER = '<circle cx="200" cy="200" r="194.5" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="9"/><circle cx="200" cy="200" r="140.5" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="9"/>';
 let fillRun = 0;
 function fillClusters() {
@@ -1466,14 +1487,14 @@ function renderMain() {
     const rows = shared ? 1 : third ? 3 : 2;
     const srt = SORTS.find(x => x[0] === L.sort) || SORTS[0];      // the sort's way round, as Stack Tracker shows it: ▲ or ▼
     const dirMark = srt[3] ? `<i class="dir"><svg viewBox="0 0 40 40"><polygon points="${L.desc ? '10.4,11 29.6,11 20,27.6' : '10.4,29 29.6,29 20,12.4'}" fill="var(--ink)" stroke="var(--ink)" stroke-width="5" stroke-linejoin="round"/></svg></i>` : '';
-    app.innerHTML = `<div class="fix-top">${kindRow}${shared ? '' : topTabs(tab, [['main', 'Main', 'var(--color-1)'], ['soon', 'Upcoming', 'var(--color-6)'], ['stats', 'Stats', 'var(--color-3)']])}
+    app.innerHTML = `<div class="fix-top${big && tab === 'main' ? ' away' : ''}">${kindRow}${shared ? '' : topTabs(tab, [['main', 'Main', 'var(--color-1)'], ['soon', 'Upcoming', 'var(--color-6)'], ['stats', 'Stats', 'var(--color-3)']])}
         ${film && tab === 'stats' ? `<div class="gt-row2 sxrow"><div class="gt-top">${MSTABS.map(([id, label, color]) => `<div class="gt-tab ${id === (DB.settings.mstab || 'over') ? 'active' : ''}" data-mstab="${id}" style="--tab-color:${color}"><span>${label}</span></div>`).join('')}</div></div>` : ''}
         ${film && tab === 'main' ? `<div class="gt-row2 sxrow"><div class="gt-top">${MSECS.map(([id, label, color]) => `<div class="gt-tab ${id === (DB.settings.msec || 'all') ? 'active' : ''}" data-msec="${id}" style="--tab-color:${color}"><span>${label}</span></div>`).join('')}</div></div>` : ''}
         ${!film && tab === 'stats' ? `<div class="gt-row2 sxrow"><div class="gt-top">${STABS.map(([id, label, color]) => `<div class="gt-tab ${id === (DB.settings.stab || 'over') ? 'active' : ''}" data-stab="${id}" style="--tab-color:${color}"><span>${label}</span></div>`).join('')}</div></div>` : ''}
         ${!film && tab === 'main' ? `<div class="gt-row2"><div id="sort-card" class="${searching ? 'searching' : ''}" data-a="sortwin"><span id="sort-search" data-a="search">${ic('mag', 12)}</span><input id="sort-q" value="${esc(q)}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Search series"><span id="sort-close" data-a="unsearch">${ic('x', 12)}</span>
             <span class="sk">Filter:</span><span class="sv">${SHORT[L.filter] || 'All'}</span><span class="sk">• Sort:</span><span class="sv">${dirMark}${SHORT[srt[0]]}</span><span class="sk">• View:</span><span class="sv">${esc((VIEWS.find(x => x[0] === L.view) || VIEWS[0])[1])}</span></div></div>` : ''}</div>
         <div class="page" style="padding-top:calc(env(safe-area-inset-top) + ${[54, 99, 131][rows - 1]}px)">${body}</div>
-        ${tab === 'main' ? '<div class="fix-foot' + (big ? ' away' : '') + '"><div class="gt-foot"><div class="gt-add" data-a="add">+ Add New</div></div></div>' : ''}`;
+        ${tab === 'main' ? '<div class="fix-foot' + (big && screen.name === 'main' ? ' away' : '') + '"><div class="gt-foot"><div class="gt-add" data-a="add">+ Add New</div></div></div>' : ''}`;
     const qi = $('sort-q'); if (qi) { qi.oninput = () => { clearTimeout(qi.t); qi.t = setTimeout(() => { q = qi.value; const p = qi.selectionStart; renderMain(); const n = $('sort-q'); n.focus(); n.setSelectionRange(p, p); }, 200); };
         qi.onkeydown = e => { if (e.key === 'Enter') qi.blur(); }; }
     if (tab === 'settings') wireSettings(); if (tab === 'data') wireData();
@@ -1847,9 +1868,10 @@ function drawGroup(G, raw, size) {
     if (raw) return drawShow(mView(G), 0, true);
     const d = drawShow(mView(G), 0, true); return `<svg viewBox="0 0 ${d.SZ} ${d.SZ}">${d.g}</svg>`;
 }
-function drawFilm(m, raw, size) {
-    const out = mOut(m), r = mRings(raw, size, m.w ? 'var(--gold)' : 'rgba(255,255,255,.16)'), { C, RW, FS, RO, RI } = r, DR = RI * .7;      // the year disc: the same size as a season coin's
-    let g = r.g + (!out ? `<circle cx="${C}" cy="${C}" r="${DR * .84}" fill="none" stroke="rgba(255,255,255,.34)" stroke-width="${RW * .9}"/>` : `<circle cx="${C}" cy="${C}" r="${DR}" fill="${m.w ? 'var(--gold)' : 'var(--later)'}"/>`);
+function drawFilm(m, raw, size, back) {      // back: a Back tab under the coin, bottom-left (the film's window, its head gone)
+    const out = mOut(m), r = mRings(raw, size, m.w ? 'var(--gold)' : back ? '#424242' : 'rgba(255,255,255,.16)'), { C, RW, FS, RO, RI } = r, DR = RI * .7;      // the year disc: the same size as a season coin's
+    let g = (back ? cornerTab(C, RO, RW, r.SZ / 382, t => `<path d="M ${t * .62} ${-t * .9} L ${-t} 0 L ${t * .62} ${t * .9} Z" fill="var(--white)"/>`, true, 'class="fback" data-x="back" role="button" aria-label="Back"')
+        + `<circle cx="${C}" cy="${C}" r="${RO}" fill="var(--bg-1)"/>` : '') + r.g + (!out ? `<circle cx="${C}" cy="${C}" r="${DR * .84}" fill="none" stroke="rgba(255,255,255,.34)" stroke-width="${RW * .9}"/>` : `<circle cx="${C}" cy="${C}" r="${DR}" fill="${m.w ? 'var(--gold)' : 'var(--later)'}"/>`);
     if (out) for (let k = 0; k < 16; k++) { const a = UP + k * TAU / 16, rr = DR * .86, x = C + rr * Math.cos(a), y = C + rr * Math.sin(a), s = DR * .09;      // sprocket holes: it reads as film
         g += `<rect x="${(x - s / 2).toFixed(1)}" y="${(y - s / 2).toFixed(1)}" width="${s.toFixed(1)}" height="${s.toFixed(1)}" rx="${(s * .22).toFixed(1)}" fill="${m.w ? 'rgba(0,0,0,.35)' : 'rgba(255,255,255,.12)'}" transform="rotate(${(a * 180 / Math.PI + 90).toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)})"/>`; }
     g += `<text x="${C}" y="${C}" dy=".36em" text-anchor="middle" font-size="${(DR * .5).toFixed(1)}" font-weight="900" fill="${m.w ? '#000' : out ? '#fff' : 'rgba(255,255,255,.55)'}">${m.y || '—'}</text>`;
@@ -2107,13 +2129,17 @@ function drawMo(keepScroll) {
     let head = '', body = '';
     if (k === 's') { const m = MV(id); if (!m) { closeWin(); return render(); } head = m.t;
         const out = mOut(m), groups = DB.mgroups.filter(G => G.films.includes(m.id));
-        body = `<div class="big">${drawFilm(m, false, size)}</div>
+        const parts = [m.w ? mLog(m).length + (mLog(m).length === 1 ? ' play' : ' plays') : '', groups.length ? groups.length + (groups.length === 1 ? ' franchise or playlist' : ' franchises and playlists') : 'Franchises', 'Film'].filter(Boolean);
+        // the film's view: its coin, its watch card, and a Settings card that opens everything else
+        if (!mo.set) body = `<div class="big">${drawFilm(m, false, size, true)}</div>
               ${filmCard(m)}
+              <div class="setc" data-mx="set" role="button"><div class="sl"><b>Settings</b><i>${esc(parts.join(' · '))}</i></div>${SET_SVG}</div>`;
+        else { head = 'Settings · ' + m.t; body = `
             ${m.w ? `<div class="btn" data-mx="log">Watch log · ${mLog(m).length} play${mLog(m).length === 1 ? '' : 's'}</div>` : ''}
             <div class="dv">Franchises and playlists</div>
             ${groups.length ? groups.map(G => `<div class="fm in w" data-mgo="${G.id}"><div class="n" style="background:var(--${G.color})">✓</div><div class="t">${esc(G.name)}</div><div class="y">${G.kind === 'fr' ? 'Franchise' : 'Playlist'}</div></div>`).join('') : '<div class="note">Not in a franchise or playlist yet.</div>'}
             <div class="btn" data-mx="pick">Add to a franchise or playlist</div>
-            <div class="dv">Film</div><div class="btn ${sure === 'mdel:' + m.id ? 'red' : ''}" data-mx="delfilm">${sure === 'mdel:' + m.id ? 'Sure? Remove from your library' : 'Remove from your library'}</div>`;
+            <div class="dv">Film</div><div class="btn ${sure === 'mdel:' + m.id ? 'red' : ''}" data-mx="delfilm">${sure === 'mdel:' + m.id ? 'Sure? Remove from your library' : 'Remove from your library'}</div>`; }
     } else { const G = DB.mgroups.find(x => x.id === id); if (!G) { closeWin(); return render(); } head = G.name;
         const f = grpFilms(G);
         if (!mo.edit && G.kind === 'fr') { const it = grpItems(G), next = it.find(x => !x.done && x.out);
@@ -2162,7 +2188,10 @@ function drawMo(keepScroll) {
             <div class="dv">Franchises</div>${fr.length ? fr.map(row).join('') : `<div class="note">${qq ? 'None match.' : 'None yet. Type a name above to make one.'}</div>`}
             <div class="dv">Playlists</div>${ls.length ? ls.map(row).join('') : `<div class="note">${qq ? 'None match.' : 'None yet. Type a name above to make one.'}</div>`}
             <div class="brow"><div class="btn" data-x="back">Done</div></div>`; }
-    win.innerHTML = `<div class="sh-head"><div class="bk" data-x="back">Back</div><h2><span>${esc(head)}</span></h2></div><div class="body">${body}</div>`;
+    // a film's own window: its head slides up off the screen as it opens (Back is the tab on the coin); drawn again, it stays gone
+    const film = k === 's' && !mo.pick && !mo.set, gone = film && mo.gone === mo.key;
+    win.innerHTML = `<div class="sh-head${gone ? ' away' : ''}"><div class="bk" data-x="back">Back</div><h2><span>${esc(head)}</span></h2></div><div class="body">${body}</div>`;
+    if (film && !gone) { mo.gone = mo.key; const h = win.querySelector('.sh-head'); requestAnimationFrame(() => requestAnimationFrame(() => h.classList.add('away'))); }
     const ps = $('mps'); if (ps) ps.oninput = () => { clearTimeout(ps.t); ps.t = setTimeout(() => { mo.pq = ps.value; const p = ps.selectionStart; drawMo(true); const x = $('mps'); x.focus(); x.setSelectionRange(p, p); }, 150); };
     if (mo.edit) { const n = $('mgn'); if (n) n.oninput = () => { const G = DB.mgroups.find(x => x.id === id); G.name = n.value || 'Untitled'; save(); win.querySelector('.sh-head h2 span').textContent = G.name; };
         const s = $('mfs'); if (s) { s.oninput = () => { clearTimeout(s.t); s.t = setTimeout(() => { mo.term = s.value; mo.found = []; mo.msg = ''; const p = s.selectionStart; drawMo(true); const x = $('mfs'); x.focus(); x.setSelectionRange(p, p); }, 250); };
@@ -2181,9 +2210,10 @@ function moClick(ev) {
     const el = ev.target.closest('[data-x],[data-mw],[data-mx],[data-min],[data-mgo],[data-mnew],[data-mser],[data-mrms],[data-madds],.pn,[data-mcol],[data-mup],[data-mdn],[data-mrm],[data-madd],[data-mtadd]'); if (!el) return;
     const d = el.dataset, [k, id] = mo.key.split(':'), G = k === 'g' ? DB.mgroups.find(x => x.id === id) : null;
     if (!(d.mx === 'delfilm' || d.mx === 'delgroup')) sure = null;
-    if (d.x === 'back') { if (mo.edit) { mo.edit = false; return drawMo(); } if (mo.pick) { mo.pick = false; return drawMo(); }
+    if (d.x === 'back') { if (mo.edit) { mo.edit = false; return drawMo(); } if (mo.pick) { mo.pick = false; return drawMo(); } if (mo.set) { mo.set = false; return drawMo(); }
         if (mo.prev) { const p = mo.prev; mo = p; return drawMo(); } closeWin(); mo = null; return render(); }
     if (d.mx === 'pick') { mo.pick = true; mo.pq = ''; return drawMo(); }
+    if (d.mx === 'set') { mo.set = true; return drawMo(); }
     if (d.mser) { closeWin(); mo = null; return go({ name: 'series', id: d.mser }); }
     if (el.classList.contains('pn') && G) { const x = grpItems(G)[+d.pi]; if (!x) return; if (x.t === 's') { closeWin(); mo = null; return go({ name: 'series', id: x.id }); }
         mo = { key: 's:' + x.id, edit: false, term: '', found: [], msg: '', prev: mo }; return drawMo(); }
@@ -2317,6 +2347,7 @@ document.addEventListener('click', ev => {
     if (a === 'search') { ev.stopPropagation(); searching = true; render(); const n = $('sort-q'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); window.scrollTo(0, 0); return; }
     if (a === 'unsearch') { searching = false; q = ''; return render(); }
     if (a === 'sortwin') { if (searching) { $('sort-q').focus(); return; } return openSortWin(); }
+    if (a === 'setcard') { const X = DB.shows.find(x => x.id === big); return X && openMore(X); }      // the opened series' Settings card
     if (a === 'add') return DB.settings.kind === 'movies' ? openMovieAdd() : openAdd();
     if (a === 'cancel') { acting = null; return render(); }
     if (a === 'edit') { const id = acting; return go({ name: 'series', id, build: true }); }
@@ -2731,6 +2762,7 @@ function openMore(S) {
     win.innerHTML = `<div class="fix-top"><div class="nh"><div class="ttl"><span>${esc(S.name)}</span></div></div></div><div class="body">
         <div class="dv">Color</div><div class="cols">${COLORS.map(c => `<div class="${c === S.color ? 'on' : ''}" data-mc="${c}" style="${cv(c)}"><i></i></div>`).join('')}</div>
         ${S.trakt && T.ok() ? `<div class="dv">Trakt</div>${T.on() ? '<div class="btn" data-m="pull">Pull watched from Trakt</div>' : ''}<div class="btn" data-m="refresh">Update episodes from Trakt</div>` : ''}
+        ${(() => { const gs = DB.mgroups.filter(G => (G.shows || []).includes(S.id)); return gs.length ? `<div class="dv">Franchises</div>${gs.map(G => `<div class="fm in" data-m="grp:${esc(G.id)}"><div class="n" style="background:var(--${G.color})">✓</div><div class="t">${esc(G.name)}</div><div class="y">${grpItems(G).length}</div></div>`).join('')}` : ''; })()}
         <div class="dv">Progress</div><div class="btn" data-m="unwatch">Unmark every episode</div>
         <div class="dv">Series</div><div class="btn olive" data-m="open">Open series</div><div class="brow"><div class="btn" data-m="edit">Edit in Build</div><div class="btn red" data-m="del">${sure === 'mdel' ? 'Sure? Tap again' : 'Delete'}</div></div></div>
         <div class="gt-foot"><div class="gt-add" data-m="close">Done</div></div>`;
@@ -2738,6 +2770,7 @@ function openMore(S) {
     win.onclick = async ev => { const el = ev.target.closest('[data-mc],[data-m]'); if (!el) return; const m = el.dataset.m;
         if (el.dataset.mc) { S.color = el.dataset.mc; save(); return openMore(S); }
         if (m === 'close') { closeWin(); return render(); }
+        if (m && m.startsWith('grp:')) { closeWin(); return openMo('g:' + m.slice(4)); }
         if (m === 'edit') { closeWin(); return go({ name: 'series', id: S.id, build: true }); }
         if (m === 'open') { closeWin(); return go({ name: 'series', id: S.id }); }
         if (m === 'del') { if (sure !== 'mdel') { sure = 'mdel'; return openMore(S); } sure = null; DB.shows = DB.shows.filter(x => x !== S); save(); closeWin(); return render(); }
