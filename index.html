@@ -1819,12 +1819,14 @@ function askPlayed(m, done, again) {
 }
 
 // ----- drawing: a franchise or playlist is the series map with every film a node in the inner ring; a lone film is a disc -----
+// a coming film's colour by how far off its year is: this year red, then orange, yellow, green, blue, purple, pink (dimmed
+// into charcoal); later or no date, none
+const SOONC = ['#814444', '#805a3c', '#888142', '#3a7051', '#446078', '#5f576f', '#785262'], soonCol = m => (m.rel && SOONC[+m.rel.slice(0, 4) - new Date().getFullYear()]) || '';
 function mView(G) {
     const f = grpFilms(G), n = f.length, w = f.filter(m => m.w).length;
     const v = { name: G.name, kind: G.kind, flat: true, noNext: true, seasons: [n], w: [f.map(m => !!m.w)], u: [f.map(m => !mOut(m))], t: [f.map(m => !mOut(m) && !m.rel)] };      // t: no release date yet (TBA)
     // Coming soon: each film's ring by how far off its year is: this year red, then orange, yellow, green, blue, purple, pink; later, grey
-    if (G.auto === 'soon') { const Y = new Date().getFullYear(), YC = ['#814444', '#805a3c', '#888142', '#3a7051', '#446078', '#5f576f', '#785262'];      // the palette's red to pink, dimmed into charcoal
-        v.rc = [f.map(m => (m.rel && YC[+m.rel.slice(0, 4) - Y]) || '')]; }
+    if (G.auto === 'soon') v.rc = [f.map(soonCol)];
     v.sub = G.auto === 'soon' ? `•${n} COMING•` : G.auto === 'owned' ? `•${n} OWNED•` : G.auto ? `•${n} TO WATCH•` : G.kind === 'list' ? (w < n || !n ? `•PLAYLIST · ${w} OF ${n}•` : `•${n} PLAYED•`) : w < n || !n ? `•${w} OF ${n} FILM${n === 1 ? '' : 'S'}•` : undefined;
     return v;
 }
@@ -2236,14 +2238,14 @@ function drawMo(keepScroll) {
         } else if (!mo.edit) {
             body = `<div class="big">${bigSvg(drawGroup(G, true))}</div>
                 <div class="dv">${G.kind === 'fr' || G.auto ? 'Films · release order' : 'Films · your order'}</div>
-                ${f.length ? f.map((m, i) => { const out = mOut(m); return `<div class="fm ${m.w ? 'w' : ''} ${out ? '' : 'u'}" ${out ? `data-mw="${m.id}"` : ''}><div class="n">${i + 1}</div><div class="t">${esc(m.t)}</div>${out ? '' : `<span class="tag">${m.rel ? 'Coming' : 'TBA'}</span>`}<div class="y">${m.y || ''}</div></div>`; }).join('')
+                ${f.length ? f.map((m, i) => { const out = mOut(m), sc = G.auto === 'soon' && soonCol(m); return `<div class="fm ${m.w ? 'w' : ''} ${out ? '' : 'u'}" ${out ? `data-mw="${m.id}"` : ''}><div class="n"${sc ? ` style="background:${sc};color:#fff"` : ''}>${i + 1}</div><div class="t">${esc(m.t)}</div>${out ? '' : `<span class="tag">${m.rel ? 'Coming' : 'TBA'}</span>`}<div class="y">${m.y || ''}</div></div>`; }).join('')
                     : `<div class="note">${G.auto === 'soon' ? 'No films coming.' : G.auto === 'owned' ? 'No films owned yet. Tap Choose films.' : G.auto ? 'Every film here has been played.' : 'No films yet. Tap Edit to add some.'}</div>`}
                 ${G.auto === 'owned' ? '<div class="note">Made by itself: every film you own, by title.</div><div class="brow"><div class="btn" data-mx="edit">Choose films</div></div>' : G.auto ? `<div class="note">${G.auto === 'soon' ? 'Made by itself: every film in your library not out yet, by release date. Those with no date yet come last, by title.' : 'Made by itself: every film in your library that\'s out and you haven\'t played yet, in release order.'}</div>` : '<div class="brow"><div class="btn" data-mx="edit">Edit</div></div>'}`;
         } else if (G.auto === 'owned') {      // Owned's Edit: every film that's out, tick to own it
             const q = mo.term.trim().toLowerCase(), all = DB.movies.filter(m => mOut(m) && (!q || m.t.toLowerCase().includes(q))).sort((a, b) => sortT(a.t).localeCompare(sortT(b.t), undefined, { sensitivity: 'base' }));
             body = `<input class="fld" id="mfs" placeholder="Find a film..." value="${esc(mo.term)}">
                 <div class="dv">Tick the films you own · ${DB.movies.filter(mOwn).length} owned</div>
-                ${all.map(m => `<div class="fm ${m.o ? 'in' : ''}" data-mown="${m.id}"><div class="n">${m.o ? '✓' : ''}</div><div class="t">${esc(m.t)}</div><div class="y">${m.y || ''}</div></div>`).join('') || '<div class="note">No films match.</div>'}`;
+                ${all.map(m => `<div class="fm ${m.o ? 'in' : ''}" data-mown="${m.id}"><div class="n"${m.o ? ' style="background:var(--done);color:#fff"' : ''}>${m.o ? '✓' : ''}</div><div class="t">${esc(m.t)}</div><div class="y">${m.y || ''}</div></div>`).join('') || '<div class="note">No films match.</div>'}`;
         } else {
             const have = new Set(G.films), lib = mo.term.trim() ? DB.movies.filter(m => !have.has(m.id) && m.t.toLowerCase().includes(mo.term.trim().toLowerCase())).slice(0, 20) : [];
             body = `<div class="dv">Name</div><input class="fld" id="mgn" value="${esc(G.name)}">
