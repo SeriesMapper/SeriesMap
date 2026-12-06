@@ -718,7 +718,7 @@ const { drawShow, drawSeason, seasonTabs, cornerTab, bandText, drawPath } = (() 
     function drawSeason(S, si, q, cx, cy, rs, nextS, big, compact, bare) {      // bare: no ring of its own (the series' inner ring holds it)
         const ne = S.seasons[q], w = S.w[q], cnt = w.filter(Boolean).length, sAll = cnt === ne, rw = Math.max(2.2, rs * .08);
         const u = (S.u && S.u[q]) || [], tb = (S.t && S.t[q]) || [], rc = (S.rc && S.rc[q]) || [];      // rc[e]: a coming film's ring colour      // u[e]: not aired yet; tb[e]: a film with no release date yet (TBA)
-        const next = w.findIndex((x, e) => !x && !u[e]), fillOf = e => sAll ? 'var(--gold)' : w[e] ? 'var(--done)' : tb[e] ? '#c4c4c4' : u[e] ? 'none' : e === next && q === nextS ? 'var(--white)' : 'var(--later)';
+        const next = S.noNext ? -1 : w.findIndex((x, e) => !x && !u[e]), fillOf = e => sAll ? 'var(--gold)' : w[e] ? 'var(--done)' : tb[e] ? '#c4c4c4' : u[e] ? 'none' : e === next && q === nextS ? 'var(--white)' : 'var(--later)';
         const ep = pack(ne); let dm = packGap(ne);
         dm = Math.min(dm, Math.max(...ep.map(p => Math.hypot(p[0], p[1]))) * 1.25 / HOLE);   // a few episodes: sized like a full ring, not as big as the gaps
         const ext = Math.max(...ep.map(p => Math.hypot(p[0], p[1]))) || 1, kk = (rs * .84) / (ext + dm * .46), er = Math.min(rs * .2, dm * kk * .44, big ? 22 : 13);
@@ -1811,7 +1811,7 @@ function askPlayed(m, done, again) {
 // ----- drawing: a franchise or playlist is the series map with every film a node in the inner ring; a lone film is a disc -----
 function mView(G) {
     const f = grpFilms(G), n = f.length, w = f.filter(m => m.w).length;
-    const v = { name: G.name, kind: G.kind, flat: true, seasons: [n], w: [f.map(m => !!m.w)], u: [f.map(m => !mOut(m))], t: [f.map(m => !mOut(m) && !m.rel)] };      // t: no release date yet (TBA)
+    const v = { name: G.name, kind: G.kind, flat: true, noNext: true, seasons: [n], w: [f.map(m => !!m.w)], u: [f.map(m => !mOut(m))], t: [f.map(m => !mOut(m) && !m.rel)] };      // t: no release date yet (TBA)
     // Coming soon: each film's ring by how far off its year is: this year red, then orange, yellow, green, blue, purple, pink; later, grey
     if (G.auto === 'soon') { const Y = new Date().getFullYear(), YC = ['#814444', '#805a3c', '#888142', '#3a7051', '#446078', '#5f576f', '#785262'];      // the palette's red to pink, dimmed into charcoal
         v.rc = [f.map(m => (m.rel && YC[+m.rel.slice(0, 4) - Y]) || '')]; }
@@ -1907,7 +1907,7 @@ function drawFilm(m, raw, size, back) {      // back: a Back tab under the coin,
 const MDRAWN = new KeptMap('mv');
 const mSig = key => { const [k, id] = key.split(':');
     if (k === 's') { const m = MV(id); return m ? [m.t, m.w, mOut(m), m.y].join('|') : ''; }
-    const G = DB.mgroups.find(x => x.id === id); return G ? G.name + '|' + G.kind + '|' + grpFilms(G).map(m => m.id + (m.w ? 1 : 0) + (mOut(m) ? 1 : 0)).join(',') + '|' + (G.kind === 'fr' ? grpItems(G).map(x => x.id + ':' + (x.t === 's' ? lookKey(x.o) : '')).join(',') + '|' + frCaught(G) : '') + (G.auto === 'soon' ? '|' + new Date().getFullYear() : '') : ''; };      // Coming soon's colours go by the year: a new year draws it again
+    const G = DB.mgroups.find(x => x.id === id); return G ? 'n2|' + G.name + '|' + G.kind + '|' + grpFilms(G).map(m => m.id + (m.w ? 1 : 0) + (mOut(m) ? 1 : 0)).join(',') + '|' + (G.kind === 'fr' ? grpItems(G).map(x => x.id + ':' + (x.t === 's' ? lookKey(x.o) : '')).join(',') + '|' + frCaught(G) : '') + (G.auto === 'soon' ? '|' + new Date().getFullYear() : '') : ''; };      // Coming soon's colours go by the year: a new year draws it again
 const mDraw = key => { const [k, id] = key.split(':'); return k === 's' ? drawFilm(MV(id), true) : drawGroup(DB.mgroups.find(x => x.id === id), true); };
 const mReady = key => { const c = MDRAWN.get(key); return c && c.sig === mSig(key) ? c.d : null; };
 const M_EMPTY = { SZ: 400, g: '<circle cx="200" cy="200" r="194.5" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="9"/><circle cx="200" cy="200" r="140.5" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="9"/>' };
@@ -2210,20 +2210,16 @@ function drawMo(keepScroll) {
             <div class="dv">Film</div><div class="btn ${sure === 'mdel:' + m.id ? 'red' : ''}" data-mx="delfilm">${sure === 'mdel:' + m.id ? 'Sure? Remove from your library' : 'Remove from your library'}</div>`; }
     } else { const G = DB.mgroups.find(x => x.id === id); if (!G) { closeWin(); return render(); } head = G.name;
         const f = grpFilms(G);
-        if (!mo.edit && G.kind === 'fr') { const it = grpItems(G), next = it.find(x => !x.done && x.out);
+        if (!mo.edit && G.kind === 'fr') { const it = grpItems(G);      // no Up next in franchises or playlists: just the coin and the list
             // up to ten: the ring, as on the main page; more: the road across the screen
             body = `${it.length <= 10 ? `<div class="big">${bigSvg(drawGroup(G, true))}</div>` : `<div class="story">${drawStory(G, pageW())}</div>`}
-                ${!it.length ? '' : next ? `<div class="nx"><div class="nl"><div class="k">Up next · ${it.indexOf(next) + 1} of ${it.length}${next.t === 's' ? ' · series' : ''}</div><div class="t">${esc(next.name)}</div></div>${next.t === 'f' ? `<div class="btn nb" data-mw="${next.id}">Played</div>` : `<div class="btn nb" data-mser="${next.id}">Open</div>`}</div>`
-                    : `<div class="nx"><div class="nl"><div class="k">${it.some(x => !x.done) ? 'Caught up' : 'Complete'}</div><div class="t">${it.some(x => !x.done) ? 'The next one isn\'t out yet' : 'Everything watched'}</div></div></div>`}
                 <div class="dv">Release order</div>
                 ${it.length ? it.map((x, i) => x.t === 'f' ? `<div class="fm ${x.done ? 'w' : ''} ${x.out ? '' : 'u'}" ${x.out ? `data-mw="${x.id}"` : ''}><div class="n">${i + 1}</div><div class="t">${esc(x.name)}</div>${x.out ? '' : '<span class="tag">Coming</span>'}<div class="y">${x.year || ''}</div></div>`
                     : `<div class="fm ${x.done ? 'w' : ''}" data-mser="${x.id}"><div class="n">${i + 1}</div><div class="t">${esc(x.name)}</div><span class="tag">${x.w}/${x.n}</span><div class="y">${x.year || ''}</div></div>`).join('')
                     : '<div class="note">Nothing in it yet. Tap Edit to add films and series.</div>'}
                 <div class="brow"><div class="btn" data-mx="edit">Edit</div></div>`;
-        } else if (!mo.edit) { const next = f.find(m => !m.w && mOut(m));
+        } else if (!mo.edit) {
             body = `<div class="big">${bigSvg(drawGroup(G, true))}</div>
-                ${!f.length ? '' : next ? `<div class="nx"><div class="nl"><div class="k">Up next · ${f.indexOf(next) + 1} of ${f.length}</div><div class="t">${esc(next.t)}</div></div><div class="btn nb" data-mw="${next.id}">Played</div></div>`
-                    : `<div class="nx"><div class="nl"><div class="k">${f.some(m => !m.w) ? 'Caught up' : 'Complete'}</div><div class="t">${f.some(m => !m.w) ? 'The next one isn\'t out yet' : 'Every film watched'}</div></div></div>`}
                 <div class="dv">${G.kind === 'fr' || G.auto ? 'Films · release order' : 'Films · your order'}</div>
                 ${f.length ? f.map((m, i) => { const out = mOut(m); return `<div class="fm ${m.w ? 'w' : ''} ${out ? '' : 'u'}" ${out ? `data-mw="${m.id}"` : ''}><div class="n">${i + 1}</div><div class="t">${esc(m.t)}</div>${out ? '' : `<span class="tag">${m.rel ? 'Coming' : 'TBA'}</span>`}<div class="y">${m.y || ''}</div></div>`; }).join('')
                     : `<div class="note">${G.auto === 'soon' ? 'No films coming.' : G.auto ? 'Every film here has been played.' : 'No films yet. Tap Edit to add some.'}</div>`}
