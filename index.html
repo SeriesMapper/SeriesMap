@@ -727,7 +727,7 @@ const { drawShow, drawSeason, seasonTabs, cornerTab, bandText, drawPath } = (() 
         const next = S.noNext ? -1 : w.findIndex((x, e) => !x && !u[e]), fillOf = e => sAll ? 'var(--gold)' : w[e] ? 'var(--done)' : tb[e] ? '#c4c4c4' : u[e] ? 'none' : e === next && q === nextS ? 'var(--white)' : 'var(--later)';
         const ep = pack(ne); let dm = packGap(ne);
         dm = Math.min(dm, Math.max(...ep.map(p => Math.hypot(p[0], p[1]))) * 1.25 / HOLE);   // a few episodes: sized like a full ring, not as big as the gaps
-        const ext = Math.max(...ep.map(p => Math.hypot(p[0], p[1]))) || 1, kk = (rs * .84) / (ext + dm * .46), er = Math.min(rs * .2, dm * kk * .44, big ? 22 : 13);
+        const ext = Math.max(...ep.map(p => Math.hypot(p[0], p[1]))) || 1, kk = (rs * (S.flat ? .93 : .84)) / (ext + dm * .46), er = Math.min(rs * .2, dm * kk * .44, big ? 22 : 13);
         let g = '';
         if (!big && compact) {
             // compact: the ring itself is cut into one mark per episode, coloured as the episodes would be
@@ -796,7 +796,7 @@ const { drawShow, drawSeason, seasonTabs, cornerTab, bandText, drawPath } = (() 
         // the double ring and the words between
         const ringCol = all ? 'var(--gold)' : 'rgba(255,255,255,.16)';
         g += `<circle cx="${C}" cy="${C}" r="${RO}" fill="none" stroke="${tabbed && !all ? '#424242' : ringCol}" stroke-width="${RW}" ${S.kind === 'list' ? `stroke-dasharray="${(RW * 1.6).toFixed(1)} ${(RW * 1.1).toFixed(1)}"` : ''}/><circle cx="${C}" cy="${C}" r="${RI}" fill="none" stroke="${ringCol}" stroke-width="${RW}"/>`;
-        if (!all) g += `<circle cx="${C}" cy="${C}" r="${RI}" fill="none" stroke="rgba(255,255,255,${raw ? .6 : .45})" stroke-width="${RW}" pathLength="1" stroke-dasharray="${(seen / total).toFixed(3)} 2" transform="rotate(-90 ${C} ${C})" stroke-linecap="round"/>`;
+        if (!all && !S.noProg) g += `<circle cx="${C}" cy="${C}" r="${RI}" fill="none" stroke="rgba(255,255,255,${raw ? .6 : .45})" stroke-width="${RW}" pathLength="1" stroke-dasharray="${(seen / total).toFixed(3)} 2" transform="rotate(-90 ${C} ${C})" stroke-linecap="round"/>`;
         top += bandText(C, C, (RI + RO) / 2, S.name.toUpperCase(), S.sub ? S.sub : all ? '•COMPLETE•' : raw ? `•${seen} OF ${total}•` : `•${pad(seen, total)} OF ${total} EPISODES•`, FS, all ? 'var(--gold)' : '#fff', all ? 'var(--gold)' : 'rgba(255,255,255,.8)');
         // in the middle: what's up next
         const fS = S.w.findIndex(w => w.some(x => !x));
@@ -1827,6 +1827,7 @@ function mView(G) {
     const v = { name: G.name, kind: G.kind, flat: true, noNext: true, seasons: [n], w: [f.map(m => !!m.w)], u: [f.map(m => !mOut(m))], t: [f.map(m => !mOut(m) && !m.rel)] };      // t: no release date yet (TBA)
     // Coming soon: each film's ring by how far off its year is: this year red, then orange, yellow, green, blue, purple, pink; later, grey
     if (G.auto === 'soon') v.rc = [f.map(soonCol)];
+    if (G.auto === 'soon' || G.auto === 'unplayed') v.noProg = true;      // nothing in them is ever played: no progress on the inner ring
     v.sub = G.auto === 'soon' ? `•${n} COMING•` : G.auto === 'owned' ? `•${n} OWNED•` : G.auto ? `•${n} TO WATCH•` : G.kind === 'list' ? (w < n || !n ? `•PLAYLIST · ${w} OF ${n}•` : `•${n} PLAYED•`) : w < n || !n ? `•${w} OF ${n} FILM${n === 1 ? '' : 'S'}•` : undefined;
     return v;
 }
@@ -1922,7 +1923,7 @@ function drawFilm(m, raw, size, back, inner) {      // back: a Back tab under th
 const MDRAWN = new KeptMap('mv');
 const mSig = key => { const [k, id] = key.split(':');
     if (k === 's') { const m = MV(id); return m ? [m.t, m.w, mOut(m), m.y, mOwn(m) ? 'o2' : ''].join('|') : ''; }
-    const G = DB.mgroups.find(x => x.id === id); return G ? 'n3|' + G.name + '|' + G.kind + '|' + grpFilms(G).map(m => m.id + (m.w ? 1 : 0) + (mOut(m) ? 1 : 0)).join(',') + '|' + (G.kind === 'fr' ? grpItems(G).map(x => x.id + ':' + (x.t === 's' ? lookKey(x.o) : '')).join(',') + '|' + frCaught(G) : '') + (G.auto === 'soon' ? '|' + new Date().getFullYear() : '') : ''; };      // Coming soon's colours go by the year: a new year draws it again
+    const G = DB.mgroups.find(x => x.id === id); return G ? 'n4|' + G.name + '|' + G.kind + '|' + grpFilms(G).map(m => m.id + (m.w ? 1 : 0) + (mOut(m) ? 1 : 0)).join(',') + '|' + (G.kind === 'fr' ? grpItems(G).map(x => x.id + ':' + (x.t === 's' ? lookKey(x.o) : '')).join(',') + '|' + frCaught(G) : '') + (G.auto === 'soon' ? '|' + new Date().getFullYear() : '') : ''; };      // Coming soon's colours go by the year: a new year draws it again
 const mDraw = key => { const [k, id] = key.split(':'); return k === 's' ? drawFilm(MV(id), true) : drawGroup(DB.mgroups.find(x => x.id === id), true); };
 const mReady = key => { const c = MDRAWN.get(key); return c && c.sig === mSig(key) ? c.d : null; };
 const M_EMPTY = { SZ: 400, g: '<circle cx="200" cy="200" r="194.5" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="9"/><circle cx="200" cy="200" r="140.5" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="9"/>' };
