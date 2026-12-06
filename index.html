@@ -110,6 +110,8 @@
     #setcard { position: fixed; z-index: 15; height: 60px; opacity: 0; transform: translateY(10px); pointer-events: none; transition: opacity .12s, transform .12s; }
     #setcard.on { opacity: 1; transform: none; pointer-events: auto; } #setcard.on.delay { transition: opacity .25s .6s, transform .3s .6s cubic-bezier(.2,.8,.3,1); }
     .fcard + .setc { height: 60px; margin: 0 auto 8px; border-width: 6px; }      /* the film card's own edge */
+    @keyframes cardIn { from { opacity: 0; transform: translateY(10px); } }
+    .win.grew .fcard, .win.grew .fcard + .setc, .win.grew .body > :not(.big) { animation: cardIn .3s cubic-bezier(.2,.8,.3,1) both; }      /* after a coin grows: its cards come in as a series' do */
     :where(#nextbox, .fcard) .nb-info { position: relative; flex: 1; min-height: 0; overflow: hidden; }
     :where(#nextbox, .fcard) .nb-info.moving { -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); }
     :where(#nextbox, .fcard) .nb-ep { position: absolute; inset: 0; display: flex; flex-direction: column; }
@@ -2123,6 +2125,43 @@ function filmHook(card) {
             if (m) mPlay(m, false); } catch (e) { console.error(e); }
         drawMo(true); };
 }
+// ----- a film coin tapped: it grows just as a series does -----
+// The headers and footer slide away, the other coins fly off, and the coin grows to where the film's window will
+// show it; then the window takes over (same place, so nothing moves). Back plays it the other way.
+let mGrown = null;      // { key, el, base, moved: [[el, base]], target }
+function mGrow(el, key) {
+    if ((mGrown && mGrown.el.isConnected && win.classList.contains('on')) || !el) return openMo(key);
+    const field = el.closest('.mfield'), head = app.querySelector(':scope > .fix-top'), foot = app.querySelector('.fix-foot');
+    // the window, drawn out of sight first, says where the coin ends up
+    openMo(key); if (key.startsWith('s:')) { mo.gone = key; drawMo(); }
+    win.style.visibility = 'hidden'; const bg = win.querySelector('.body > .big'); if (!bg) { win.style.visibility = ''; return; }
+    const T = bg.getBoundingClientRect(), C0 = el.getBoundingClientRect(), d = mReady(key);
+    if (d) el.innerHTML = svgOf(d.g);      // the live drawing, sharp as it grows
+    const base = el.style.transform, bx = parseFloat(base.match(/translate\(([-\d.]+)px/)[1]), by = parseFloat(base.match(/,\s*([-\d.]+)px/)[1]);
+    const ox = bx + C0.width / 2, oy = by + C0.height / 2, k = 3.2, moved = [];
+    field.querySelectorAll('.mcl').forEach(c => { if (c === el) return; const r = c.getBoundingClientRect(); if (r.bottom < -40 || r.top > innerHeight + 40) return;
+        const t = c.style.transform, cx = parseFloat(t.match(/translate\(([-\d.]+)px/)[1]), cy = parseFloat(t.match(/,\s*([-\d.]+)px/)[1]), w = c.offsetWidth / 2;
+        moved.push([c, t]); c.style.transition = 'transform .26s cubic-bezier(.3,.6,.6,1)'; c.style.transform = `translate(${(ox + (cx + w - ox) * k - w).toFixed(1)}px,${(oy + (cy + w - oy) * k - w).toFixed(1)}px)`; });
+    const sc = T.width / C0.width, tx = bx + (T.left - C0.left), ty = by + (T.top - C0.top);
+    el.style.zIndex = 5; el.style.transformOrigin = '0 0'; el.style.transition = 'transform .45s cubic-bezier(.34,1.3,.64,1) .24s';
+    el.style.transform = `translate(${tx.toFixed(1)}px,${ty.toFixed(1)}px) scale(${sc.toFixed(4)})`;
+    if (head) head.classList.add('away'); if (foot) foot.classList.add('away');
+    mGrown = { key, el, base, moved, grown: el.style.transform };
+    setTimeout(() => { if (!mGrown || mGrown.key !== key) return; win.classList.add('grew'); win.style.visibility = ''; setTimeout(() => win.classList.remove('grew'), 400); }, 760);      // the window takes over where the coin landed
+}
+function mShrink() {      // back from the window: the coin shrinks home, the others fly back, the bars return
+    const g = mGrown; mGrown = null; const sig = g && mSig(g.key), was = g && MDRAWN.get(g.key);
+    closeWin(); mo = null;
+    if (!g || !g.el.isConnected) return render();
+    const head = app.querySelector(':scope > .fix-top'), foot = app.querySelector('.fix-foot'), changed = !was || was.sig !== sig;
+    if (changed) { const d = mDraw(g.key); if (d) { MDRAWN.set(g.key, { sig, d }); g.el.innerHTML = svgOf(d.g); } }      // played or rewatched: the coin shows it on the way home
+    g.el.style.transition = 'transform .26s cubic-bezier(.4,0,.6,1)'; g.el.style.transform = g.base;
+    g.moved.forEach(([c, t]) => { c.style.transition = 'transform .3s cubic-bezier(.2,.7,.3,1) .05s'; c.style.transform = t; });
+    if (head) head.classList.remove('away'); if (foot) foot.classList.remove('away');
+    setTimeout(() => { g.el.style.zIndex = ''; g.el.style.transition = ''; g.moved.forEach(([c]) => c.style.transition = '');
+        if (changed) { MPAGE.clear?.(); return render(); }
+        const d = mReady(g.key); if (d) g.el.innerHTML = PICS.html('mv:' + g.key, mSig(g.key), d.g, g.el.offsetWidth || 120); }, 360);
+}
 function drawMo(keepScroll) {
     const b = win.querySelector('.body'), sc = keepScroll && b ? b.scrollTop : 0;
     const [k, id] = mo.key.split(':'), size = Math.max(200, Math.min(pageW() - 8, (innerHeight || 800) - 64)); win.style.setProperty('--ring', size + 'px');
@@ -2211,7 +2250,7 @@ function moClick(ev) {
     const d = el.dataset, [k, id] = mo.key.split(':'), G = k === 'g' ? DB.mgroups.find(x => x.id === id) : null;
     if (!(d.mx === 'delfilm' || d.mx === 'delgroup')) sure = null;
     if (d.x === 'back') { if (mo.edit) { mo.edit = false; return drawMo(); } if (mo.pick) { mo.pick = false; return drawMo(); } if (mo.set) { mo.set = false; return drawMo(); }
-        if (mo.prev) { const p = mo.prev; mo = p; return drawMo(); } closeWin(); mo = null; return render(); }
+        if (mo.prev) { const p = mo.prev; mo = p; return drawMo(); } if (mGrown && mGrown.key === mo.key) return mShrink(); closeWin(); mo = null; mGrown = null; return render(); }
     if (d.mx === 'pick') { mo.pick = true; mo.pq = ''; return drawMo(); }
     if (d.mx === 'set') { mo.set = true; return drawMo(); }
     if (d.mser) { closeWin(); mo = null; return go({ name: 'series', id: d.mser }); }
@@ -2339,7 +2378,7 @@ document.addEventListener('click', ev => {
     if (d.kind) { DB.settings.kind = d.kind; save(); if (screen.name === 'main' && (screen.tab === 'data' || screen.tab === 'settings')) screen.tab = 'main'; window.scrollTo(0, 0); return render(); }
     if (d.msec) { DB.settings.msec = d.msec; save(); window.scrollTo(0, 0); return render(); }
     if (d.mstab) { DB.settings.mstab = d.mstab; save(); window.scrollTo(0, 0); return render(); }
-    if (d.mo) return openMo(d.mo);
+    if (d.mo) return el.classList.contains('mcl') && el.closest('.mfield') ? mGrow(el, d.mo) : openMo(d.mo);
     if (d.stab) { DB.settings.stab = d.stab; save(); window.scrollTo(0, 0); return render(); }
     if (d.tab) { if (screen.name === 'main') { screen.tab = d.tab; acting = null; window.scrollTo(0, 0); } else { mode = d.tab; zoom = null; } return render(); }
     if (d.open) { if (acting) { acting = null; return render(); } if (screen.name === 'main' && LIB().view === 'clusters' && el.classList.contains('cl')) return growCluster(d.open); return go({ name: 'series', id: d.open }); }
