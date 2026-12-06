@@ -502,7 +502,7 @@ const sName = (s, q) => s.title || 'Season ' + (s.n || q + 1);
 const view = S => { const ss = S.seasons.filter(s => s.eps.length); return { name: S.name, seasons: ss.map(s => s.eps.length), w: ss.map(s => s.eps.map(e => !!e.w)), u: ss.map(s => s.eps.map(e => !aired(e))), o: ss.map(s => s.eps.map(e => !!e.o)), idx: ss.map(s => S.seasons.indexOf(s)) }; };
 
 // ===== THE MAP (rings, paths and sizes, from the series map demo) =====
-const { drawShow, drawSeason, bandText, drawPath } = (() => {
+const { drawShow, drawSeason, seasonTabs, bandText, drawPath } = (() => {
     function PAT(n, hole) {
         if (n === 1) return [[0, hole ? 2 : 0]];
         if (n <= 8) { const r = Math.max(hole ? 2.1 : 1.25, n * 1.12 / TAU); return Array.from({ length: n }, (_, k) => [r * Math.cos(UP + k * TAU / n), r * Math.sin(UP + k * TAU / n)]); }
@@ -675,6 +675,26 @@ const { drawShow, drawSeason, bandText, drawPath } = (() => {
     const ownOf = (o, u) => { const n = o.length, A = u.filter(x => !x).length, O = o.filter(Boolean).length; return !O ? 'none' : O < A ? 'part' : A < n ? 'caught' : 'full'; };
     // the series' symbol in its corner: a white circle (own it all), a white ring (own some), a play mark (own every aired episode, more to come)
     const tagOf = (st, t) => st === 'full' ? `<circle r="${t}" fill="var(--white)"/>` : st === 'part' ? `<circle r="${t * .78}" fill="none" stroke="var(--white)" stroke-width="${t * .44}"/>` : `<path d="M ${-t * .62} ${-t * .9} L ${t} 0 L ${-t * .62} ${t * .9} Z" fill="var(--white)"/>`;
+    // a corner tab under a coin (what you own of it, or Back): square to the corner, one grey, drawn before the coin
+    // so the coin's disc and ring cover it, with a thin gap of the page colour round the ring where it crosses the tab.
+    // C: the coin's middle, RO and RW: its ring, s: scale (1 = a coin 382 wide), sym: draws the symbol at a size, bl: bottom-left
+    function cornerTab(C, RO, RW, s, sym, bl, attrs) {
+        const OUT = RO + RW / 2, R = 31.2 * s, m = 3 * s, ringR = OUT + m, id = 'tab' + (uid++);
+        const spot = H => { const cc = H - R, cr = R - m, inside = (x, y) => { if (x > H - m || -y > H - m) return false; if (x > cc && -y > cc) return Math.hypot(x - cc, -y - cc) <= cr; return true; };
+            let b = [0, 0]; for (let d = ringR; d < Math.SQRT2 * H; d += .5 * s) { const c = d / Math.SQRT2; let lo = 0, hi = 60 * s;
+                for (let it = 0; it < 22; it++) { const h = (lo + hi) / 2, ok = [[c - h, -c - h], [c + h, -c - h], [c - h, -c + h], [c + h, -c + h]].every(([x, y]) => inside(x, y)) && Math.hypot(c - h, -c + h) >= ringR; if (ok) lo = h; else hi = h; }
+                if (lo > b[1]) b = [d, lo]; } return b; };
+        let H = RO - 22 * s + RW / 2, b = spot(H); while (b[1] < 9.5 * s && H < OUT + 40 * s) { H += .5 * s; b = spot(H); }      // reaches out until the symbol fits
+        const f = bl ? (x, y) => [2 * C - x, 2 * C - y] : (x, y) => [x, y], Q = (x, y) => f(C + x, C + y).map(v => v.toFixed(1)).join(' '), e = 30 * s;
+        const path = `M ${Q(-e, -H)} L ${Q(H - R, -H)} A ${R.toFixed(1)} ${R.toFixed(1)} 0 0 1 ${Q(H, -H + R)} L ${Q(H, e)} L ${Q(-e, e)} Z`;   // runs on under the coin
+        const d = b[0] / Math.SQRT2, [ix, iy] = f(C + d, C - d);
+        return `<g ${attrs || ''}><clipPath id="${id}"><path d="${path}"/></clipPath><path d="${path}" fill="var(--later)"/>`
+            + `<circle cx="${C}" cy="${C}" r="${(OUT + 2.2 * s).toFixed(1)}" fill="none" stroke="var(--bg-1)" stroke-width="${(4.4 * s).toFixed(1)}" clip-path="url(#${id})"/>`
+            + `<g transform="translate(${ix.toFixed(1)} ${iy.toFixed(1)})">${sym(b[1] * .95)}</g></g>`;
+    }
+    // an opened season's tabs: what you own of it (top-right) and Back (bottom-left); o, u: the season's owned and not-aired lists
+    function seasonTabs(C, rs, rw, s, o, u) { const st = ownOf(o, u), back = t => `<path d="M ${t * .62} ${-t * .9} L ${-t} 0 L ${t * .62} ${t * .9} Z" fill="var(--white)"/>`;
+        return (st !== 'none' ? cornerTab(C, rs, rw, s, t => tagOf(st, t)) : '') + cornerTab(C, rs, rw, s, back, true, 'class="sback" role="button" aria-label="Back to the series"'); }
     function drawSeason(S, si, q, cx, cy, rs, nextS, big, compact, bare) {      // bare: no ring of its own (the series' inner ring holds it)
         const ne = S.seasons[q], w = S.w[q], cnt = w.filter(Boolean).length, sAll = cnt === ne, rw = Math.max(2.2, rs * .08);
         const u = (S.u && S.u[q]) || [];      // u[e]: not aired yet
@@ -695,8 +715,9 @@ const { drawShow, drawSeason, bandText, drawPath } = (() => {
         }
         const pts = ep.map(p => [cx + p[0] * kk, cy + p[1] * kk]), lw = Math.max(.5, er * .32);
         const own = (S.o && S.o[q]) || [];      // what you own of it: owned episodes get a hollow middle
-        if (!bare) g += `<circle cx="${cx}" cy="${cy}" r="${rs}" fill="${q === nextS ? 'rgba(255,255,255,.03)' : 'none'}" stroke="${sAll ? 'var(--gold)' : 'rgba(255,255,255,.16)'}" stroke-width="${rw}"/>`;
-            if (!bare && !sAll && cnt) g += `<circle cx="${cx}" cy="${cy}" r="${rs}" fill="none" stroke="rgba(255,255,255,.42)" stroke-width="${rw}" pathLength="1" stroke-dasharray="${(cnt / ne).toFixed(3)} 2" transform="rotate(-90 ${cx} ${cy})" stroke-linecap="round"/>`;
+        if (!bare) g += big ? `<circle cx="${cx}" cy="${cy}" r="${rs}" fill="${q === nextS ? '#252525' : 'var(--bg-1)'}" stroke="${sAll ? 'var(--gold)' : '#424242'}" stroke-width="${rw}"/>`      // opened big: solid, it covers the tabs under it
+            : `<circle cx="${cx}" cy="${cy}" r="${rs}" fill="${q === nextS ? 'rgba(255,255,255,.03)' : 'none'}" stroke="${sAll ? 'var(--gold)' : 'rgba(255,255,255,.16)'}" stroke-width="${rw}"/>`;
+            if (!bare && !sAll && cnt) g += `<circle cx="${cx}" cy="${cy}" r="${rs}" fill="none" stroke="${big ? '#909090' : 'rgba(255,255,255,.42)'}" stroke-width="${rw}" pathLength="1" stroke-dasharray="${(cnt / ne).toFixed(3)} 2" transform="rotate(-90 ${cx} ${cy})" stroke-linecap="round"/>`;
         // episodes sit in their rings with no lines between them
         const hr = Math.min(...ep.map(p => Math.hypot(p[0], p[1]))) * kk, cr = Math.max(2.5, Math.min(hr - er - Math.max(1.2, er * .5), rs * .3));   // always clear of the episodes
         if (!S.flat) g += `<g ${big ? '' : `class="sz" data-s="${si}" data-q="${q}" style="cursor:pointer"`}><circle cx="${cx}" cy="${cy}" r="${cr.toFixed(1)}" fill="${sAll ? 'var(--gold)' : 'var(--white)'}"/><text x="${cx}" y="${cy}" dy=".36em" text-anchor="middle" font-size="${(cr * (q + 1 > 9 ? .9 : 1.05)).toFixed(1)}" font-weight="900" fill="${sAll ? '#fff' : '#000'}">${q + 1}</text></g>`;
@@ -739,21 +760,13 @@ const { drawShow, drawSeason, bandText, drawPath } = (() => {
         else { const sn = Math.sin(Math.PI / n); rs = Math.min(RS * .42, (2 * sn * (RS - E) - 2 * E - 6) / (2 * sn + 2)); const Rc = Math.min(RS - rs - E, (rs + E) / sn + 4);
             place = Array.from({ length: n }, (_, q) => [C + Rc * Math.cos(UP + q * TAU / n), C + Rc * Math.sin(UP + q * TAU / n)]); }
         let g = '', top = '';
+        // what you own of it: a tab in the top-right corner, under the coin (a solid disc and ring drawn over it)
+        let tabbed = false;
         { const all = S.o ? S.o.flat() : [], uu = S.u ? S.u.flat() : [], st = all.length ? ownOf(all, uu) : 'none';
-          if (st !== 'none') { const s4 = SZ / 400, E = RO - 24 * s4, R = 34 * s4, TURN = 15, mid = 'own' + (uid++), ringC = seen === total ? 'var(--gold)' : 'rgba(255,255,255,.16)';
-            // fit the symbol: the biggest square inside the corner and outside the ring
-            const lim = E - RW / 2 - 1.5 * s4, cc = E - R, cr = R - RW / 2 - 1.5 * s4, ringR = RO + RW / 2 + 2 * s4;
-            const inside = (x, y) => { if (x > lim || -y > lim) return false; if (x > cc && -y > cc) return Math.hypot(x - cc, -y - cc) <= cr; return true; };
-            let best = [0, 0]; for (let d = ringR; d < Math.SQRT2 * E; d += .5 * s4) { const c = d / Math.SQRT2; let lo = 0, hi = 60 * s4;
-                for (let it = 0; it < 22; it++) { const h = (lo + hi) / 2, ok = [[c - h, -c - h], [c + h, -c - h], [c - h, -c + h], [c + h, -c + h]].every(([x, y]) => inside(x, y)) && Math.hypot(c - h, -c + h) >= ringR; if (ok) lo = h; else hi = h; }
-                if (lo > best[1]) best = [d, lo]; }
-            const a = (45 + TURN) * Math.PI / 180, ix = C + best[0] * Math.sin(a), iy = C - best[0] * Math.cos(a);
-            g += `<defs><mask id="${mid}" maskUnits="userSpaceOnUse" x="${-SZ}" y="${-SZ}" width="${3 * SZ}" height="${3 * SZ}"><rect x="${-SZ}" y="${-SZ}" width="${3 * SZ}" height="${3 * SZ}" fill="#fff"/><circle cx="${C}" cy="${C}" r="${RO + RW / 2}" fill="#000"/></mask><clipPath id="${mid}c"><rect x="${C}" y="${C - E - 20}" width="${E + 20}" height="${E + 20}"/></clipPath></defs>`
-              + `<g mask="url(#${mid})"><g transform="rotate(${TURN} ${C} ${C})"><g clip-path="url(#${mid}c)"><rect x="${C - E}" y="${C - E}" width="${2 * E}" height="${2 * E}" rx="${R}" fill="var(--bg-2)" stroke="${ringC}" stroke-width="${RW}"/></g></g>`
-              + `<g transform="translate(${ix.toFixed(1)} ${iy.toFixed(1)})">${tagOf(st, best[1] * .95)}</g></g>`; } }
+          if (st !== 'none') { tabbed = true; g += cornerTab(C, RO, RW, SZ / 382, t => tagOf(st, t)) + `<circle cx="${C}" cy="${C}" r="${RO}" fill="var(--bg-1)"/>`; } }
         // the double ring and the words between
         const ringCol = all ? 'var(--gold)' : 'rgba(255,255,255,.16)';
-        g += `<circle cx="${C}" cy="${C}" r="${RO}" fill="none" stroke="${ringCol}" stroke-width="${RW}" ${S.kind === 'list' ? `stroke-dasharray="${(RW * 1.6).toFixed(1)} ${(RW * 1.1).toFixed(1)}"` : ''}/><circle cx="${C}" cy="${C}" r="${RI}" fill="none" stroke="${ringCol}" stroke-width="${RW}"/>`;
+        g += `<circle cx="${C}" cy="${C}" r="${RO}" fill="none" stroke="${tabbed && !all ? '#424242' : ringCol}" stroke-width="${RW}" ${S.kind === 'list' ? `stroke-dasharray="${(RW * 1.6).toFixed(1)} ${(RW * 1.1).toFixed(1)}"` : ''}/><circle cx="${C}" cy="${C}" r="${RI}" fill="none" stroke="${ringCol}" stroke-width="${RW}"/>`;
         if (!all) g += `<circle cx="${C}" cy="${C}" r="${RI}" fill="none" stroke="rgba(255,255,255,${raw ? .6 : .45})" stroke-width="${RW}" pathLength="1" stroke-dasharray="${(seen / total).toFixed(3)} 2" transform="rotate(-90 ${C} ${C})" stroke-linecap="round"/>`;
         top += bandText(C, C, (RI + RO) / 2, S.name.toUpperCase(), S.sub ? S.sub : all ? '•COMPLETE•' : raw ? `•${seen} OF ${total}•` : `•${pad(seen, total)} OF ${total} EPISODES•`, FS, all ? 'var(--gold)' : '#fff', all ? 'var(--gold)' : 'rgba(255,255,255,.8)');
         // in the middle: what's up next
@@ -803,7 +816,7 @@ const { drawShow, drawSeason, bandText, drawPath } = (() => {
             g += `<g transform="translate(${(x - rs).toFixed(2)} ${(y - rs).toFixed(2)}) scale(${k.toFixed(4)})">${nd.g}</g><circle class="pn" data-pi="${q}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${rs.toFixed(1)}" fill="transparent"/>`; });
         return raw ? { g: g + top, SZ } : `<svg viewBox="0 0 ${SZ} ${SZ}">${g}${top}</svg>`;
     }
-    return { drawShow, drawSeason, bandText, drawPath };
+    return { drawShow, drawSeason, seasonTabs, bandText, drawPath };
 })();
 
 // ===== TRAKT =====
@@ -1199,7 +1212,8 @@ let sOpen = null;      // { id, q (the season), vq (its place in the drawing), s
 function seasonDraw(S) {
     const ov = $('sgrow'); if (!ov || !sOpen) return; const V = view(S), vq = V.idx.indexOf(sOpen.q), W = 2 * geo.R, C = geo.R, sDone = V.w.map(x => x.every(Boolean));
     const rs = C - Math.max(10, W * .03), nS = sDone.findIndex(x => !x);
-    ov.innerHTML = `<svg viewBox="0 0 ${W} ${W}"><g class="as-big">${drawSeason(V, 0, vq, C, C, rs, nS, true)}</g></svg>`;
+    const tabs = seasonTabs(C, rs, Math.max(2.2, rs * .08), W / 382, V.o[vq], V.u[vq]);      // the ring width drawSeason uses
+    ov.innerHTML = `<svg viewBox="0 0 ${W} ${W}">${tabs}<g class="as-big">${drawSeason(V, 0, vq, C, C, rs, nS, true)}</g></svg>`;
     // the chosen episode: black, a tight white ring, its number in white
     const hs = sOpen.sel ? [...ov.querySelectorAll(`.as-big .ep[data-e="${sOpen.sel[1]}"]`)] : [], h = hs[hs.length - 1];      // the dot comes first, the tap target last
     if (h) { const cx = h.getAttribute('cx'), cy = h.getAttribute('cy'), er = +hs[0].getAttribute('r');
@@ -1368,8 +1382,8 @@ function growCluster(id) {
     drawNextBox(opening);
 }
 const owned = S => S.seasons.reduce((a, s) => a + s.eps.filter(e => e.o).length, 0);
-const lookKey = S => total(S) + ':' + seen(S) + ':' + owned(S) + ':' + S.name + ':' + S.seasons.map(x => x.eps.filter(e => !aired(e)).length).join('.') + ':' + (S.color || '');
-const clKey = S => S.updated + ':' + total(S) + ':' + seen(S) + ':' + owned(S) + ':' + S.name + ':' + S.seasons.length + ':' + (S.checked || 0) + ':' + (S.color || '');
+const lookKey = S => 't2:' + total(S) + ':' + seen(S) + ':' + owned(S) + ':' + S.name + ':' + S.seasons.map(x => x.eps.filter(e => !aired(e)).length).join('.') + ':' + (S.color || '');
+const clKey = S => 't2:' + S.updated + ':' + total(S) + ':' + seen(S) + ':' + owned(S) + ':' + S.name + ':' + S.seasons.length + ':' + (S.checked || 0) + ':' + (S.color || '');
 const PLACEHOLDER = '<circle cx="200" cy="200" r="194.5" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="9"/><circle cx="200" cy="200" r="140.5" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="9"/>';
 let fillRun = 0;
 function fillClusters() {
