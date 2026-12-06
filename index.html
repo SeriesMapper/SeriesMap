@@ -2417,26 +2417,35 @@ async function dPeople(x, sp) { const p = await dPpl(x.ids.trakt); x.cast = dCas
 // one of your films' directors and casts, into the shared lists the lift is measured against
 async function dSpAdd(sp, id) { const m = DB.movies.find(z => z.trakt === id); if (!m) return; const p = await dPpl(id);
     dDirs(p).forEach(d => sp.d[d] || (sp.d[d] = m.t)); dCast(p, 6).forEach(a => (sp.a[a] || (sp.a[a] = [])).includes(m.t) || sp.a[a].push(m.t)); }
-// the films related to a random film of yours (one not used yet this round; once all have been, a new round): those already
-// in the pool when some are still free, else the next page of them from Trakt (each film's related films come a page at a time,
-// so a film used again brings new ones). null when no film of yours has any left; 'err' when Trakt didn't answer
-async function dSeed(c) { c.pg = c.pg || {};
+// the films like a random film of yours (one not used yet this round; once all have been, a new round): those already in the
+// pool when some are still free; else the next page of its related films from Trakt; and once those run out (or Trakt
+// repeats a page), the next page of Trakt's popular films in its genre from within 8 years of it, which goes on much further.
+// null when no film of yours has any left; 'err' when Trakt didn't answer
+async function dSeed(c) { c.pg = c.pg || {}; c.gp = c.gp || {}; c.sg = c.sg || {};
     const have = dHave(), rej = dRej(), free = x => dFree(x, have, rej) && !c.list.includes(x), withFree = new Set();
     c.pool.forEach(x => { if (free(x)) x.from.forEach(t => withFree.add(t)); });
-    const ok = m => m.trakt && (c.pg[m.trakt] !== -1 || withFree.has(m.t));
+    const ok = m => m.trakt && (c.pg[m.trakt] !== -1 || c.gp[m.trakt] !== -1 || withFree.has(m.t));
     let left = DB.movies.filter(m => ok(m) && !c.asked.includes(m.trakt));
     if (!left.length) { left = DB.movies.filter(ok); if (!left.length) return null; c.asked = []; }
-    const m = left[Math.floor(Math.random() * left.length)]; c.asked.push(m.trakt);
+    const m = left[Math.floor(Math.random() * left.length)], id = m.trakt; c.asked.push(id);
     let got = c.pool.filter(x => free(x) && x.from.includes(m.t));
-    if (got.length || c.pg[m.trakt] === -1) return got;
-    const pg = c.pg[m.trakt] || 1; let rel;
-    try { rel = await T.req('/movies/' + m.trakt + '/related?extended=full&limit=10&page=' + pg) || []; } catch (e) { c.asked.pop(); return 'err'; }
-    c.pg[m.trakt] = rel.length >= 10 ? pg + 1 : -1;
-    const all = new Map(c.list.concat(c.pool).map(x => [x.ids.trakt, x])), h2 = dHave(); got = [];
-    rel.forEach(mv => { const id = mv.ids && mv.ids.trakt; if (!id || h2.has(id)) return; let x = all.get(id); if (!x) { x = dItem(mv); all.set(id, x); c.pool.push(x); }
-        if (!x.from.includes(m.t)) { x.from.push(m.t); discWhy(x, c.sp); } got.push(x); });
-    if (c.sp && pg === 1) await dSpAdd(c.sp, m.trakt);
-    return got; }
+    if (got.length) return got;
+    const take = rel => { const all = new Map(c.list.concat(c.pool).map(x => [x.ids.trakt, x])), h2 = dHave(), out = [];
+        rel.forEach(mv => { const k = mv && mv.ids && mv.ids.trakt; if (!k || h2.has(k) || k === id) return; let x = all.get(k); if (!x) { x = dItem(mv); all.set(k, x); c.pool.push(x); }
+            if (!x.from.includes(m.t)) { x.from.push(m.t); discWhy(x, c.sp); } out.push(x); });
+        return out.filter(free); };
+    try {
+        if (c.pg[id] !== -1) { const pg = c.pg[id] || 1, rel = (await T.req('/movies/' + id + '/related?extended=full&limit=10&page=' + pg) || []).map(x => x.movie || x);
+            const seen = c.seen || (c.seen = {}), sig = rel.map(x => x.ids && x.ids.trakt).join(','), same = pg > 1 && seen[id] === sig; seen[id] = sig;
+            c.pg[id] = rel.length >= 10 && !same ? pg + 1 : -1; if (same) delete seen[id];
+            if (c.sp && pg === 1) await dSpAdd(c.sp, id);
+            got = same ? [] : take(rel); if (got.length) return got; }
+        if (c.gp[id] === -1) return [];
+        let g = c.sg[id]; if (!g) { const mv = await T.req('/movies/' + id + '?extended=full') || {}; g = c.sg[id] = { g: (mv.genres || [])[0] || '', y: mv.year || m.y || 0 }; }
+        const gp = c.gp[id] || 1, rel = (await T.req('/movies/popular?extended=full&limit=20&page=' + gp + (g.g ? '&genres=' + g.g : '') + (g.y ? '&years=' + (g.y - 8) + '-' + (g.y + 8) : '')) || []).map(x => x.movie || x);
+        c.gp[id] = rel.length >= 20 && gp < 50 ? gp + 1 : -1;
+        return take(rel); }
+    catch (e) { c.asked.pop(); return 'err'; } }
 // bring the loaded films up to 10, one at a time: each from a random film of yours, the best of its related films by the rank
 // (its top few checked for a shared director or actor first, plus a little chance)
 async function dFill(c) { if (dFilling) return; dFilling = 1;
