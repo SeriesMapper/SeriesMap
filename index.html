@@ -2417,36 +2417,36 @@ async function dPeople(x, sp) { const p = await dPpl(x.ids.trakt); x.cast = dCas
 // one of your films' directors and casts, into the shared lists the lift is measured against
 async function dSpAdd(sp, id) { const m = DB.movies.find(z => z.trakt === id); if (!m) return; const p = await dPpl(id);
     dDirs(p).forEach(d => sp.d[d] || (sp.d[d] = m.t)); dCast(p, 6).forEach(a => (sp.a[a] || (sp.a[a] = [])).includes(m.t) || sp.a[a].push(m.t)); }
-// ask Trakt about one more of your films (one not asked about yet; once all have been, start over), its related films into the pool
+// ask Trakt about a random film of yours (one not asked about yet this round; once all have been, a new round),
+// giving that film's related films (each kept in the pool too, so a film like several of yours counts them all)
 async function dSeed(c) { let left = DB.movies.filter(m => m.trakt && !c.asked.includes(m.trakt));
-    if (!left.length) { if (!c.asked.length) return false; c.asked = []; left = DB.movies.filter(m => m.trakt); }
+    if (!left.length) { if (!c.asked.length) return null; c.asked = []; left = DB.movies.filter(m => m.trakt); }
     const m = left[Math.floor(Math.random() * left.length)]; c.asked.push(m.trakt);
-    const rel = await T.req('/movies/' + m.trakt + '/related?extended=full&limit=12').catch(() => []);
-    const have = dHave(), all = new Map(c.list.concat(c.pool).map(x => [x.ids.trakt, x]));
+    const rel = await T.req('/movies/' + m.trakt + '/related?extended=full&limit=30').catch(() => []);
+    const have = dHave(), all = new Map(c.list.concat(c.pool).map(x => [x.ids.trakt, x])), got = [];
     (rel || []).forEach(mv => { const id = mv.ids && mv.ids.trakt; if (!id || have.has(id)) return; let x = all.get(id); if (!x) { x = dItem(mv); all.set(id, x); c.pool.push(x); }
-        if (!x.from.includes(m.t)) { x.from.push(m.t); discWhy(x, c.sp); } });
+        if (!x.from.includes(m.t)) { x.from.push(m.t); discWhy(x, c.sp); } got.push(x); });
     if (c.sp) await dSpAdd(c.sp, m.trakt);
-    return true; }
-// bring the loaded films up to 10: each time the pool's best (its top few checked for a shared director or actor first),
-// asking about another of your films whenever the pool runs low
+    return got; }
+// bring the loaded films up to 10, one at a time: each from a random film of yours, the best of its related films by the rank
+// (its top few checked for a shared director or actor first, plus a little chance). Gives up only after a long run of
+// your films that bring nothing new
 async function dFill(c) { if (dFilling) return; dFilling = 1;
-    try { for (let n = 0; n < 40; n++) { if (DB.settings.mdisc !== c) break;
+    const live = () => madd && madd.tab === 'discover' && win.classList.contains('on') && $('ddeck');
+    try { let dry = 0; const most = Math.min(80, DB.movies.filter(m => m.trakt).length);
+        for (;;) { if (DB.settings.mdisc !== c) break;
             const have = dHave(), rej = dRej(), keep = new Set(((madd && madd.dh) || []).map(h => h.id));
-            c.list = c.list.filter(x => dFree(x, have, rej) || keep.has(x.ids.trakt)); c.pool = c.pool.filter(x => dFree(x, have, rej) && !c.list.includes(x)).slice(0, 200);
-            if (discList().length >= DLOAD) break;
-            // a fresh film of yours is asked about every third pick too, so the pool keeps a mix and not one film's related run
-            if (c.pool.length < 12 || (c.k = (c.k || 0) + 1) % 3 === 0) { if (await dSeed(c)) continue; if (!c.pool.length) break; }
-            // the pick: rank, less for each loaded film it shares a source film with, plus a little chance, so the 10 stay mixed
-            const L = discList(), near = x => L.filter(z => z.from.some(f => x.from.includes(f))).length;
-            const rank = () => { c.pool.forEach(x => { x.r = x.s - 1.5 * near(x) + Math.random() * .6; }); c.pool.sort((a, b) => b.r - a.r); };
-            rank(); if (c.sp) { for (const x of c.pool.slice(0, 3)) if (!x.cast) await dPeople(x, c.sp); rank(); }
-            if (DB.settings.mdisc !== c) break; const x = c.pool.shift(); delete x.r; c.list.push(x); save(); } }
-    finally { dFilling = 0; if (madd && madd.tab === 'discover' && win.classList.contains('on') && $('ddeck') && !$('ddeck').querySelector('.card')) discDraw(true); } }
-async function discBuild() { if (!DB.movies.some(m => m.trakt)) throw new Error('Add a few films first. Suggestions come from the films in your app.');
-    const c = { at: Date.now(), asked: [], pool: [], list: [], cur: null, sp: null };
-    await Promise.all([0, 1, 2, 3, 4, 5].map(() => dSeed(c)));      // a first handful of your films
-    DB.settings.mdisc = c; save(); await dFill(c);
-    if (!discList().length) throw new Error('Trakt had no films like yours that aren\'t in the app already.'); }
+            c.list = c.list.filter(x => dFree(x, have, rej) || keep.has(x.ids.trakt)); c.pool = c.pool.filter(x => dFree(x, have, rej) && !c.list.includes(x)).slice(-400);
+            if (discList().length >= DLOAD || dry >= most) break;
+            const got = await dSeed(c); if (!got) break; if (DB.settings.mdisc !== c) break;
+            const free = x => dFree(x, dHave(), dRej()) && !c.list.includes(x), cand = got.filter(free);
+            if (!cand.length) { dry++; continue; } dry = 0;
+            const rank = () => { cand.forEach(x => { x.r = x.s + Math.random() * .6; }); cand.sort((a, b) => b.r - a.r); };
+            rank(); if (c.sp) { for (const x of cand.slice(0, 3)) if (!x.cast) await dPeople(x, c.sp); rank(); }
+            const x = cand.find(free); if (!x || DB.settings.mdisc !== c) continue;
+            delete x.r; c.list.push(x); c.pool = c.pool.filter(z => z !== x); save();
+            if (live() && !$('ddeck').querySelector('.card')) discDraw(true); } }      // the first film shows as soon as it's found
+    finally { dFilling = 0; if (live() && !$('ddeck').querySelector('.card')) discDraw(true); } }
 // the why tags and the rank: how many of yours it's like, lifted for a director or actor it shares with them (once their people are known)
 function discWhy(x, sp) { let dir, act;
     if (sp && x.pd) { dir = x.pd.map(d => sp.d[d]).find(Boolean); act = x.pa.map(a => [a, sp.a[a] || []]).filter(z => z[1].length).sort((a, b) => b[1].length - a[1].length)[0]; }
@@ -2464,11 +2464,12 @@ async function discEnrich() { const c = DB.settings.mdisc; if (madd.den || !c) r
         await dPeople(x, c.sp); save(); if (live() && discCur() === x) discPatch(); } }
     finally { madd.den = 0; } }
 function discPatch() { const x = discCur(), el = $('ddeck') && $('ddeck').querySelector('.card .info'); if (x && el) el.innerHTML = discInfo(x); }
-function discStart(force) { if (!T.ok() || madd.dbusy) return; madd.dh = madd.dh || [];
-    const c = DB.settings.mdisc;
-    if (!force && c && c.pool && Date.now() - c.at < 7 * 864e5) { if (discList().length < DLOAD) dFill(c); if (discList().length || dFilling) return; }
-    madd.dbusy = 1; madd.dmsg = ''; if (madd.tab === 'discover') discDraw();
-    discBuild().catch(e => { madd.dmsg = e.message; }).finally(() => { madd.dbusy = 0; if (madd.tab === 'discover' && win.classList.contains('on')) discDraw(true); }); }
+function discStart(force) { if (!T.ok()) return; madd.dh = madd.dh || []; madd.dmsg = '';
+    let c = DB.settings.mdisc;
+    if (force || !c || !c.pool || Date.now() - c.at > 7 * 864e5) {
+        if (!DB.movies.some(m => m.trakt)) { madd.dmsg = 'Add a few films first. Suggestions come from the films in your app.'; return; }
+        c = DB.settings.mdisc = { at: Date.now(), asked: [], pool: [], list: [], cur: null, sp: null }; madd.dh = []; save(); }
+    if (discList().length < DLOAD) { dFill(c); if (madd.tab === 'discover') discDraw(); } }
 const dHm = m => Math.floor(m / 60) + 'h ' + String(m % 60).padStart(2, '0') + 'm';
 const discCard = x => `<div class="card"><div class="cov"><div class="pos" style="transform:rotate(${x.tilt}deg)"><div class="ph">${esc(x.title)}</div><img src="https://media.trakt.tv/movies/${x.ids.trakt}/thumb/poster.webp" alt="" referrerpolicy="no-referrer" draggable="false" onerror="this.remove()"></div>
     <div class="stamp y">ADD</div><div class="stamp n">PASS</div><div class="stamp s">SEEN</div></div>
