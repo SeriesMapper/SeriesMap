@@ -217,6 +217,7 @@
     .wall .wf { display: flex; gap: 4px; padding: 0 4px 4px; }
     .wall .wf div { flex: 1; padding: 9px 2px; border: 2.5px solid #000; border-radius: 6px; background: #fff; color: #000; text-align: center; font: 700 12px Arial, sans-serif; text-transform: uppercase; cursor: pointer; white-space: nowrap; }
     .wall .wf div.on { background: var(--color-4); color: #fff; } .wall .wf div small { font-size: 10px; opacity: .7; margin-left: 3px; }
+    .wall .wf div { min-width: 0; padding: 6px 1px; font-size: 10px; letter-spacing: -.2px; line-height: 1.15; overflow-wrap: break-word; } .wall .wf div small { display: block; margin: 2px 0 0; }      /* up to five tabs: the count under each name */
     /* coin spin */
     .field { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
     .field .cl { perspective: 1400px; touch-action: pan-y; }
@@ -3351,7 +3352,7 @@ function seasonDot(s) {
 // the filters along the top, as All films has: All, Completed, Incomplete (aired or not, anything left), Owned
 let swallF = 'all';
 const sDone = s => s.eps.length && s.eps.every(e => e.w), sOwn = s => s.eps.length && s.eps.every(e => e.o);
-const SWALL = [['all', 'All', s => true], ['done', 'Completed', sDone], ['todo', 'Incomplete', s => !sDone(s)], ['own', 'Owned', sOwn]];
+const SWALL = [['all', 'All', s => true], ['done', 'Completed', sDone], ['part', 'In progress', s => !sDone(s) && s.eps.some(e => e.w)], ['todo', 'Incomplete', s => !sDone(s)], ['own', 'Owned', sOwn]];      // in progress: started, not finished
 function drawWall() {
     const box = win.querySelector('.wbox'); if (!box) return;
     const seas = [], W = box.clientWidth, H = box.clientHeight, f = (SWALL.find(x => x[0] === swallF) || SWALL[0])[2];
