@@ -2534,8 +2534,8 @@ function moClick(ev) {
     if (d.mx === 'delgroup') { if (sure !== 'gdel:' + G.id) { sure = 'gdel:' + G.id; return drawMo(true); } sure = null; DB.mgroups = DB.mgroups.filter(x => x !== G); save(); closeWin(); mo = null; return render(); }
     if (d.mcol) { G.color = d.mcol; save(); return drawMo(true); }
     if (d.mup !== undefined || d.mdn !== undefined) { const i = +(d.mup ?? d.mdn), j = i + (d.mup !== undefined ? -1 : 1); const f = grpFilms(G).map(m => m.id); if (j < 0 || j >= f.length) return; [f[i], f[j]] = [f[j], f[i]]; G.films = f; save(); return drawMo(true); }
-    if (d.mrm) { G.films = G.films.filter(x => x !== d.mrm); save(); return drawMo(true); }
-    if (d.madd) { if (!G.films.includes(d.madd)) G.films.push(d.madd); save(); return drawMo(true); }
+    if (d.mrm) { G.films = G.films.filter(x => x !== d.mrm); if (G.src) (G.cut || (G.cut = [])).push(d.mrm); save(); return drawMo(true); }      // a list's film you take out stays out when the list updates
+    if (d.madd) { if (G.cut) G.cut = G.cut.filter(x => x !== d.madd); if (!G.films.includes(d.madd)) G.films.push(d.madd); save(); return drawMo(true); }
     if (d.mtadd !== undefined) { const x = mo.found[+d.mtadd]; if (!x) return; mTrakt(x.movie).then(mv => { const m = mAdd(mv); if (!G.films.includes(m.id)) G.films.push(m.id); save(); drawMo(true); }, e => toast(e.message)); return; }
 }
 
@@ -3424,11 +3424,12 @@ async function ldSeed() { const tm = TM.ok(), gone = ldGone(), have = new Set(LD
         got = j; }
     let n = 0; got.forEach(x => { if (!gone.has(x.k) && !have.has(x.k)) { LD.pool.push(x); have.add(x.k); n++; } }); return n; }
 // a list's details for its card: who made it, what it says, its films (kept a week)
-const ldFull = x => tkGet('ld:' + x.k, 7, async () => {
+const ldFull = x => tkGet('ld:' + x.k, 7, () => ldFetch(x));
+async function ldFetch(x) {
     if (x.k.startsWith('tmdb:')) { const r = await TM.get('/list/' + x.id); return { by: r.created_by || '', desc: r.description || '', films: (r.items || []).filter(i => !i.media_type || i.media_type === 'movie').slice(0, 150)
         .map(i => ({ t: i.title || i.original_title || '', y: +(i.release_date || '').slice(0, 4) || null, tmdb: i.id, trakt: null })) }; }
     const meta = await T.req('/lists/' + x.id, dAuth(1)).catch(() => null), items = (await T.req('/lists/' + x.id + '/items/movie?limit=150', dAuth(1))) || [];
-    return { by: meta && meta.user ? meta.user.username : '', desc: meta ? meta.description || '' : '', films: items.filter(i => i.movie && i.movie.ids).map(i => ({ t: i.movie.title, y: i.movie.year || null, trakt: i.movie.ids.trakt, tmdb: i.movie.ids.tmdb || null })) }; });
+    return { by: meta && meta.user ? meta.user.username : '', desc: meta ? meta.description || '' : '', films: items.filter(i => i.movie && i.movie.ids).map(i => ({ t: i.movie.title, y: i.movie.year || null, trakt: i.movie.ids.trakt, tmdb: i.movie.ids.tmdb || null })) }; }
 // keep the next few lists loaded: the showing one and two behind it have their details
 async function ldFill() { if (!LD || LD.filling) return; LD.filling = 1; const me = LD;
     try { let tries = 0;
@@ -3476,13 +3477,40 @@ function ldGo(how) { const x = ldCur(), c = $('ldeck') && $('ldeck').querySelect
     else ldAdd(x, h);
     save(); setTimeout(() => { LD.go = 0; ldDraw(true); ldFill(); }, 300); }
 // adding: the playlist at once with the films already yours; the rest join as Trakt finds them (one call each, kept)
-async function ldAdd(x, h) { const G = { id: uid(), kind: 'list', name: x.name, color: COLORS[DB.mgroups.length % COLORS.length], films: [], src: x.k }; DB.mgroups.push(G); h.gid = G.id; h.made = [];
-    const f = x.full.films, todo = []; f.forEach(z => { const m = ldMine(z); if (m) G.films.push(m.id); else todo.push(z); }); save();
-    toast(todo.length ? `Added "${x.name}" · finding ${todo.length} film${todo.length === 1 ? '' : 's'} on Trakt…` : `Added "${x.name}" as a playlist`, 1800);
-    let got = 0; for (const z of todo) { if (h.gone) return; if (!DB.mgroups.includes(G)) return;
-        try { const mv = z.trakt ? { ids: { trakt: z.trakt, tmdb: z.tmdb }, title: z.t, year: z.y } : await mTrakt({ ids: { trakt: null, tmdb: z.tmdb }, title: z.t });
-            if (h.gone) return; const had = !!mFind(mv), m = mAdd(mv); if (!had) h.made.push(m.id); if (!G.films.includes(m.id)) G.films.push(m.id); got++; save(); } catch (e) {} }
-    if (todo.length) toast(`"${x.name}": ${G.films.length} of ${f.length} films in`, 1600); if (screen.name === 'main') render(); }
+// a list's film as one of yours: yours already, or added (unplayed) once Trakt finds it (a TMDB film: one call, kept)
+async function ldRes(z, h) { const mine = ldMine(z); if (mine) return mine;
+    const mv = z.trakt ? { ids: { trakt: z.trakt, tmdb: z.tmdb }, title: z.t, year: z.y } : await mTrakt({ ids: { trakt: null, tmdb: z.tmdb }, title: z.t });
+    const had = !!mFind(mv), m = mAdd(mv); if (!had && h) h.made.push(m.id); return m; }
+// the list's films in the list's order, then any you added yourself in the order they were
+const ldOrder = (G, ids) => { const L = new Set(ids); G.films = ids.filter(id => G.films.includes(id)).concat(G.films.filter(id => !L.has(id))); };
+// adding: the playlist at once with the films already yours; the rest join as Trakt finds them. It keeps where it came
+// from (src), which films came from the list (from), and the films you took out (cut), so it can follow the list's changes
+async function ldAdd(x, h) { const G = { id: uid(), kind: 'list', name: x.name, color: COLORS[DB.mgroups.length % COLORS.length], films: [], src: x.k, from: [], synced: Date.now() }; DB.mgroups.push(G); h.gid = G.id; h.made = [];
+    const f = x.full.films, todo = f.filter(z => !ldMine(z)).length; f.forEach(z => { const m = ldMine(z); if (m) G.films.push(m.id); }); save();
+    toast(todo ? `Added "${x.name}" · finding ${todo} film${todo === 1 ? '' : 's'} on Trakt…` : `Added "${x.name}" as a playlist`, 1800);
+    const ids = []; for (const z of f) { if (h.gone || !DB.mgroups.includes(G)) return;
+        try { const m = await ldRes(z, h); if (h.gone) return; if (!ids.includes(m.id)) { ids.push(m.id); G.from = ids.slice(); } if (!G.films.includes(m.id)) G.films.push(m.id); save(); } catch (e) {} }      // from kept as it goes, so a list left half-added still follows
+    G.from = ids; ldOrder(G, ids); save();
+    if (todo) toast(`"${x.name}": ${G.films.length} of ${f.length} films in`, 1600); if (screen.name === 'main') render(); }
+// following a list: about once a week each added list is looked at again. Films the maker added join (unless you took them
+// out); films the maker took out leave, unless you've played them (they stay in your films either way); films you added
+// yourself stay. TMDB lists cost no Trakt calls to check; a new TMDB film costs one to find.
+async function ldSync(G) { const k = G.src, id = +k.split(':')[1]; let v;
+    try { v = await ldFetch({ k, id }); } catch (e) { return; } TKC.set('ld:' + k, { at: Date.now(), v });
+    const ids = []; for (const z of v.films) { try { const m = await ldRes(z); if (!ids.includes(m.id)) ids.push(m.id); } catch (e) {} }
+    if (!DB.mgroups.includes(G)) return;
+    const now = new Set(ids), cut = new Set(G.cut || []), before = G.films.length;
+    const gone = (G.from || []).filter(x => !now.has(x) && !(MV(x) && MV(x).w)); G.films = G.films.filter(x => !gone.includes(x));
+    const add = ids.filter(x => !G.films.includes(x) && !cut.has(x)); G.films.push(...add);
+    G.from = ids; ldOrder(G, ids); G.synced = Date.now(); save();
+    if (add.length || gone.length) { toast(`"${G.name}" updated: ${[add.length ? add.length + ' new' : '', gone.length ? gone.length + ' taken out' : ''].filter(Boolean).join(', ')}`, 2200); if (screen.name === 'main') render(); } }
+let ldSyncing = false;
+async function ldSyncAll() { if (ldSyncing) return; ldSyncing = true;
+    try { for (const G of DB.mgroups.slice()) { if (!G.src || Date.now() - (G.synced || 0) < 7 * 864e5) continue;
+            if (G.src.startsWith('tmdb:') ? !TM.ok() : !T.ok()) continue; await ldSync(G); } }
+    finally { ldSyncing = false; } }
+setTimeout(ldSyncAll, 10000);      // a while after opening, once the rest has settled
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(ldSyncAll, 3000); });
 function ldUndo() { const h = LD && LD.hist.pop(); if (!h || LD.go) return; h.gone = 1; LD.peek = false;
     if (h.how === 'pass') delete ldRej()[h.x.k];
     else { DB.mgroups = DB.mgroups.filter(G => G.id !== h.gid); const made = new Set(h.made); DB.movies = DB.movies.filter(m => !made.has(m.id) || m.w); }
