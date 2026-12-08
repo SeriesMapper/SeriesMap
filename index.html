@@ -3319,7 +3319,7 @@ function drawDots() {
     const narrow = colW < 34;
     g += Array.from({ length: M }, (_, k) => k).filter(k => !(M > 12 && narrow) || (M - 1 - k) % 3 === 0).map(k => { const mm = (m0 + k) % 12, yy = Math.floor((m0 + k) / 12);
         const t = M > 12 ? MON[mm] + ' ' + String(yy).slice(2) : narrow ? MON[mm][0] : MON[mm];      // two years: every label says its year
-        return `<text x="${Math.min(Math.max(k * colW + colW / 2, 14), W - 14).toFixed(1)}" y="${H - 11}" text-anchor="middle" font-size="${narrow ? 10 : 11.5}" font-weight="800" fill="rgba(255,255,255,.55)" font-family="Arial">${t}</text>`; }).join('');
+        const hw = M > 12 ? 20 : 8; return `<text x="${Math.min(Math.max(k * colW + colW / 2, hw), W - hw).toFixed(1)}" y="${H - 11}" text-anchor="middle" font-size="${narrow ? 10 : 11.5}" font-weight="800" fill="rgba(255,255,255,.55)" font-family="Arial">${t}</text>`; }).join('');
     svg.innerHTML = g;
 }
 function drawDView() {
