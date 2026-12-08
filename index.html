@@ -162,6 +162,7 @@
     .kind-row .gt-tab { height: 40px; }
     .mfield { position: relative; margin: 4px 0 6px; }
     .mfield .mcl { position: absolute; left: 0; top: 0; cursor: pointer; }
+    .mnode svg { width: 100%; height: 100%; display: block; }
     .mcl > svg, .mwin .big svg { display: block; width: 100%; height: 100%; overflow: visible; font-family: var(--sans); }
     .mcl svg * { pointer-events: none; }
     .mwin .body > .big { aspect-ratio: 1; width: 100%; max-width: var(--ring, 440px); }
@@ -772,7 +773,7 @@ const { drawShow, drawSeason, seasonTabs, cornerTab, bandText, drawPath } = (() 
     function drawSeason(S, si, q, cx, cy, rs, nextS, big, compact, bare) {      // bare: no ring of its own (the series' inner ring holds it)
         const ne = S.seasons[q], w = S.w[q], cnt = w.filter(Boolean).length, sAll = cnt === ne, rw = Math.max(2.2, rs * .08);
         const u = (S.u && S.u[q]) || [], tb = (S.t && S.t[q]) || [], rc = (S.rc && S.rc[q]) || [];      // rc[e]: a coming film's ring colour      // u[e]: not aired yet; tb[e]: a film with no release date yet (TBA)
-        const next = S.noNext ? -1 : w.findIndex((x, e) => !x && !u[e]), fillOf = e => sAll ? 'var(--gold)' : w[e] ? 'var(--done)' : tb[e] ? '#c4c4c4' : u[e] ? 'none' : e === next && q === nextS ? 'var(--white)' : 'var(--later)';
+        const next = S.noNext ? -1 : w.findIndex((x, e) => !x && !u[e]), fillOf = e => sAll ? 'var(--gold)' : w[e] ? 'var(--done)' : tb[e] ? '#8f8f8f' : u[e] ? 'none' : e === next && q === nextS ? 'var(--white)' : 'var(--later)';
         const ep = S.flat ? packFill(ne).pts : pack(ne); let dm = S.flat ? packFill(ne).dm : packGap(ne);
         if (!S.flat) dm = Math.min(dm, Math.max(...ep.map(p => Math.hypot(p[0], p[1]))) * 1.25 / HOLE);   // a few episodes: sized like a full ring, not as big as the gaps
         // a playlist or franchise (flat): the films grow to fill the inner ring, however many there are
@@ -2065,6 +2066,17 @@ function mField(keys, width) {      // a honeycomb, every cluster the same size
     return `<div class="mfield" style="height:${H.toFixed(0)}px">${keys.map((key, i) => { const d = mReady(key);
         return `<div class="mcl" data-mo="${key}" ${d ? '' : 'data-mfill="1"'} style="width:${(2 * r).toFixed(1)}px;height:${(2 * r).toFixed(1)}px;transform:translate(${pos[i][0].toFixed(1)}px,${pos[i][1].toFixed(1)}px)">${d ? PICS.html('mv:' + key, mSig(key), d.g, 2 * r) : svgOf(M_EMPTY.g)}</div>`; }).join('')}</div>`;
 }
+// All: every film as a simple node in a tight honeycomb, so hundreds show at once with nothing to draw:
+// gold if played, light grey if not, a light grey ring (no middle) if it isn't out yet. Tap one to open the film.
+function mNodes(films, width) {
+    if (!films.length) return '';
+    width = Math.max(200, width || 0);
+    const cols = Math.max(6, Math.round(width / 40)), GAP = 6, r = (width - GAP * (cols - 1)) / (2 * cols), step = 2 * r + GAP, rowH = step * Math.sqrt(3) / 2, pos = [];
+    for (let i = 0, row = 0; i < films.length; row++) { const sh = row % 2, n = sh ? cols - 1 : cols; for (let k = 0; k < n && i < films.length; k++, i++) pos.push([(sh ? step / 2 : 0) + k * step, row * rowH]); }
+    const H = Math.max(...pos.map(p => p[1])) + 2 * r;
+    const dot = m => !mOut(m) ? '<circle cx="50" cy="50" r="40" fill="none" stroke="#8f8f8f" stroke-width="16"/>' : `<circle cx="50" cy="50" r="48" fill="${m.w ? 'var(--gold)' : '#8f8f8f'}"/>`;
+    return `<div class="mfield mnodes" style="height:${H.toFixed(0)}px">${films.map((m, i) => `<div class="mcl mnode" data-mo="s:${m.id}" role="button" title="${esc(m.t)}${m.y ? ' (' + m.y + ')' : ''}" aria-label="${esc(m.t)}" style="width:${(2 * r).toFixed(1)}px;height:${(2 * r).toFixed(1)}px;transform:translate(${pos[i][0].toFixed(1)}px,${pos[i][1].toFixed(1)}px)"><svg viewBox="0 0 100 100">${dot(m)}</svg></div>`).join('')}</div>`;
+}
 let mFillRun = 0;
 function mFill() { const run = ++mFillRun;      // the page shows at once; the clusters are drawn a few at a time after
     const step = () => { if (run !== mFillRun) return; const todo = [...document.querySelectorAll('.mcl[data-mfill]')]; if (!todo.length) return; const t0 = performance.now();
@@ -2097,7 +2109,7 @@ function moviesPageHTML() {
     let h = '';
     if (sec === 'fr') h += part(fr.map(G => 'g:' + G.id), 'NO FRANCHISES YET — ADD NEW › FRANCHISE');
     else if (sec === 'lists') h += part(ls.map(G => 'g:' + G.id), 'NO PLAYLISTS YET — ADD NEW › PLAYLIST');
-    else h += part(films.map(m => 's:' + m.id), 'NO FILMS YET — ADD NEW › TRAKT');
+    else h += films.length ? mNodes(films, W) : '<div class="empty">NO FILMS YET — ADD NEW › TRAKT</div>';
     return h;
 }
 function moviesSoon() {      // like Television's Upcoming: poster, title, release day, and how long until
@@ -2298,6 +2310,7 @@ function filmHook(card) {
 // show it; then the window takes over (same place, so nothing moves). Back plays it the other way.
 let mGrown = null;      // { key, el, base, moved: [[el, base]], target }
 function mGrow(el, key) {
+    if (el.classList.contains('mnode')) { const d = mReady(key) || mDraw(key); if (d) el.innerHTML = `<svg viewBox="0 0 ${d.SZ} ${d.SZ}" style="width:100%;height:100%">${d.g}</svg>`; }      // a node becomes its coin as it grows
     if ((mGrown && mGrown.el.isConnected && win.classList.contains('on')) || !el) return openMo(key);
     const field = el.closest('.mfield'), head = app.querySelector(':scope > .fix-top'), foot = app.querySelector('.fix-foot');
     // the window, drawn out of sight first, says where the coin ends up
