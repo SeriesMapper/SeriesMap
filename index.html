@@ -3223,8 +3223,8 @@ function artStat() {
 let artStatT = 0;
 const artStatLive = () => { if (artStatT) return; artStatT = setTimeout(() => { artStatT = 0; const el = $('artStat'); if (el) el.innerHTML = artStat(); }, 300); };
 function dataPage() {
-    return `<div class="dv" style="--dv:#000">Collection</div><div class="note">Every series' map in one window, all the same size, no scrolling.</div>
-        <div class="brow"><div class="btn" data-x="wall">View all clusters</div><div class="btn" data-x="fwall">View all films</div></div>
+    return `<div class="dv" style="--dv:#000">Collection</div><div class="note">Every season and every film as a simple node, all in one window, no scrolling.</div>
+        <div class="brow"><div class="btn" data-x="wall">View all seasons</div><div class="btn" data-x="fwall">View all films</div></div>
         <div class="dv" style="--dv:#000">Trakt API</div>
         <div class="setc" data-x="api" role="button" style="height:60px;margin:0 0 6px"><div class="sl"><b>API status</b><i>${esc(T.rateText())}</i></div>${SET_SVG}</div>
         <div class="dv" style="--dv:#000">Artwork</div><div id="artStat">${artStat()}</div>
@@ -3335,25 +3335,30 @@ function wallLayout(n, W, H) {
     return { r, pos: pos.map(p => [p[0] + ox, p[1] + oy]) };
 }
 let wallRun = 0;
+// every season of every series as a simple node, nothing to draw: gold if complete, dark gold if caught up with more to
+// air, dark grey if not started, a light grey progress ring round dark grey if part way; a season that hasn't aired is a
+// grey ring round a lighter grey middle; one you own has no middle (a ring)
+const WG1 = '#5e5e5e', WG2 = '#a3a3a3', WG3 = '#d0d0d0';
+function seasonDot(s) {
+    const n = s.eps.length, w = s.eps.filter(e => e.w).length, air = s.eps.filter(aired).length, left = s.eps.some(e => !e.w && aired(e));
+    const own = n && s.eps.every(e => e.o), arc = (f, r, wd) => { if (f <= 0) return ''; if (f >= 1) return `<circle cx="50" cy="50" r="${r}" fill="none" stroke="${WG3}" stroke-width="${wd}"/>`;
+        const a = 2 * Math.PI * f, x = 50 + r * Math.sin(a), y = 50 - r * Math.cos(a); return `<path d="M 50 ${50 - r} A ${r} ${r} 0 ${a > Math.PI ? 1 : 0} 1 ${x.toFixed(2)} ${y.toFixed(2)}" fill="none" stroke="${WG3}" stroke-width="${wd}"/>`; };
+    if (!air) return `<circle cx="50" cy="50" r="40" fill="${WG2}" stroke="${WG1}" stroke-width="16"/>`;
+    const st = w === n ? 'done' : !left ? 'caught' : !w ? 'fresh' : 'part', c = { done: 'var(--gold)', caught: '#8f670c', fresh: WG1, part: WG1 }[st];
+    if (own) return `<circle cx="50" cy="50" r="38" fill="none" stroke="${c}" stroke-width="20"/>` + (st === 'part' ? arc(w / n, 38, 20) : '');
+    return `<circle cx="50" cy="50" r="48" fill="${c}"/>` + (st === 'part' ? arc(w / n, 41, 14) : '');
+}
 function drawWall() {
     const box = win.querySelector('.wbox'); if (!box) return;
-    const list = libList(true), W = box.clientWidth, H = box.clientHeight;
-    if (!list.length) { box.innerHTML = '<div class="empty">NOTHING HERE YET</div>'; return; }
-    const { r, pos } = wallLayout(list.length, W, H);
-    box.innerHTML = list.map((S, i) => { const c = CLCACHE.get(S.id), fresh = c && c.key === clKey(S);
-        return `<div class="wl" data-w="${S.id}" ${fresh ? '' : 'data-fill="1"'} style="width:${(2 * r).toFixed(2)}px;height:${(2 * r).toFixed(2)}px;transform:${at(pos[i][0] - r, pos[i][1] - r)}">${fresh ? PICS.html('cl:' + S.id, c.key, c.g, 2 * r) : svgOf(PLACEHOLDER)}</div>`; }).join('');
-    // the ones not drawn yet come in a few per frame, so a big collection opens at once
-    const run = ++wallRun;
-    const step = () => { if (run !== wallRun) return; const todo = [...box.querySelectorAll('.wl[data-fill]')]; if (!todo.length) return; const t0 = performance.now();
-        for (const el of todo) { const S = DB.shows.find(x => x.id === el.dataset.w); el.removeAttribute('data-fill'); if (!S) continue;
-            let c = CLCACHE.get(S.id); if (!c || c.key !== clKey(S)) { c = { key: clKey(S), g: drawShow(view(S), 0, true).g }; CLCACHE.set(S.id, c); }
-            el.innerHTML = PICS.html('cl:' + S.id, c.key, c.g, el.offsetWidth || 60); if (performance.now() - t0 > 12) break; }
-        requestAnimationFrame(step); };
-    requestAnimationFrame(step);
+    const seas = [], W = box.clientWidth, H = box.clientHeight;
+    libList(true).forEach(S => S.seasons.forEach((s, k) => { if (s.eps.length) seas.push([S, s, k]); }));
+    if (!seas.length) { box.innerHTML = '<div class="empty">NOTHING HERE YET</div>'; return; }
+    const { r, pos } = wallLayout(seas.length, W, H); wallRun++;
+    box.innerHTML = seas.map(([S, s, k], i) => `<div class="wl" data-w="${S.id}" title="${esc(S.name)} · Season ${s.n || k + 1}" style="width:${(2 * r).toFixed(2)}px;height:${(2 * r).toFixed(2)}px;transform:${at(pos[i][0] - r, pos[i][1] - r)}"><svg viewBox="0 0 100 100">${seasonDot(s)}</svg></div>`).join('');
 }
 function openWall() {
     win.className = 'win sp wall on';
-    win.innerHTML = `<div class="sh-head"><div class="bk" data-x="back">Back</div><h2>All clusters · ${DB.shows.length}</h2></div><div class="wbox"></div>`;
+    win.innerHTML = `<div class="sh-head"><div class="bk" data-x="back">Back</div><h2>All seasons · ${DB.shows.reduce((t, S) => t + S.seasons.filter(s => s.eps.length).length, 0)}</h2></div><div class="wbox"></div>`;
     win.onclick = ev => { if (ev.target.closest('[data-x=back]')) { wallRun++; closeWin(); render(); } };
     requestAnimationFrame(drawWall);
 }
