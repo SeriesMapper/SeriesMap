@@ -890,14 +890,24 @@ const T = {
     ok: () => !!DB.settings.cid,
     on: () => !!(DB.settings.cid && DB.settings.token),
     next: 0, space: 320,      // when the next call may go, and the least time between calls (ms)
-    // Trakt's limit: 1000 calls (GET) every 5 minutes, for each app; past it, it answers 429 with a Retry-After (seconds).
-    // Its X-Ratelimit header says how many are left and when they refill, when the browser is let read it; else the
-    // calls made here in the last 5 minutes are counted (kept across reloads). cool: when it said to wait till.
-    calls: (() => { try { return JSON.parse(localStorage.getItem('seriesmap.tcalls')) || []; } catch (e) { return []; } })(), rl: null, cool: 0,
-    rate() { const now = Date.now(); T.calls = T.calls.filter(t => now - t < 3e5);
-        const cool = T.cool > now ? T.cool : 0;
-        if (T.rl && T.rl.until > now) return { limit: T.rl.limit, left: T.rl.left, reset: T.rl.until, cool, real: true };
-        return { limit: 1000, left: Math.max(0, 1000 - T.calls.length), reset: T.calls.length ? T.calls[0] + 3e5 : now, cool, real: false }; },
+    // Trakt's limit: 500 calls (GET) every 5 minutes for each bucket: one for the app (calls without a sign-in), one for
+    // each signed-in user. Past it, 429 with a Retry-After (seconds); its security layer can also stop calls sooner, with
+    // no word of the limit (the browser sees only "Failed to fetch"). The X-Ratelimit header says exactly how many are
+    // left, when the browser is let read it; else the calls made here in the last 5 minutes are counted (kept across
+    // reloads and tabs), and the count at which Trakt last stopped us is taken as the real limit for the next hour.
+    calls: null, rl: {}, hit: null, cool: 0,
+    load() { if (T.calls) return; let c, h; try { c = JSON.parse(localStorage.getItem('seriesmap.tcalls')); h = JSON.parse(localStorage.getItem('seriesmap.thit')); } catch (e) {}
+        T.calls = Array.isArray(c) ? { p: c, a: [] } : c && c.p ? c : { p: [], a: [] }; T.hit = h || {}; },
+    keep() { try { localStorage.setItem('seriesmap.tcalls', JSON.stringify(T.calls)); localStorage.setItem('seriesmap.thit', JSON.stringify(T.hit)); } catch (e) {} },
+    // a call going out: counted in its bucket (read fresh first, so two tabs add up)
+    count(b) { T.calls = null; T.load(); const now = Date.now(); T.calls[b] = T.calls[b].filter(t => now - t < 3e5); T.calls[b].push(now); T.keep(); },
+    // Trakt stopped us: what's been sent this 5 minutes is the limit, for now
+    stopped(b) { const now = Date.now(); if (T.cool > now) return; T.load(); T.hit[b] = { at: now, n: T.calls[b].filter(t => now - t < 3e5).length }; T.keep(); },
+    bucket: () => T.on() ? 'a' : 'p',
+    rate(b = T.bucket()) { T.load(); const now = Date.now(), L = T.calls[b] = T.calls[b].filter(t => now - t < 3e5), cool = T.cool > now ? T.cool : 0;
+        const rl = T.rl[b]; if (rl && rl.until > now) return { limit: rl.limit, left: rl.left, reset: rl.until, cool, real: true };
+        const hit = T.hit[b], limit = hit && now - hit.at < 36e5 ? Math.max(20, Math.min(500, hit.n)) : 500;
+        return { limit, left: Math.max(0, limit - L.length), reset: L.length ? L[0] + 3e5 : now, cool, real: false }; },
     rateText() { const r = T.rate(), now = Date.now(), mm = ms => { const t = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
         if (r.cool) return 'Trakt says wait · going again in ' + mm(r.cool - now);
         if (r.left < 15) return 'Trakt limit reached · refills in ' + mm(r.reset - now);
@@ -907,18 +917,19 @@ const T = {
         if (opts.auth) { await T.fresh(); if (s.token) h.Authorization = 'Bearer ' + s.token; }
         const wait = ms => new Promise(ok => setTimeout(ok, ms));
         for (let tries = 0; ; tries++) {
-            // calls go out spaced apart (Trakt allows about 1000 every 5 minutes), so a big import doesn't hit the limit
+            // calls go out spaced apart (Trakt allows about 500 every 5 minutes), so a big import doesn't hit the limit
             const gap = T.next - Date.now(); T.next = Math.max(Date.now(), T.next) + T.space; if (gap > 0) await wait(gap);
             let r;
             // when Trakt is over its limit its reply can't be read by the browser and shows up as "Failed to fetch":
             // treat that as "slow down" too, waiting longer each time
             // a call that hangs is given up after 25 seconds and tried again like one that failed
             const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 25000);
-            if (!opts.method || opts.method === 'GET') { T.calls.push(Date.now()); T.rate(); try { localStorage.setItem('seriesmap.tcalls', JSON.stringify(T.calls)); } catch (e) {} }
+            const bk = h.Authorization ? 'a' : 'p'; if (!opts.method || opts.method === 'GET') T.count(bk);
             try { r = await fetch(T.api + path, { method: opts.method || 'GET', headers: h, body: opts.body ? JSON.stringify(opts.body) : undefined, signal: ctl.signal }); }
-            catch (e) { if (tries < 5) { const ms = Math.min(60, 4 * 2 ** tries) * 1000; T.cool = Date.now() + ms; await wait(ms); continue; } throw new Error('Trakt could not be reached'); }
+            catch (e) { if (navigator.onLine !== false) T.stopped(bk); if (tries < 5) { const ms = Math.min(60, 4 * 2 ** tries) * 1000; T.cool = Date.now() + ms; await wait(ms); continue; } throw new Error('Trakt could not be reached'); }
             finally { clearTimeout(tm); }
-            try { const x = r.headers.get('X-Ratelimit'); if (x) { const j = JSON.parse(x); if (j && j.limit) T.rl = { limit: j.limit, left: j.remaining, until: Date.parse(j.until) || Date.now() + (j.period || 300) * 1000 }; } } catch (e) {}
+            try { const x = r.headers.get('X-Ratelimit'); if (x) { const j = JSON.parse(x); if (j && j.limit) T.rl[bk] = { limit: j.limit, left: j.remaining, until: Date.parse(j.until) || Date.now() + (j.period || 300) * 1000 }; } } catch (e) {}
+            if (r.status === 429) T.stopped(bk);
             if (r.status === 429 && tries < 5) { const ms = (+r.headers.get('Retry-After') || 4 * 2 ** tries) * 1000 + 300; T.cool = Date.now() + ms; await wait(ms); continue; }
             T.cool = 0;
             if (r.status === 401 && opts.auth) { s.token = ''; save(); throw new Error('Trakt sign-in expired. Sign in again in Settings.'); }
@@ -2493,7 +2504,8 @@ function discList() { const c = DK && DK.c(); if (!c || !c.pool) return []; cons
 function discCur() { const c = DK && DK.c(), L = discList(); if (!L.length) return null;      // the card showing: a random one of the loaded
     let x = L.find(z => z.ids.trakt === c.cur); if (!x) { x = L[Math.floor(Math.random() * L.length)]; c.cur = x.ids.trakt; save(); } return x; }
 const dGenre = g => String(g).split('-').map(w => w ? w[0].toUpperCase() + w.slice(1) : w).join(' ');
-const dPpl = id => T.req('/movies/' + id + '/people').catch(() => null);
+const dAuth = () => ({ auth: T.on() });      // signed in: the deck's calls count against your own 500, not the app's shared one
+const dPpl = id => T.req('/movies/' + id + '/people', dAuth()).catch(() => null);
 const dDirs = p => ((p && p.crew && p.crew.directing) || []).filter(x => x.job === 'Director' || (x.jobs || []).includes('Director')).map(x => x.person.ids.trakt);
 const dCast = (p, n) => ((p && p.cast) || []).slice(0, n).map(x => x.person.name);
 const dItem = mv => ({ ids: mv.ids, title: mv.title, year: mv.year || null, released: mv.released || null, runtime: mv.runtime || null, rating: mv.rating || 0,
@@ -2521,14 +2533,14 @@ async function dSeed(c) { const D = DK; c.pg = c.pg || {}; c.gp = c.gp || {}; c.
             if (!x.from.includes(m.t)) { x.from.push(m.t); discWhy(x, c.sp); } out.push(x); });
         return out.filter(free); };
     try {
-        if (c.pg[id] !== -1) { const pg = c.pg[id] || 1, rel = (await T.req('/movies/' + id + '/related?extended=full&limit=10&page=' + pg) || []).map(x => x.movie || x);
+        if (c.pg[id] !== -1) { const pg = c.pg[id] || 1, rel = (await T.req('/movies/' + id + '/related?extended=full&limit=10&page=' + pg, dAuth()) || []).map(x => x.movie || x);
             const seen = c.seen || (c.seen = {}), sig = rel.map(x => x.ids && x.ids.trakt).join(','), same = pg > 1 && seen[id] === sig; seen[id] = sig;
             c.pg[id] = rel.length >= 10 && !same ? pg + 1 : -1; if (same) delete seen[id];
             if (c.sp && pg === 1) await dSpAdd(c.sp, id);
             got = same ? [] : take(rel); if (got.length) return got; }
         if (c.gp[id] === -1) return [];
-        let g = c.sg[id]; if (!g) { const mv = await T.req('/movies/' + id + '?extended=full') || {}; g = c.sg[id] = { g: (mv.genres || [])[0] || '', y: mv.year || m.y || 0 }; }
-        const gp = c.gp[id] || 1, rel = (await T.req('/movies/popular?extended=full&limit=20&page=' + gp + (g.g ? '&genres=' + g.g : '') + (g.y ? '&years=' + (g.y - 8) + '-' + (g.y + 8) : '')) || []).map(x => x.movie || x);
+        let g = c.sg[id]; if (!g) { const mv = await T.req('/movies/' + id + '?extended=full', dAuth()) || {}; g = c.sg[id] = { g: (mv.genres || [])[0] || '', y: mv.year || m.y || 0 }; }
+        const gp = c.gp[id] || 1, rel = (await T.req('/movies/popular?extended=full&limit=20&page=' + gp + (g.g ? '&genres=' + g.g : '') + (g.y ? '&years=' + (g.y - 8) + '-' + (g.y + 8) : ''), dAuth()) || []).map(x => x.movie || x);
         c.gp[id] = rel.length >= 20 && gp < 50 ? gp + 1 : -1;
         return take(rel); }
     catch (e) { c.asked.pop(); return 'err'; } }
