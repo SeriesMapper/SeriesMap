@@ -162,6 +162,7 @@
     .kind-row .gt-tab { height: 40px; }
     .mfield { position: relative; margin: 4px 0 6px; }
     .mfield .mcl { position: absolute; left: 0; top: 0; cursor: pointer; }
+    .cover { position: absolute; inset: 0; pointer-events: none; }
     .mcl > svg, .mwin .big svg { display: block; width: 100%; height: 100%; overflow: visible; font-family: var(--sans); }
     .mcl svg * { pointer-events: none; }
     .mwin .body > .big { aspect-ratio: 1; width: 100%; max-width: var(--ring, 440px); }
@@ -961,7 +962,7 @@ const T = {
         const wait = ms => new Promise(ok => setTimeout(ok, ms));
         for (let tries = 0; ; tries++) {
             // calls go out spaced apart (Trakt allows about 500 every 5 minutes), so a big import doesn't hit the limit
-            const gap = T.next - Date.now(); T.next = Math.max(Date.now(), T.next) + T.space; if (gap > 0) await wait(gap);
+            const gap = T.next - Date.now(); T.next = Math.max(Date.now(), T.next) + (opts.space || T.space); if (gap > 0) await wait(gap);
             let r;
             // when Trakt is over its limit its reply can't be read by the browser and shows up as "Failed to fetch":
             // treat that as "slow down" too, waiting longer each time
@@ -970,19 +971,27 @@ const T = {
             const bk = h.Authorization ? 'a' : 'p'; if (!opts.method || opts.method === 'GET') T.count(bk);
             const t0 = Date.now(), lg = { at: t0, m: opts.method || 'GET', p: path, b: bk, st: 0, ms: 0 };
             try { r = await fetch(T.api + path, { method: opts.method || 'GET', headers: h, body: opts.body ? JSON.stringify(opts.body) : undefined, signal: ctl.signal }); }
-            catch (e) { lg.st = 'fail'; lg.ms = Date.now() - t0; T.note(lg); if (navigator.onLine !== false) T.stopped(bk); if (tries < 5) { const ms = Math.min(60, 4 * 2 ** tries) * 1000; T.cool = Date.now() + ms; await wait(ms); continue; } throw new Error('Trakt could not be reached'); }
+            catch (e) { lg.st = 'fail'; lg.ms = Date.now() - t0; T.note(lg);
+                // only a quick refusal after 100+ calls this 5 minutes looks like Trakt's limit; a slow failure or a dropped line isn't
+                T.load(); if (navigator.onLine !== false && lg.ms < 300 && T.calls[bk].filter(t => t0 - t < 3e5).length >= 100) T.stopped(bk);
+                if (tries < (opts.retry ?? 5)) { const ms = Math.min(60, 4 * 2 ** tries) * 1000; T.cool = Date.now() + ms; await wait(ms); continue; } throw new Error('Trakt could not be reached'); }
             finally { clearTimeout(tm); }
             lg.st = r.status; lg.ms = Date.now() - t0; try { lg.rl = !!r.headers.get('X-Ratelimit'); T.hdrs = [...r.headers.keys()]; } catch (e) {} T.note(lg);
             try { const x = r.headers.get('X-Ratelimit'); if (x) { const j = JSON.parse(x); if (j && j.limit) T.rl[bk] = { limit: j.limit, left: j.remaining, until: Date.parse(j.until) || Date.now() + (j.period || 300) * 1000 }; } } catch (e) {}
             if (r.status === 429) T.stopped(bk);
-            if (r.status === 429 && tries < 5) { const ms = (+r.headers.get('Retry-After') || 4 * 2 ** tries) * 1000 + 300; T.cool = Date.now() + ms; await wait(ms); continue; }
+            if (r.status === 429 && tries < (opts.retry ?? 5)) { const ms = (+r.headers.get('Retry-After') || 4 * 2 ** tries) * 1000 + 300; T.cool = Date.now() + ms; await wait(ms); continue; }
             T.cool = 0;
             if (r.status === 401 && opts.auth) { s.token = ''; save(); throw new Error('Trakt sign-in expired. Sign in again in Settings.'); }
             if (!r.ok) throw new Error('Trakt said ' + r.status + (r.status === 403 ? ' (check the Client ID)' : ''));
             return r;
         }
     },
-    async req(path, opts = {}) { const r = await T.raw(path, opts); return r.status === 204 ? null : r.json(); },
+    // the same lookup asked for again while it's still on its way shares the one call
+    fly: new Map(),
+    req(path, opts = {}) { const get = !opts.method || opts.method === 'GET', k = get && path + '|' + !!opts.auth;
+        if (get && T.fly.has(k)) return T.fly.get(k);
+        const p = T.raw(path, opts).then(r => r.status === 204 ? null : r.json()); if (!get) return p;
+        T.fly.set(k, p); const done = () => { T.fly.delete(k); }; p.then(done, done); return p; },
     // every page of a list Trakt sends in pages (it sends only the first 100 unless asked for the rest)
     async all(path, opts = {}) {
         const out = [];
@@ -1118,8 +1127,8 @@ const VIEWS = [['cards', 'Cards'], ['simple', 'Simple'], ['compact', 'Compact'],
 // storage), each with the key it was drawn for. At launch they're read back before the first page is shown, so the
 // map appears at once; a coin is drawn again only when its show or film has changed.
 const DRAWDB = (() => { let dbp = null;
-    const open = () => dbp || (dbp = new Promise((ok, no) => { if (!self.indexedDB) return no(); const rq = indexedDB.open('seriesmap-draw', 2);
-        rq.onupgradeneeded = () => { const d = rq.result; ['cl', 'mv', 'pic'].forEach(n => { if (!d.objectStoreNames.contains(n)) d.createObjectStore(n); }); };
+    const open = () => dbp || (dbp = new Promise((ok, no) => { if (!self.indexedDB) return no(); const rq = indexedDB.open('seriesmap-draw', 3);
+        rq.onupgradeneeded = () => { const d = rq.result; ['cl', 'mv', 'pic', 'tk'].forEach(n => { if (!d.objectStoreNames.contains(n)) d.createObjectStore(n); }); };
         rq.onsuccess = () => ok(rq.result); rq.onerror = () => no(rq.error); }));
     const all = name => open().then(d => new Promise(ok => { const out = new Map(), tx = d.transaction(name), st = tx.objectStore(name), rq = st.openCursor();
         rq.onsuccess = () => { const c = rq.result; if (c) { out.set(c.key, c.value); c.continue(); } else ok(out); }; rq.onerror = () => ok(out); }));
@@ -1134,6 +1143,11 @@ class KeptMap extends Map {
     fill(m) { m.forEach((v, k) => { if (!super.has(k)) super.set(k, v); }); }
 }
 const CLCACHE = new KeptMap('cl');
+// lookups kept on the device so they're never asked twice: a film's people (90 days), related and popular pages (3 weeks),
+// a film's genre and year (half a year)
+const TKC = new KeptMap('tk');
+async function tkGet(key, days, get) { const h = TKC.get(key); if (h && Date.now() - h.at < days * 864e5) return h.v;
+    const v = await get(); TKC.set(key, { at: Date.now(), v }); return v; }
 // ===== coins as pictures =====
 // On the pages full of coins, each coin is shown as a picture of its drawing (one image instead of hundreds of
 // shapes, which a phone shows at once). The picture is made once from the drawing, kept in the database, and made
@@ -1157,8 +1171,8 @@ const PICS = (() => {
         while (queue.length) { const id = queue.shift(), w = wanted.get(id); wanted.delete(id); if (!w || url(id, w.key, w.px)) { swap(id); continue; }
             await new Promise(r => (self.requestIdleCallback || setTimeout)(r, { timeout: 200 })); await make(id, w.key, w.g, w.px); swap(id); }
         busy = false; };
-    const swap = id => document.querySelectorAll(`svg[data-pid="${CSS.escape(id)}"]`).forEach(sv => { const el = sv.parentNode; if (!el || el.classList.contains('big') || el.querySelector(':scope > .coin')) return;
-        const u = url(id, sv.dataset.pkey, +sv.dataset.ppx); if (u) el.innerHTML = picTag(id, sv.dataset.pkey, +sv.dataset.ppx, u); });
+    const swap = id => document.querySelectorAll(`svg[data-pid="${CSS.escape(id)}"]`).forEach(sv => { const el = sv.parentNode; if (sv.closest('.cover')) return; if (!el || el.classList.contains('big') || el.querySelector(':scope > .coin')) return;
+        const u = url(id, sv.dataset.pkey, +sv.dataset.ppx); if (u) coverSet(el, picTag(id, sv.dataset.pkey, +sv.dataset.ppx, u)); });
     const picTag = (id, key, px, u) => `<img class="pic" style="width:${(100 + 200 * PAD / SZ0).toFixed(2)}%;height:${(100 + 200 * PAD / SZ0).toFixed(2)}%;margin:${(-100 * PAD / SZ0).toFixed(2)}%" src="${u}" data-pid="${esc(id)}" data-pkey="${esc(key)}" data-ppx="${px}" alt="" draggable="false" decoding="sync">`;
     return {
         // the coin as a picture if there's a current one; otherwise its drawing, with a picture of it on the way
@@ -1166,13 +1180,25 @@ const PICS = (() => {
             if (u) return picTag(id, key, px, u);
             if (!wanted.has(id)) queue.push(id); wanted.set(id, { key, g, px }); setTimeout(run, 0);
             return `<svg viewBox="0 0 ${SZ0} ${SZ0}" data-pid="${esc(id)}" data-pkey="${esc(key)}" data-ppx="${px}"><circle cx="200" cy="200" r="200" fill="transparent"/>${g}</svg>`; },
+        // the saved picture of a coin, if there's one for exactly this look, else nothing (nothing is drawn or queued)
+        peek(id, key, size) { const px = Math.min(768, Math.max(192, Math.ceil(size * (devicePixelRatio || 2) / 64) * 64)), u = url(id, key, px); return u ? picTag(id, key, px, u) : null; },
         fill: m => kept.fill(m),
     };
 })();
+// put new content into a coin without a blink: a picture goes on top of what's showing and the old is taken away only
+// once the picture is decoded and on screen, so there's never a blank frame (and nothing to see if they look the same)
+function coverSet(el, html) {
+    if (!el || el._ph === html) return; el._ph = html;
+    if (!el.firstChild || !html.startsWith('<img')) { el.innerHTML = html; return; }
+    const t = document.createElement('div'); t.className = 'cover'; t.innerHTML = html; el.appendChild(t);
+    const img = t.querySelector('img'), done = () => { if (t.parentNode !== el || el._ph !== html) return;
+        [...el.childNodes].forEach(n => { if (n !== t) n.remove(); }); while (t.firstChild) el.insertBefore(t.firstChild, t); t.remove(); };
+    (img && img.decode ? img.decode() : Promise.resolve()).then(() => requestAnimationFrame(done), done);
+}
 // a coin shown as a picture becomes its live drawing (to be opened, flicked or worked in)
 const liveCl = el => { const im = el && el.querySelector(':scope > img.pic'); if (!im) return; const c = CLCACHE.get(el.dataset.open); if (c) el.innerHTML = svgOf(c.g); };
 const picCl = el => { if (!el || el.classList.contains('big') || el.querySelector(':scope > .coin')) return; const S = DB.shows.find(x => x.id === el.dataset.open), c = S && CLCACHE.get(S.id);
-    if (c && c.key === clKey(S)) el.innerHTML = PICS.html('cl:' + S.id, c.key, c.g, el.offsetWidth || 120); };
+    if (c && c.key === clKey(S)) coverSet(el, PICS.html('cl:' + S.id, c.key, c.g, el.offsetWidth || 120)); };
 // Tap a series and the rest fly off the screen, straight out away from it (all spreading from the same point, so
 // none ever crosses another), then it glides to the middle of the window and springs up as big as fits, and the page
 // stops scrolling. Tap it again (not on a season) and it shrinks back to its place and the rest fly back in.
@@ -1202,7 +1228,7 @@ function clusterField(list, width) {
     // on screen first, then the ones you scroll to (fillClusters), so the page never stalls on hundreds of maps at once.
     return `<div class="field" style="width:${width}px;height:${H.toFixed(0)}px">` + list.map((S, i) => {
         const c = CLCACHE.get(S.id), fresh = c && c.key === clKey(S), p = pos[i];
-        return `<div class="cl ${S.id === big ? 'big' : ''}" data-open="${S.id}" data-tile="${S.id}" ${fresh ? '' : 'data-fill="1"'} style="width:${(2 * p[2]).toFixed(1)}px;height:${(2 * p[2]).toFixed(1)}px;transform:${at(p[0] - p[2], p[1] - p[2])}">${!fresh ? svgOf(PLACEHOLDER) : S.id === big ? svgOf(c.g) : PICS.html('cl:' + S.id, c.key, c.g, 2 * p[2])}</div>`; }).join('') + '</div>';
+        return `<div class="cl ${S.id === big ? 'big' : ''}" data-open="${S.id}" data-tile="${S.id}" ${fresh ? '' : 'data-fill="1"'} style="width:${(2 * p[2]).toFixed(1)}px;height:${(2 * p[2]).toFixed(1)}px;transform:${at(p[0] - p[2], p[1] - p[2])}">${!fresh ? (S.id !== big && PICS.peek('cl:' + S.id, clKey(S), 2 * p[2])) || svgOf(PLACEHOLDER) : S.id === big ? svgOf(c.g) : PICS.html('cl:' + S.id, c.key, c.g, 2 * p[2])}</div>`; }).join('') + '</div>';
 }
 // the field is built once and kept: going to the zoom and back, ticking, searching back to the same list just puts
 // the same one back and redraws only the series that changed
@@ -1541,7 +1567,7 @@ function fillClusters() {
         const pick = todo.filter(near), list = (pick.length ? pick : todo).slice(0, 4), t0 = performance.now();
         for (const el of list) { const S = DB.shows.find(x => x.id === el.dataset.open); el.removeAttribute('data-fill'); if (!S) continue;
             let c = CLCACHE.get(S.id); if (!c || c.key !== clKey(S)) { const d = drawShow(view(S), 0, true); c = { key: clKey(S), g: d.g }; CLCACHE.set(S.id, c); }
-            el.innerHTML = el.classList.contains('big') ? svgOf(c.g) : PICS.html('cl:' + S.id, c.key, c.g, el.offsetWidth || 120); FIELD.keys.set(S.id, c.key); if (performance.now() - t0 > 12) break; }
+            if (el.classList.contains('big')) el.innerHTML = svgOf(c.g); else coverSet(el, PICS.html('cl:' + S.id, c.key, c.g, el.offsetWidth || 120)); FIELD.keys.set(S.id, c.key); if (performance.now() - t0 > 12) break; }
         requestAnimationFrame(step); };
     requestAnimationFrame(step);
 }
@@ -1564,9 +1590,17 @@ function libList(every) {      // every: all series in the chosen sort, no filte
 const doneCut = list => LIB().sort === 'recent' && LIB().filter !== 'done' ? list.findIndex(S => stateOf(S) === 'done') : -1;
 const app = $('app');
 function go(s) { if (big) { big = null; geo = null; lockScroll(false); drawNextBox(); } screen = s; zoom = null; sure = null; acting = null; if (s.name === 'series') openS = new Set(); window.scrollTo(0, 0); render(); }
+let firstShown = false;
+// the very first time the coins come up, they wait (a moment at most) until their saved pictures are decoded, and then
+// all show at once, so nothing pops in coin by coin
+function holdFirst() { if (firstShown) return; firstShown = true;
+    const boxes = [...app.querySelectorAll('.field, .mfield')], imgs = boxes.flatMap(b => [...b.querySelectorAll('img.pic')]).filter(i => !i.complete);
+    if (!imgs.length) return; boxes.forEach(b => { b.style.visibility = 'hidden'; });
+    Promise.race([Promise.all(imgs.map(i => (i.decode ? i.decode() : Promise.resolve()).catch(() => 0))), new Promise(r => setTimeout(r, 400))])
+        .then(() => requestAnimationFrame(() => boxes.forEach(b => { b.style.visibility = ''; }))); }
 function render() {
     autoWL();      // the Watchlist keeps up with what's been played
-    if (screen.name === 'main') return renderMain();
+    if (screen.name === 'main') { const r = renderMain(); holdFirst(); return r; }
     const S = DB.shows.find(x => x.id === screen.id); if (!S) return go({ name: 'main', tab: 'main' });
     screen.build ? renderBuild(S) : renderView(S);
 }
@@ -1851,8 +1885,8 @@ const mDay = rel => new Date(rel + 'T12:00').toLocaleDateString(undefined, { mon
 // a Trakt movie into the library (or the one already there, brought up to date)
 function mAdd(mv, w, wa) {
     let m = DB.movies.find(x => x.trakt === mv.ids.trakt);
-    if (!m) { m = { id: uid(), trakt: mv.ids.trakt, slug: mv.ids.slug, t: mv.title, y: mv.year || null, rel: mv.released || null, rt: mv.runtime || null, w: 0, added: Date.now() }; DB.movies.push(m); }
-    else { if (mv.released) m.rel = mv.released; if (mv.runtime) m.rt = mv.runtime; if (mv.title) m.t = mv.title; }
+    if (!m) { m = { id: uid(), trakt: mv.ids.trakt, slug: mv.ids.slug, tmdb: mv.ids.tmdb || null, t: mv.title, y: mv.year || null, rel: mv.released || null, rt: mv.runtime || null, w: 0, added: Date.now() }; DB.movies.push(m); }
+    else { if (mv.ids.tmdb && !m.tmdb) m.tmdb = mv.ids.tmdb; if (mv.released) m.rel = mv.released; if (mv.runtime) m.rt = mv.runtime; if (mv.title) m.t = mv.title; }
     if (w && mOut(m)) { m.w = 1; if (wa) m.wa = wa; }      // not out yet: can't be played
     return m;
 }
@@ -2093,12 +2127,12 @@ function mField(keys, width) {      // a honeycomb, every cluster the same size
     const H = Math.max(...pos.map(p => p[1])) + 2 * r;
     if (keys.length < cols) { const dx = (width - (keys.length * step - GAP)) / 2; pos.forEach(p => p[0] += dx); }      // fewer than a row: centred
     return `<div class="mfield" style="height:${H.toFixed(0)}px">${keys.map((key, i) => { const d = mReady(key);
-        return `<div class="mcl" data-mo="${key}" ${d ? '' : 'data-mfill="1"'} style="width:${(2 * r).toFixed(1)}px;height:${(2 * r).toFixed(1)}px;transform:translate(${pos[i][0].toFixed(1)}px,${pos[i][1].toFixed(1)}px)">${d ? PICS.html('mv:' + key, mSig(key), d.g, 2 * r) : svgOf(M_EMPTY.g)}</div>`; }).join('')}</div>`;
+        return `<div class="mcl" data-mo="${key}" ${d ? '' : 'data-mfill="1"'} style="width:${(2 * r).toFixed(1)}px;height:${(2 * r).toFixed(1)}px;transform:translate(${pos[i][0].toFixed(1)}px,${pos[i][1].toFixed(1)}px)">${d ? PICS.html('mv:' + key, mSig(key), d.g, 2 * r) : PICS.peek('mv:' + key, mSig(key), 2 * r) || svgOf(M_EMPTY.g)}</div>`; }).join('')}</div>`;
 }
 let mFillRun = 0;
 function mFill() { const run = ++mFillRun;      // the page shows at once; the clusters are drawn a few at a time after
     const step = () => { if (run !== mFillRun) return; const todo = [...document.querySelectorAll('.mcl[data-mfill]')]; if (!todo.length) return; const t0 = performance.now();
-        for (const el of todo) { const key = el.dataset.mo, d = mDraw(key); el.removeAttribute('data-mfill'); if (!d) continue; const sg = mSig(key); MDRAWN.set(key, { sig: sg, d }); el.innerHTML = PICS.html('mv:' + key, sg, d.g, el.offsetWidth || 120); if (performance.now() - t0 > 12) break; }
+        for (const el of todo) { const key = el.dataset.mo, d = mDraw(key); el.removeAttribute('data-mfill'); if (!d) continue; const sg = mSig(key); MDRAWN.set(key, { sig: sg, d }); coverSet(el, PICS.html('mv:' + key, sg, d.g, el.offsetWidth || 120)); if (performance.now() - t0 > 12) break; }
         setTimeout(step, 0); };
     setTimeout(step, 30); }
 let mPageW = 0, mResizeT = 0;
@@ -2362,7 +2396,7 @@ function mShrink() {      // back from the window: the coin shrinks home, the ot
     if (head) head.classList.remove('away'); if (foot) foot.classList.remove('away');
     setTimeout(() => { g.el.style.zIndex = ''; g.el.style.transition = ''; g.moved.forEach(([c]) => c.style.transition = '');
         if (changed) { const y = scrollY; MPAGE.clear?.(); render(); return scrollTo(0, y); }      // redrawn, but kept where it was
-        const d = mReady(g.key); if (d) g.el.innerHTML = PICS.html('mv:' + g.key, mSig(g.key), d.g, g.el.offsetWidth || 120); }, 360);
+        const d = mReady(g.key); if (d) coverSet(g.el, PICS.html('mv:' + g.key, mSig(g.key), d.g, g.el.offsetWidth || 120)); }, 360);
 }
 // a coin opened in its window is the very drawing shown among the others, only bigger (as a series' is), so it doesn't change as it grows
 const bigSvg = d => `<svg viewBox="0 0 ${d.SZ} ${d.SZ}">${d.g}</svg>`;
@@ -2559,17 +2593,31 @@ function discList() { const c = DK && DK.c(); if (!c || !c.pool) return []; cons
 function discCur() { const c = DK && DK.c(), L = discList(); if (!L.length) return null;      // the card showing: a random one of the loaded
     let x = L.find(z => z.ids.trakt === c.cur); if (!x) { x = L[Math.floor(Math.random() * L.length)]; c.cur = x.ids.trakt; save(); } return x; }
 const dGenre = g => String(g).split('-').map(w => w ? w[0].toUpperCase() + w.slice(1) : w).join(' ');
-const dAuth = () => ({ auth: T.on() });      // signed in: the deck's calls count against your own 500, not the app's shared one
-const dPpl = id => T.req('/movies/' + id + '/people', dAuth()).catch(() => null);
-const dDirs = p => ((p && p.crew && p.crew.directing) || []).filter(x => x.job === 'Director' || (x.jobs || []).includes('Director')).map(x => x.person.ids.trakt);
+// signed in: the deck's calls count against your own 500, not the app's shared one; spaced wider than other calls
+const dAuth = retry => ({ auth: T.on(), space: 600, retry });
+// TMDB (with your own key, in Settings): a film's people from there instead, so they cost no Trakt calls
+const TM = { key: () => (DB.settings.tmk || '').trim(), ok: () => !!TM.key(), next: 0, n: [],
+    async get(path) { const k = TM.key(), v4 = k.length > 60, gap = TM.next - Date.now(); TM.next = Math.max(Date.now(), TM.next) + 260; if (gap > 0) await new Promise(ok => setTimeout(ok, gap));
+        const now = Date.now(); TM.n = TM.n.filter(t => now - t < 3e5); TM.n.push(now);
+        const r = await fetch('https://api.themoviedb.org/3' + path + (v4 ? '' : (path.includes('?') ? '&' : '?') + 'api_key=' + encodeURIComponent(k)), { headers: v4 ? { Authorization: 'Bearer ' + k } : {} });
+        if (!r.ok) throw new Error('TMDB said ' + r.status); return r.json(); } };
+const dSlim = mv => ({ ids: mv.ids, title: mv.title, year: mv.year, released: mv.released, runtime: mv.runtime, rating: mv.rating, genres: mv.genres, overview: mv.overview });
+// a film's directors and top 8 cast, by name: kept, TMDB when there's a key and its TMDB id, else Trakt (tried once, not 5 times)
+async function dPpl(id, tmdb) { const k = 'p:' + id, h = TKC.get(k); if (h && Date.now() - h.at < 90 * 864e5) return h.v;
+    let p = null;
+    if (TM.ok() && tmdb) try { const j = await TM.get('/movie/' + tmdb + '/credits');
+        p = { d: (j.crew || []).filter(x => x.job === 'Director').map(x => x.name), c: (j.cast || []).sort((a, b) => a.order - b.order).slice(0, 8).map(x => x.name) }; } catch (e) {}
+    if (!p) { const j = await T.req('/movies/' + id + '/people', dAuth(1)).catch(() => null); if (j) p = { d: dDirs(j), c: dCast(j, 8) }; }
+    if (p) TKC.set(k, { at: Date.now(), v: p }); return p; }
+const dDirs = p => ((p && p.crew && p.crew.directing) || []).filter(x => x.job === 'Director' || (x.jobs || []).includes('Director')).map(x => x.person.name);
 const dCast = (p, n) => ((p && p.cast) || []).slice(0, n).map(x => x.person.name);
 const dItem = mv => ({ ids: mv.ids, title: mv.title, year: mv.year || null, released: mv.released || null, runtime: mv.runtime || null, rating: mv.rating || 0,
     genres: (mv.genres || []).slice(0, 3).map(dGenre), overview: mv.overview || '', from: [], cast: null, tilt: +(Math.random() * 6 - 3).toFixed(1) });
 // a film's people: its top cast for the card, and its directors and wider cast for the lift
-async function dPeople(x, sp) { const p = await dPpl(x.ids.trakt); x.cast = dCast(p, 3); x.pd = dDirs(p); x.pa = dCast(p, 8); discWhy(x, sp); }
+async function dPeople(x, sp) { const p = await dPpl(x.ids.trakt, x.ids.tmdb); x.cast = p ? p.c.slice(0, 3) : []; x.pd = p ? p.d : []; x.pa = p ? p.c : []; discWhy(x, sp); }
 // one of your films' directors and casts, into the shared lists the lift is measured against
-async function dSpAdd(sp, id) { const m = DB.movies.find(z => z.trakt === id); if (!m) return; const p = await dPpl(id);
-    dDirs(p).forEach(d => sp.d[d] || (sp.d[d] = m.t)); dCast(p, 6).forEach(a => (sp.a[a] || (sp.a[a] = [])).includes(m.t) || sp.a[a].push(m.t)); }
+async function dSpAdd(sp, id) { const m = DB.movies.find(z => z.trakt === id); if (!m) return; const p = await dPpl(id, m.tmdb); if (!p) return;
+    p.d.forEach(d => sp.d[d] || (sp.d[d] = m.t)); p.c.slice(0, 6).forEach(a => (sp.a[a] || (sp.a[a] = [])).includes(m.t) || sp.a[a].push(m.t)); }
 // the films like a random film of yours (one not used yet this round; once all have been, a new round): those already in the
 // pool when some are still free; else the next page of its related films from Trakt; and once those run out (or Trakt
 // repeats a page), the next page of Trakt's popular films in its genre from within 8 years of it, which goes on much further.
@@ -2588,15 +2636,16 @@ async function dSeed(c) { const D = DK; c.pg = c.pg || {}; c.gp = c.gp || {}; c.
             if (!x.from.includes(m.t)) { x.from.push(m.t); discWhy(x, c.sp); } out.push(x); });
         return out.filter(free); };
     try {
-        if (c.pg[id] !== -1) { const pg = c.pg[id] || 1, rel = (await T.req('/movies/' + id + '/related?extended=full&limit=10&page=' + pg, dAuth()) || []).map(x => x.movie || x);
+        if (c.pg[id] !== -1) { const pg = c.pg[id] || 1, rel = await tkGet('r:' + id + ':' + pg, 21, async () => ((await T.req('/movies/' + id + '/related?extended=full&limit=10&page=' + pg, dAuth())) || []).map(x => dSlim(x.movie || x)));
             const seen = c.seen || (c.seen = {}), sig = rel.map(x => x.ids && x.ids.trakt).join(','), same = pg > 1 && seen[id] === sig; seen[id] = sig;
             c.pg[id] = rel.length >= 10 && !same ? pg + 1 : -1; if (same) delete seen[id];
             if (c.sp && pg === 1) await dSpAdd(c.sp, id);
             got = same ? [] : take(rel); if (got.length) return got; }
         if (c.gp[id] === -1) return [];
-        let g = c.sg[id]; if (!g) { const mv = await T.req('/movies/' + id + '?extended=full', dAuth()) || {}; g = c.sg[id] = { g: (mv.genres || [])[0] || '', y: mv.year || m.y || 0 }; }
-        const gp = c.gp[id] || 1, rel = (await T.req('/movies/popular?extended=full&limit=20&page=' + gp + (g.g ? '&genres=' + g.g : '') + (g.y ? '&years=' + (g.y - 8) + '-' + (g.y + 8) : ''), dAuth()) || []).map(x => x.movie || x);
-        c.gp[id] = rel.length >= 20 && gp < 50 ? gp + 1 : -1;
+        let g = c.sg[id]; if (!g) { const mv = await tkGet('m:' + id, 180, async () => { const j = (await T.req('/movies/' + id + '?extended=full', dAuth())) || {}; return { genres: j.genres, year: j.year }; }); g = c.sg[id] = { g: (mv.genres || [])[0] || '', y: mv.year || m.y || 0 }; }
+        const gp = c.gp[id] || 1, q = (g.g ? '&genres=' + g.g : '') + (g.y ? '&years=' + (g.y - 8) + '-' + (g.y + 8) : '');      // 100 a call, shared by films of the same genre and years
+        const rel = await tkGet('g:' + q + ':' + gp, 21, async () => ((await T.req('/movies/popular?extended=full&limit=100&page=' + gp + q, dAuth())) || []).map(x => dSlim(x.movie || x)));
+        c.gp[id] = rel.length >= 100 && gp < 10 ? gp + 1 : -1;
         return take(rel); }
     catch (e) { c.asked.pop(); return 'err'; } }
 // bring the loaded films up to 10, one at a time: each from a random film of yours, the best of its related films by the rank
@@ -2617,7 +2666,7 @@ async function dFill(c) { const D = DK; if (!D || D.filling) return; D.filling =
             errs = 0; const free = x => dFree(x, dHave(), dRej()) && !c.list.includes(x), cand = got.filter(free);
             if (!cand.length) { dry++; continue; } dry = 0;
             const rank = () => { cand.forEach(x => { x.r = x.s + Math.random() * .6; }); cand.sort((a, b) => b.r - a.r); };
-            rank(); if (c.sp) { for (const x of cand.slice(0, 3)) if (!x.cast) await dPeople(x, c.sp); rank(); }
+            rank(); if (c.sp && !cand[0].cast) { await dPeople(cand[0], c.sp); rank(); }      // only the top one is checked
             const x = cand.find(free); if (!x || D.c() !== c) continue;
             delete x.r; c.list.push(x); c.pool = c.pool.filter(z => z !== x); save();
             if (live() && !$('ddeck').querySelector('.card')) discDraw(true); } }      // the first film shows as soon as it's found
@@ -2629,10 +2678,10 @@ function discWhy(x, sp) { let dir, act;
     if (dir) x.why.push('Same director as ' + dir);
     if (act) x.why.push(act[1].length > 1 ? act[0] + ' also in ' + act[1].length : act[0] + ' from ' + act[1][0]);
     x.s = x.from.length + (dir ? 2 : 0) + (act ? .5 * act[1].length : 0) + (x.rating || 0) / 20; }
-// while the deck is open: the showing film's cast, then your films' directors and casts, then the other loaded films' people
+// while the deck is open: the showing film's cast, then your films' directors and casts
 async function discEnrich() { const D = DK; if (!D) return; const c = D.c(); if (D.den || !c) return; D.den = 1;
     const live = () => D.c() === c && D.live();
-    try { for (;;) { if (!live()) break; const cur = discCur(), x = cur && !cur.cast ? cur : c.sp ? discList().find(z => !z.cast) : null;
+    try { for (;;) { if (!live()) break; const cur = discCur(), x = cur && !cur.cast ? cur : null;      // just the showing film; the others are looked up when they show
         if (!x) { if (c.sp || !cur) break;
             const sp = { d: {}, a: {} }, ids = c.asked.slice(-12); for (const i of ids) await dSpAdd(sp, i);      // the last dozen used (Discover's can run to hundreds); later ones add themselves
             c.sp = sp; c.list.concat(c.pool).forEach(z => discWhy(z, sp)); save(); if (live()) discPatch(); continue; }
@@ -2640,7 +2689,7 @@ async function discEnrich() { const D = DK; if (!D) return; const c = D.c(); if 
     finally { D.den = 0; } }
 function discPatch() { const x = discCur(), el = $('ddeck') && $('ddeck').querySelector('.card .info'); if (x && el) el.innerHTML = discInfo(x); }
 function discStart(force) { if (!T.ok() || !DK) return; DK.msg = '';
-    let c = DK.c();
+    let c = DK.c(); if (c && c.sp && Object.keys(c.sp.d).some(k => /^\d+$/.test(k))) c.sp = null;
     if (force || !c || !c.pool || Date.now() - c.at > 7 * 864e5) {
         if (!DK.seeds().length) { DK.msg = DK.empty; return discDraw(); }
         c = DK.set({ at: Date.now(), asked: [], pool: [], list: [], cur: null, sp: null }); DK.dh = []; save(); }
@@ -3407,6 +3456,9 @@ function apiDraw() {
             ${P.rl ? `<div class="api-n">Bucket <b>${esc(P.rl.name || '')}</b>: <b>${P.rl.remaining}</b> of ${P.rl.limit} left, refills ${P.rl.until ? new Date(P.rl.until).toLocaleTimeString() : 'soon'} (every ${P.rl.period}s)</div>` : '<div class="api-n">No X-Ratelimit header readable on this answer.</div>'}
             ${P.user ? `<div class="api-n">Signed in as <b>${esc(P.user.name)}</b>${P.user.vip ? ' · VIP' : ''}${P.user.priv ? ' · private profile' : ''}${P.user.joined ? ' · joined ' + new Date(P.user.joined).toLocaleDateString() : ''}</div>` : ''}
             <div class="api-s">Headers the browser can read: ${P.hdrs.map(esc).join(', ') || 'none'}</div>`}</div>` : ''}
+        <div class="dv">Saved lookups</div>
+        <div class="api-b"><div class="api-n"><b>${TKC.size}</b> kept on this device (cast and crew, related and popular lists), so they aren't asked for again</div>
+            <div class="api-n">TMDB ${TM.ok() ? `key set · ${TM.n.filter(t => now - t < 3e5).length} TMDB calls in the last 5 min (cast and crew come from there)` : '<b>no key</b> · cast and crew use Trakt calls (add a TMDB key in Settings)'}</div></div>
         <div class="dv">Last 24 hours</div>
         <div class="api-b"><div class="api-n"><b>${day.length}</b> calls · ${five.length} in the last 5 min · average ${avg} ms · ${fails.length} failed or refused</div>
             ${Object.entries(kinds).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<div class="api-k"><span>${esc(k)}</span><b>${n}</b></div>`).join('') || '<div class="api-s">No calls yet.</div>'}</div>
@@ -3617,7 +3669,11 @@ function settingsPage() {
         <div class="note">2. Save the app, then paste its Client ID below. It stays on this device only.</div>
         <div class="lbl">Client ID</div><input class="fld mono" id="cid" value="${esc(s.cid || '')}" autocomplete="off">
         <div class="brow"><div class="btn" data-x="savek">Save</div>${s.token ? '<div class="btn red" data-x="signout">Sign out</div>' : '<div class="btn olive" data-x="signin">Sign in</div>'}</div>
-        ${s.token ? `<div class="note">Signed in${s.user ? ' as <b>' + esc(s.user) + '</b>' : ''}. Ticks you make here are sent to Trakt.</div>` : ''}`;
+        ${s.token ? `<div class="note">Signed in${s.user ? ' as <b>' + esc(s.user) + '</b>' : ''}. Ticks you make here are sent to Trakt.</div>` : ''}
+        <div class="dv" style="--dv:#000;margin-top:18px">TMDB</div>
+        <div class="note">Optional. With your own TMDB API key, the cast and directors on suggestions come from TMDB, so they don't use up Trakt calls. Paste the API Key (or the longer Read Access Token). It stays on this device only.</div>
+        <div class="lbl">TMDB API key</div><input class="fld mono" id="tmk" value="${esc(s.tmk || '')}" autocomplete="off">
+        <div class="brow"><div class="btn" data-x="savetm">Save and test</div></div>`;
 }
 function wireSettings() {
     const s = DB.settings, on = (x, f) => { const b = app.querySelector(`[data-x=${x}]`); if (b) b.onclick = f; };
@@ -3625,6 +3681,8 @@ function wireSettings() {
     $('cid').onchange = keep;
     app.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => navigator.clipboard.writeText(b.dataset.copy).then(() => toast('Copied'), () => toast('Could not copy')));
     on('savek', () => { keep(); });
+    on('savetm', () => { s.tmk = $('tmk').value.trim(); save(); if (!s.tmk) return toast('TMDB key removed');
+        TM.get('/movie/550').then(() => toast('TMDB key works'), e => toast(/401/.test(e.message) ? 'TMDB refused that key' : 'Could not reach TMDB')); });
     on('signout', () => { s.token = s.refresh = s.user = ''; s.expires = 0; save(); render(); });
     on('signin', () => { keep(); if (!s.cid) return toast('Add the Client ID first'); T.signIn().catch(e => toast(e.message)); });
 }
@@ -3645,7 +3703,8 @@ addEventListener('resize', () => { clearTimeout(rzT); rzT = setTimeout(() => {  
     if (win.classList.contains('mwin') && mo) drawMo(true); else if (!win.classList.contains('on')) render(); }, 150); });
 DB.shows.forEach(warmArt);     // art for every series, loading and decoding before it's needed
 // the kept drawings are read back first (never waiting more than a moment), then the page is shown
-const DRAWLOAD = Promise.all([DRAWDB.all('cl'), DRAWDB.all('mv'), DRAWDB.all('pic')]).then(([cl, mv, pic]) => { PICS.fill(pic);
+const DRAWLOAD = Promise.all([DRAWDB.all('cl'), DRAWDB.all('mv'), DRAWDB.all('pic'), DRAWDB.all('tk').catch(() => new Map())]).then(([cl, mv, pic, tk]) => { PICS.fill(pic);
+    const old = []; tk.forEach((v, k) => { if (!v || Date.now() - v.at > 180 * 864e5) old.push(k); else if (!TKC.has(k)) Map.prototype.set.call(TKC, k, v); }); if (old.length) DRAWDB.put('tk', [], old);
     const ids = new Set(DB.shows.map(S => S.id)); cl.forEach((v, k) => { if (!ids.has(k)) cl.delete(k); }); CLCACHE.fill(cl); MDRAWN.fill(mv); return true; }).catch(() => false);
 let firstDone = false; const first = () => { if (firstDone) return; firstDone = true; render(); };
 Promise.race([DRAWLOAD, new Promise(r => setTimeout(r, 700))]).then(first);
