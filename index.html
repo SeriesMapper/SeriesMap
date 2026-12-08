@@ -581,7 +581,7 @@ const sName = (s, q) => s.title || 'Season ' + (s.n || q + 1);
 const view = S => { const ss = S.seasons.filter(s => s.eps.length); return { name: S.name, seasons: ss.map(s => s.eps.length), w: ss.map(s => s.eps.map(e => !!e.w)), u: ss.map(s => s.eps.map(e => !aired(e))), o: ss.map(s => s.eps.map(e => !!e.o)), idx: ss.map(s => S.seasons.indexOf(s)) }; };
 
 // ===== THE MAP (rings, paths and sizes, from the series map demo) =====
-const { drawShow, drawSeason, seasonTabs, cornerTab, bandText, drawPath } = (() => {
+const { drawShow, drawSeason, seasonTabs, cornerTab, bandText, drawPath, rings } = (() => {
     function PAT(n, hole) {
         if (n === 1) return [[0, hole ? 2 : 0]];
         if (n <= 8) { const r = Math.max(hole ? 2.1 : 1.25, n * 1.12 / TAU); return Array.from({ length: n }, (_, k) => [r * Math.cos(UP + k * TAU / n), r * Math.sin(UP + k * TAU / n)]); }
@@ -916,7 +916,7 @@ const { drawShow, drawSeason, seasonTabs, cornerTab, bandText, drawPath } = (() 
             g += `<g transform="translate(${(x - rs).toFixed(2)} ${(y - rs).toFixed(2)}) scale(${k.toFixed(4)})">${nd.g}</g><circle class="pn" data-pi="${q}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${rs.toFixed(1)}" fill="transparent"/>`; });
         return raw ? { g: g + top, SZ } : `<svg viewBox="0 0 ${SZ} ${SZ}">${g}${top}</svg>`;
     }
-    return { drawShow, drawSeason, seasonTabs, cornerTab, bandText, drawPath };
+    return { drawShow, drawSeason, seasonTabs, cornerTab, bandText, drawPath, rings };
 })();
 
 // ===== TRAKT =====
@@ -3349,6 +3349,7 @@ function dataPage() {
         <div class="brow"><div class="btn" data-x="wall">View all seasons</div><div class="btn" data-x="ewall">View all episodes</div><div class="btn" data-x="fwall">View all films</div></div>
         <div class="dv" style="--dv:#000">Views</div><div class="note">How your watching has flowed over time, and what's become of every series you've added.</div>
         <div class="brow"><div class="btn" data-x="stream">Watching stream</div><div class="btn" data-x="flow">What happens to shows</div></div>
+        <div class="brow"><div class="btn" data-x="months">Months as rings</div></div>
         <div class="dv" style="--dv:#000">Trakt & TMDB</div>
         <div class="setc" data-x="api" role="button" style="height:60px;margin:0 0 6px"><div class="sl"><b>API status</b><i>${esc(T.rateText())}${TM.ok() ? ' · TMDB on' : ''}</i></div>${SET_SVG}</div>
         <div class="dv" style="--dv:#000">Artwork</div><div id="artStat">${artStat()}</div>
@@ -3381,6 +3382,7 @@ function wireData() {
     on('ewall', openEpWall);
     on('stream', () => openDView('stream'));
     on('flow', () => openDView('flow'));
+    on('months', () => openDView('months'));
     on('fwall', openFilmWall);
     on('api', openApi);
 }
@@ -3389,12 +3391,14 @@ function wireData() {
 // round a centre line so it flows; built from each episode's watch date. Flow: every series you've added, split into
 // started or not, then where the started ones are now (complete, caught up, watching lately, or stalled two months+).
 let dvKind = 'stream', dvSpan = '1y', dvPick = null;
-addEventListener('resize', () => { if (win.classList.contains('dview') && win.classList.contains('on') && dvKind === 'stream') { clearTimeout(drawDots.t); drawDots.t = setTimeout(drawDots, 150); } });
+addEventListener('resize', () => { if (win.classList.contains('dview') && win.classList.contains('on') && (dvKind === 'stream' || dvKind === 'months')) { clearTimeout(drawDots.t); drawDots.t = setTimeout(dvKind === 'months' ? drawMonths : drawDots, 150); } });
 function openDView(k) { dvKind = k; dvPick = null; win.className = 'win sp dview on';
     win.onclick = ev => { const b = ev.target.closest('[data-dv]'); if (!b) return; const x = b.dataset.dv;
         if (x === 'back') { closeWin(); render(); return; }
         if (x.startsWith('span:')) { dvSpan = x.slice(5); dvPick = null; return drawDView(); }
         if (x.startsWith('dspan:')) { dotSpan = +x.slice(6); dvPick = null; return drawDView(); }
+        if (x.startsWith('mk:')) { monKind = x.slice(3); monPick = null; return drawMonths(); }
+        if (x.startsWith('mi:')) { const v = +x.slice(3); monPick = monPick === v ? null : v; return drawMonths(); }
         if (x.startsWith('pick:')) { const v = x.slice(5); dvPick = dvPick === v ? null : v; return drawDView(); } };
     drawDView(); }
 const DV_MONTHS = { '1y': 12, '2y': 24, '5y': 60 };
@@ -3434,11 +3438,51 @@ function drawDots() {
         const hw = M > 12 ? 20 : 8; return `<text x="${Math.min(Math.max(k * colW + colW / 2, hw), W - hw).toFixed(1)}" y="${H - 11}" text-anchor="middle" font-size="${narrow ? 10 : 11.5}" font-weight="800" fill="rgba(255,255,255,.55)" font-family="Arial">${t}</text>`; }).join('');
     svg.innerHTML = g;
 }
+// MONTHS AS RINGS: the last 12 months, each a ring like a playlist's, with a node inside for every film (or episode)
+// played that month, oldest first round the path. The busiest month sets the node size, and every month uses it, so
+// a fuller ring is plainly a busier month. Owned ones are hollow, as elsewhere. Tap a node for what it was.
+let monKind = 'films', monPick = null;
+function drawMonths() {
+    const now = new Date(), m0 = now.getFullYear() * 12 + now.getMonth() - 11, mon = Array.from({ length: 12 }, () => []); let noDate = 0;
+    const put = (a, x) => { const d = new Date(a), k = d.getFullYear() * 12 + d.getMonth() - m0; if (k >= 0 && k < 12) mon[k].push(x); };
+    if (monKind === 'films') DB.movies.forEach(m => { if (!m.w) return; const a = realAt(m.wa); if (!a) { noDate++; return; } put(a, { at: a, t: m.t + (m.y ? ' (' + m.y + ')' : ''), o: mOwn(m) }); });
+    else DB.shows.forEach(S => S.seasons.forEach((s, q) => s.eps.forEach((e, i) => { if (!e.w) return; const a = realAt(e.wa); if (!a) { noDate++; return; }
+        put(a, { at: a, t: S.name + ' · S' + (s.n || q + 1) + 'E' + (e.n || i + 1) + (e.t ? ' · ' + e.t : ''), o: !!e.o }); })));
+    mon.forEach(L => L.sort((a, b) => a.at.localeCompare(b.at)));
+    const flat = [].concat(...mon), all = flat.length, MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    const what = monKind === 'films' ? ['film', 'films'] : ['episode', 'episodes'], pk = monPick !== null ? flat[monPick] : null;
+    win.innerHTML = `<div class="sh-head"><div class="bk" data-dv="back">Back</div><h2>Months as rings</h2></div><div class="dvfull"><svg></svg><div class="dvchip"></div>
+        <div class="dvspan">${[['films', 'Films'], ['eps', 'Episodes']].map(([k, l]) => `<div data-dv="mk:${k}" class="${k === monKind ? 'on' : ''}">${l}</div>`).join('')}</div></div>`;
+    const box = win.querySelector('.dvfull'), svg = box.querySelector('svg'), W = box.clientWidth, H = box.clientHeight, chip = box.querySelector('.dvchip');
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    chip.innerHTML = pk ? `<b>${esc(pk.t)}</b><span>${new Date(pk.at).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })}${pk.o ? ' · owned' : ''} · tap again to close</span>`
+        : `<b>${all} ${what[all === 1 ? 0 : 1]} · last 12 months</b><span>${all ? 'a ring a month · each node is ' + (monKind === 'films' ? 'a film' : 'an episode') + ' · tap one' : 'nothing played in this time'}${noDate ? ` · ${noDate} without a date not shown` : ''}</span>`;
+    // the grid: whichever number of columns lets the rings be biggest
+    const top0 = chip.offsetHeight + 18, pad = 8, gap = 6, h = H - top0 - pad, w = W - 2 * pad; let cols = 3, D = 0;
+    for (let c = 1; c <= 6; c++) { const rows = Math.ceil(12 / c), d = Math.min((w - gap * (c - 1)) / c, (h - gap * (rows - 1)) / rows); if (d > D) { D = d; cols = c; } }
+    const rows = Math.ceil(12 / cols), x0 = pad + (w - (cols * D + (cols - 1) * gap)) / 2, y0 = top0 + (h - (rows * D + (rows - 1) * gap)) / 2;
+    const RW = Math.max(2, D * .022), FS = Math.max(7, Math.min(15, D * .07)), C = D / 2, RO = C - RW / 2 - 1, RI = RO - RW - FS * 1.5, RN = RI - RW / 2 - Math.max(2, D * .025);
+    // the node size: the busiest month's rings fill the middle; every month uses that spacing
+    // up to 5: one in the middle; two side by side; then a triangle, diamond, pentagon, all point up and centred
+    const few = n => n === 1 ? [[0, 0]] : Array.from({ length: n }, (_, j) => { const a = (n === 2 ? 0 : -Math.PI / 2) + j * 2 * Math.PI / n, r = .5 / Math.sin(Math.PI / n); return [r * Math.cos(a), r * Math.sin(a)]; });
+    const P = mon.map(L => !L.length ? [] : L.length <= 5 ? few(L.length) : rings(L.length, true, 0)), ext = Math.max(.5, ...P.map(pts => pts.reduce((a, p) => Math.max(a, Math.hypot(p[0], p[1])), 0) + .5));
+    const sc = RN / ext, nr = sc * .44; let g = '', idx = 0;
+    mon.forEach((L, k) => { const cx = x0 + (k % cols) * (D + gap) + C, cy = y0 + Math.floor(k / cols) * (D + gap) + C, mm = (m0 + k) % 12, yy = Math.floor((m0 + k) / 12), cur = k === 11;
+        const rc = cur ? 'rgba(255,255,255,.34)' : 'rgba(255,255,255,.16)';
+        g += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${RO.toFixed(1)}" style="fill:none;stroke:${rc}" stroke-width="${RW.toFixed(1)}" pointer-events="none"/><circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${RI.toFixed(1)}" style="fill:none;stroke:${rc}" stroke-width="${RW.toFixed(1)}" pointer-events="none"/>`;
+        g += `<g pointer-events="none">${bandText(+cx.toFixed(1), +cy.toFixed(1), (RO + RI) / 2, (D < 120 ? MON[mm].slice(0, 3) : MON[mm]).toUpperCase() + ' ' + (D < 120 ? "'" + String(yy).slice(2) : yy), '•' + L.length + ' ' + (L.length === 1 ? what[0] : what[1]).toUpperCase() + '•', FS, '#fff', 'rgba(255,255,255,.6)')}</g>`;
+        P[k].forEach((p, j) => { const x = L[j], i = idx + j, dim = pk && monPick !== i, X = (cx + p[0] * sc).toFixed(2), Y = (cy + p[1] * sc).toFixed(2);
+            g += x.o ? `<circle data-dv="mi:${i}" cx="${X}" cy="${Y}" r="${(nr * .78).toFixed(2)}" style="fill:none;stroke:var(--gold)" stroke-width="${(nr * .44).toFixed(2)}" stroke-opacity="${dim ? .25 : 1}"/>`
+                : `<circle data-dv="mi:${i}" cx="${X}" cy="${Y}" r="${nr.toFixed(2)}" style="fill:var(--gold)" fill-opacity="${dim ? .25 : 1}"/>`; });
+        idx += L.length; });
+    svg.innerHTML = g;
+}
 function drawDView() {
     const full = (win.clientWidth || innerWidth) - 2 * (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--margin')) || 14);
     const W = Math.round(dvKind === 'stream' ? full : Math.min(560, full)), mon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     let body = '';
     if (dvKind === 'stream') return drawDots();
+    if (dvKind === 'months') return drawMonths();
     {
         const all = DB.shows, st = all.filter(S => seen(S)), fresh = all.filter(S => !seen(S)), now = Date.now();
         const outs = [['done', 'Complete', 'var(--gold)', st.filter(S => stateOf(S) === 'done')], ['caught', 'Caught up', '#8f670c', st.filter(S => stateOf(S) === 'caught')],
