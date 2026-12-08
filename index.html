@@ -3287,8 +3287,12 @@ function drawFilmWall() {
     win.querySelectorAll('.wf [data-wf]').forEach(el => el.classList.toggle('on', el.dataset.wf === fwallF));
     if (!list.length) { box.innerHTML = `<div class="empty">${fwallF === 'own' ? 'NO FILMS MARKED AS OWNED YET' : 'NO FILMS HERE'}</div>`; return; }
     const { r, pos } = wallLayout(list.length, W, H);
-    // each film a simple node, nothing to draw: gold if played, grey if not, a grey ring (no middle) if it isn't out yet
-    const dot = m => !mOut(m) ? '<circle cx="50" cy="50" r="40" fill="none" stroke="#8f8f8f" stroke-width="16"/>' : `<circle cx="50" cy="50" r="48" fill="${m.w ? 'var(--gold)' : '#8f8f8f'}"/>`;
+    // each film a simple node, nothing to draw: gold if played, grey if not; owned ones have no middle (a ring), and
+    // ones not out yet are a grey ring round a lighter grey middle
+    const G1 = '#5e5e5e', G2 = '#a3a3a3';
+    const dot = m => !mOut(m) ? `<circle cx="50" cy="50" r="40" fill="${G2}" stroke="${G1}" stroke-width="16"/>`
+        : mOwn(m) ? `<circle cx="50" cy="50" r="38" fill="none" stroke="${m.w ? 'var(--gold)' : G1}" stroke-width="20"/>`
+        : `<circle cx="50" cy="50" r="48" fill="${m.w ? 'var(--gold)' : G1}"/>`;
     wallRun++;
     box.innerHTML = list.map((m, i) => `<div class="wl" data-mo="s:${m.id}" title="${esc(m.t)}${m.y ? ' (' + m.y + ')' : ''}" style="width:${(2 * r).toFixed(2)}px;height:${(2 * r).toFixed(2)}px;transform:${at(pos[i][0] - r, pos[i][1] - r)}"><svg viewBox="0 0 100 100">${dot(m)}</svg></div>`).join('');
 }
