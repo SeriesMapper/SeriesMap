@@ -3351,7 +3351,7 @@ function seasonDot(s) {
 function drawWall() {
     const box = win.querySelector('.wbox'); if (!box) return;
     const seas = [], W = box.clientWidth, H = box.clientHeight;
-    libList(true).forEach(S => S.seasons.forEach((s, k) => { if (s.eps.length) seas.push([S, s, k]); }));
+    DB.shows.slice().sort((a, b) => article(a.name).localeCompare(article(b.name))).forEach(S => S.seasons.forEach((s, k) => { if (s.eps.length) seas.push([S, s, k]); }));      // series A–Z (ignoring The, A, An), seasons in order
     if (!seas.length) { box.innerHTML = '<div class="empty">NOTHING HERE YET</div>'; return; }
     const { r, pos } = wallLayout(seas.length, W, H); wallRun++;
     box.innerHTML = seas.map(([S, s, k], i) => `<div class="wl" data-w="${S.id}" title="${esc(S.name)} · Season ${s.n || k + 1}" style="width:${(2 * r).toFixed(2)}px;height:${(2 * r).toFixed(2)}px;transform:${at(pos[i][0] - r, pos[i][1] - r)}"><svg viewBox="0 0 100 100">${seasonDot(s)}</svg></div>`).join('');
