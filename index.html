@@ -3300,6 +3300,9 @@ function drawDots() {
             const d = new Date(a), k = d.getFullYear() * 12 + d.getMonth() - m0; if (k >= 0 && k < M) { v[k]++; n++; } }));
         if (n) L.push({ id: S.id, name: S.name, col: S.color, v, n }); });
     L.sort((a, b) => b.n - a.n);
+    // a colour of its own for every series, just for this view (the app's palette repeats): hues spread round the wheel
+    // by the golden angle, so neighbours in the list never look alike, with lightness stepped so close hues still differ
+    L.forEach((l, i) => { l.col = `hsl(${Math.round((i * 137.508 + 25) % 360)}, ${62 - (i % 3) * 8}%, ${58 + ((i >> 1) % 3 - 1) * 9}%)`; });
     win.innerHTML = `<div class="sh-head"><div class="bk" data-dv="back">Back</div><h2>Watching stream</h2></div><div class="dvfull"><svg></svg><div class="dvchip"></div>
         <div class="dvspan">${[[12, '12 mo'], [24, '2 yr']].map(([k, l]) => `<div data-dv="dspan:${k}" class="${k === M ? 'on' : ''}">${l}</div>`).join('')}</div></div>`;
     const box = win.querySelector('.dvfull'), svg = box.querySelector('svg'), W = box.clientWidth, H = box.clientHeight, MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -3315,7 +3318,7 @@ function drawDots() {
     const dy = h / Math.ceil(mx / c), dx = (colW - 2) / c, r = Math.max(.6, Math.min(dx, dy) * .42); let g = '';
     for (let k = 0; k < M; k++) { const rows = Math.ceil(T[k] / c), y0 = top0 + (h - rows * dy) / 2, x0 = k * colW + 1; let q = 0;
         L.forEach(l => { const dim = dvPick && dvPick !== l.id; for (let j = 0; j < l.v[k]; j++, q++) { const rr = Math.floor(q / c), cc = q % c;
-            g += `<circle data-dv="pick:${l.id}" cx="${(x0 + cc * dx + dx / 2).toFixed(1)}" cy="${(y0 + rr * dy + dy / 2).toFixed(1)}" r="${r.toFixed(2)}" fill="${l.col}" fill-opacity="${dim ? .12 : 1}"/>`; } }); }
+            g += `<circle data-dv="pick:${l.id}" cx="${(x0 + cc * dx + dx / 2).toFixed(1)}" cy="${(y0 + rr * dy + dy / 2).toFixed(1)}" r="${r.toFixed(2)}" style="fill:${l.col}" fill-opacity="${dim ? .12 : 1}"/>`; } }); }
     const narrow = colW < 34;
     g += Array.from({ length: M }, (_, k) => k).filter(k => !(M > 12 && narrow) || (M - 1 - k) % 3 === 0).map(k => { const mm = (m0 + k) % 12, yy = Math.floor((m0 + k) / 12);
         const t = M > 12 ? MON[mm] + ' ' + String(yy).slice(2) : narrow ? MON[mm][0] : MON[mm];      // two years: every label says its year
@@ -3333,8 +3336,8 @@ function drawDView() {
             ['watching', 'Watching', 'var(--done)', st.filter(S => stateOf(S) === 'watching' && now - lastWatched(S) < 60 * 864e5)], ['stalled', 'Stalled', '#a34d4d', st.filter(S => stateOf(S) === 'watching' && now - lastWatched(S) >= 60 * 864e5)]].filter(o => o[3].length);
         const groups = { added: ['Added', all], started: ['Started', st], fresh: ['Not started', fresh] }; outs.forEach(o => { groups[o[0]] = [o[1], o[3]]; });
         const H = Math.round(Math.min(380, Math.max(260, W * .8))), GAP = 12, n = all.length || 1, k = (H - GAP * Math.max(2, outs.length - 1)) / n, X = [0, Math.round(W * .44), W - 16];
-        const band = (x0, y0, x1, y1, h, c, id) => `<path data-dv="pick:${id}" d="M ${x0} ${y0.toFixed(1)} C ${(x0 + x1) / 2} ${y0.toFixed(1)} ${(x0 + x1) / 2} ${y1.toFixed(1)} ${x1} ${y1.toFixed(1)} L ${x1} ${(y1 + h).toFixed(1)} C ${(x0 + x1) / 2} ${(y1 + h).toFixed(1)} ${(x0 + x1) / 2} ${(y0 + h).toFixed(1)} ${x0} ${(y0 + h).toFixed(1)} Z" fill="${c}" fill-opacity="${dvPick && dvPick !== id ? .12 : .45}"/>`;
-        const node = (x, y, h, c, id) => `<rect data-dv="pick:${id}" x="${x}" y="${y.toFixed(1)}" width="16" height="${Math.max(2, h).toFixed(1)}" rx="3" fill="${c}"/>`;
+        const band = (x0, y0, x1, y1, h, c, id) => `<path data-dv="pick:${id}" d="M ${x0} ${y0.toFixed(1)} C ${(x0 + x1) / 2} ${y0.toFixed(1)} ${(x0 + x1) / 2} ${y1.toFixed(1)} ${x1} ${y1.toFixed(1)} L ${x1} ${(y1 + h).toFixed(1)} C ${(x0 + x1) / 2} ${(y1 + h).toFixed(1)} ${(x0 + x1) / 2} ${(y0 + h).toFixed(1)} ${x0} ${(y0 + h).toFixed(1)} Z" style="fill:${c}" fill-opacity="${dvPick && dvPick !== id ? .12 : .45}"/>`;
+        const node = (x, y, h, c, id) => `<rect data-dv="pick:${id}" x="${x}" y="${y.toFixed(1)}" width="16" height="${Math.max(2, h).toFixed(1)}" rx="3" style="fill:${c}"/>`;
         const lab = (x, y, t, a) => `<text x="${x}" y="${y.toFixed(1)}" text-anchor="${a}" font-size="12" font-weight="900" fill="#fff" style="paint-order:stroke" stroke="#1e1e1e" stroke-width="3" pointer-events="none">${esc(t)}</text>`;
         const hs = st.length * k, hf = fresh.length * k, yF = hs + (fresh.length && st.length ? GAP * 2 : 0);
         let g = node(X[0], 0, n * k, '#8a8a8a', 'added');
