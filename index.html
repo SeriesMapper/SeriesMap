@@ -109,7 +109,7 @@
     .setc svg { flex: none; width: 20px; height: 20px; fill: none; stroke: rgba(255,255,255,.7); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
     #setcard { position: fixed; z-index: 15; height: 60px; opacity: 0; transform: translateY(10px); pointer-events: none; transition: opacity .12s, transform .12s; }
     #setcard.on { opacity: 1; transform: none; pointer-events: auto; } #setcard.on.delay { transition: opacity .25s .6s, transform .3s .6s cubic-bezier(.2,.8,.3,1); }
-    .fcard + .setc { height: 60px; margin: 0 auto 8px; border-width: 6px; }      /* the film card's own edge */
+    .fcard + .setc, .setc.pl { height: 60px; margin: 0 auto 8px; border-width: 6px; }      /* the film card's own edge */
     @keyframes cardIn { from { opacity: 0; transform: translateY(10px); } }
     .win.grew .fcard, .win.grew .fcard + .setc, .win.grew .body > :not(.big) { animation: cardIn .3s cubic-bezier(.2,.8,.3,1) both; }      /* after a coin grows: its cards come in as a series' do */
     :where(#nextbox, .fcard) .nb-info { position: relative; flex: 1; min-height: 0; overflow: hidden; }
@@ -413,6 +413,7 @@
     @media (max-height: 700px) { .dsc-deck .desc { -webkit-line-clamp: 2; } }
     .dsc-deck .done { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 20px; background: var(--bg-3); border: 4px solid rgba(255,255,255,.16); border-radius: 26px; }
     .dsc-deck .done b { display: block; font-size: 22px; margin-bottom: 6px; } .dsc-deck .done span { display: block; color: rgba(255,255,255,.6); font-size: 14px; margin-bottom: 14px; }
+    .dsc-rl { flex: none; text-align: center; font: 700 10.5px Arial, sans-serif; letter-spacing: .6px; text-transform: uppercase; color: rgba(255,255,255,.45); padding: 0 0 6px; }
     .dsc-bar { flex: none; display: flex; justify-content: center; align-items: center; gap: 16px; padding: 2px 0 12px; }
     .dsc-bar button { width: 62px; height: 62px; border-radius: 50%; border: 4px solid #000; font: 800 26px sans-serif; color: #fff; cursor: pointer; display: grid; place-items: center; padding: 0; }
     .dsc-bar .no { background: #C85A5A; } .dsc-bar .yes { background: var(--done); } .dsc-bar .up { width: 52px; height: 52px; font-size: 22px; background: var(--gold); }
@@ -821,7 +822,7 @@ const { drawShow, drawSeason, seasonTabs, cornerTab, bandText, drawPath } = (() 
         let g = '', top = '';
         // what you own of it: a tab in the top-right corner, under the coin (a solid disc and ring drawn over it)
         let tabbed = false;
-        { const all = S.o ? S.o.flat() : [], uu = S.u ? S.u.flat() : [], st = all.length ? ownOf(all, uu) : 'none';
+        { const all = S.o ? S.o.flat() : [], uu = S.u ? S.u.flat() : [], st = all.length && !S.noTab ? ownOf(all, uu) : 'none';      // noTab: a playlist (its owned films are hollow nodes, no tab)
           if (st !== 'none') { tabbed = true; const sym = t => tagOf(st, t);
             // among the Clusters the tab leans 15° into the nook between neighbours (they sit 30° and 90° from the top);
             // opened big, the page's CSS turns it square again, smoothly (a picture keeps the lean)
@@ -889,6 +890,18 @@ const T = {
     ok: () => !!DB.settings.cid,
     on: () => !!(DB.settings.cid && DB.settings.token),
     next: 0, space: 320,      // when the next call may go, and the least time between calls (ms)
+    // Trakt's limit: 1000 calls (GET) every 5 minutes, for each app; past it, it answers 429 with a Retry-After (seconds).
+    // Its X-Ratelimit header says how many are left and when they refill, when the browser is let read it; else the
+    // calls made here in the last 5 minutes are counted (kept across reloads). cool: when it said to wait till.
+    calls: (() => { try { return JSON.parse(localStorage.getItem('seriesmap.tcalls')) || []; } catch (e) { return []; } })(), rl: null, cool: 0,
+    rate() { const now = Date.now(); T.calls = T.calls.filter(t => now - t < 3e5);
+        const cool = T.cool > now ? T.cool : 0;
+        if (T.rl && T.rl.until > now) return { limit: T.rl.limit, left: T.rl.left, reset: T.rl.until, cool, real: true };
+        return { limit: 1000, left: Math.max(0, 1000 - T.calls.length), reset: T.calls.length ? T.calls[0] + 3e5 : now, cool, real: false }; },
+    rateText() { const r = T.rate(), now = Date.now(), mm = ms => { const t = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
+        if (r.cool) return 'Trakt says wait · going again in ' + mm(r.cool - now);
+        if (r.left < 15) return 'Trakt limit reached · refills in ' + mm(r.reset - now);
+        return 'Trakt · ' + (r.real ? '' : '≈') + r.left + ' of ' + r.limit + ' calls left' + (r.left < r.limit ? ' · full in ' + mm(r.reset - now) : ''); },
     async raw(path, opts = {}) {
         const s = DB.settings, h = { 'Content-Type': 'application/json', 'trakt-api-version': '2', 'trakt-api-key': s.cid };
         if (opts.auth) { await T.fresh(); if (s.token) h.Authorization = 'Bearer ' + s.token; }
@@ -901,10 +914,13 @@ const T = {
             // treat that as "slow down" too, waiting longer each time
             // a call that hangs is given up after 25 seconds and tried again like one that failed
             const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 25000);
+            if (!opts.method || opts.method === 'GET') { T.calls.push(Date.now()); T.rate(); try { localStorage.setItem('seriesmap.tcalls', JSON.stringify(T.calls)); } catch (e) {} }
             try { r = await fetch(T.api + path, { method: opts.method || 'GET', headers: h, body: opts.body ? JSON.stringify(opts.body) : undefined, signal: ctl.signal }); }
-            catch (e) { if (tries < 5) { await wait(Math.min(60, 4 * 2 ** tries) * 1000); continue; } throw new Error('Trakt could not be reached'); }
+            catch (e) { if (tries < 5) { const ms = Math.min(60, 4 * 2 ** tries) * 1000; T.cool = Date.now() + ms; await wait(ms); continue; } throw new Error('Trakt could not be reached'); }
             finally { clearTimeout(tm); }
-            if (r.status === 429 && tries < 5) { await wait((+r.headers.get('Retry-After') || 4 * 2 ** tries) * 1000 + 300); continue; }
+            try { const x = r.headers.get('X-Ratelimit'); if (x) { const j = JSON.parse(x); if (j && j.limit) T.rl = { limit: j.limit, left: j.remaining, until: Date.parse(j.until) || Date.now() + (j.period || 300) * 1000 }; } } catch (e) {}
+            if (r.status === 429 && tries < 5) { const ms = (+r.headers.get('Retry-After') || 4 * 2 ** tries) * 1000 + 300; T.cool = Date.now() + ms; await wait(ms); continue; }
+            T.cool = 0;
             if (r.status === 401 && opts.auth) { s.token = ''; save(); throw new Error('Trakt sign-in expired. Sign in again in Settings.'); }
             if (!r.ok) throw new Error('Trakt said ' + r.status + (r.status === 403 ? ' (check the Client ID)' : ''));
             return r;
@@ -1817,6 +1833,45 @@ async function logRemove(m, i) {
         else if (L.length === 1) await T.req('/sync/history/remove', { method: 'POST', body: { movies: [{ ids: { trakt: m.trakt } }] }, auth: true }); } catch (e) { toast('Trakt: ' + e.message); return drawLog(m); } }
     L.splice(i, 1); mFromLog(m); save(); drawLog(m);
 }
+// ----- a series' watch log: every play of its episodes, newest first, in the same window as a film's -----
+// From Trakt when it's linked (each play with its date, rewatches too), otherwise the episodes marked here. A play can be taken off.
+let slogL = null;
+const slogWhen = at => at ? new Date(at).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) + ' · ' + new Date(at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : 'Date unknown';
+// the episodes marked here, as plays
+const slogLocal = S => { const L = []; S.seasons.forEach((s, k) => s.eps.forEach((e, ee) => { if (e.w) L.push({ k, ee, at: realAt(e.wa) }); })); return L; };
+const slogSort = L => L.sort((a, b) => (b.at ? 1 : 0) - (a.at ? 1 : 0) || String(b.at || '').localeCompare(String(a.at || '')) || b.k - a.k || b.ee - a.ee);
+function openShowLog(S) {
+    logEl = document.createElement('div'); logEl.className = 'win sp on logwin'; logEl.style.zIndex = 40; logSure = -1; document.body.appendChild(logEl);
+    slogL = slogSort(slogLocal(S));
+    logEl.onclick = ev => { const b = ev.target.closest('[data-lx]'); if (!b) return; const x = b.dataset.lx;
+        if (x === 'back') { logEl.remove(); logEl = null; return openMore(S); }
+        const i = +x.slice(3); if (x.startsWith('rm:')) { if (logSure !== i) { logSure = i; return drawShowLog(S); } logSure = -1; return slogRemove(S, i); } };
+    drawShowLog(S);
+    if (T.on() && S.trakt) T.all('/sync/history/shows/' + S.trakt, { auth: true }).then(r => { if (!Array.isArray(r) || !logEl) return;
+        const L = [], got = new Set();
+        r.forEach(h => { const ep = h.episode || {}, k = S.seasons.findIndex(s => s.n === ep.season), ee = k < 0 ? -1 : S.seasons[k].eps.findIndex((e, j) => (e.n || j + 1) === ep.number);
+            if (ee < 0) return; L.push({ k, ee, at: realAt(h.watched_at), hid: h.id }); got.add(k + ':' + ee); });
+        slogLocal(S).forEach(x => { if (!got.has(x.k + ':' + x.ee)) L.push(x); });      // marked here but not on Trakt (yet)
+        slogL = slogSort(L); drawShowLog(S); }).catch(() => {});
+}
+function drawShowLog(S) {
+    if (!logEl) return; const L = slogL || [];
+    const lab = x => { const s = S.seasons[x.k], e = s.eps[x.ee]; return 'S' + (s.n || x.k + 1) + ' · E' + (e.n || x.ee + 1) + (e.t ? ' · ' + esc(e.t) : ''); };
+    logEl.innerHTML = `<div class="sh-head"><div class="bk" data-lx="back">Back</div><h2>Watch log</h2></div><div class="body">
+        <div class="nx"><div class="nl"><div class="k">${L.length} play${L.length === 1 ? '' : 's'}</div><div class="t">${esc(S.name)}</div></div></div>
+        ${L.length ? L.map((x, i) => `<div class="fm w"><div class="n">${L.length - i}</div><div class="t">${lab(x)}<small style="display:block;opacity:.6;font-size:.82em;margin-top:2px">${slogWhen(x.at)}</small></div><div class="ib ${logSure === i ? 'red' : ''}" data-lx="rm:${i}">${logSure === i ? 'Sure?' : '✕'}</div></div>`).join('') : '<div class="note">No plays yet.</div>'}
+        <div class="note">Tap ✕ twice to take a play off${T.on() && S.trakt ? ', here and on Trakt' : ''}. An episode with no plays left is unmarked.</div></div>`;
+}
+async function slogRemove(S, i) {
+    const L = slogL || [], x = L[i]; if (!x) return; const more = L.some((y, j) => j !== i && y.k === x.k && y.ee === x.ee);
+    if (x.hid) { try { await T.req('/sync/history/remove', { method: 'POST', body: { ids: [x.hid] }, auth: true }); } catch (e) { toast('Trakt: ' + e.message); return drawShowLog(S); } }
+    L.splice(i, 1);
+    if (!more) { const ep = S.seasons[x.k].eps[x.ee];
+        if (x.hid) { ep.w = 0; delete ep.wa; S.updated = Date.now(); save(); }      // Trakt already has it off
+        else tick(S, x.k, x.ee, false); }                                           // through tick, so Trakt hears of it too
+    else if (x.at && S.seasons[x.k].eps[x.ee].wa === x.at) { const nx = L.find(y => y.k === x.k && y.ee === x.ee); S.seasons[x.k].eps[x.ee].wa = nx.at || undefined; save(); }
+    drawShowLog(S);
+}
 // two playlists made by themselves, kept up as films are played and come out:
 //  Watchlist: every film out and not played yet, in release order. It takes over a Watchlist already here (from Trakt, or
 //   one named so); a film from Trakt's watchlist joins the library, so it's on it too.
@@ -1860,6 +1915,7 @@ function mView(G) {
     const v = { name: G.name, kind: G.kind, flat: true, noNext: true, seasons: [n], w: [f.map(m => !!m.w)], u: [f.map(m => !mOut(m))], t: [f.map(m => !mOut(m) && !m.rel)] };      // t: no release date yet (TBA)
     // Coming soon: each film's ring by how far off its year is: this year red, then orange, yellow, green, blue, purple, pink; later, grey
     if (G.auto === 'soon') v.rc = [f.map(soonCol)];
+    v.o = [f.map(m => mOwn(m))]; v.noTab = true;      // owned films: hollow nodes, as owned episodes are
     if (G.auto === 'soon' || G.auto === 'unplayed') v.noProg = true;      // nothing in them is ever played: no progress on the inner ring
     v.sub = G.auto === 'soon' ? `•${n} COMING•` : G.auto === 'owned' ? `•${n} OWNED•` : G.auto ? `•${n} TO WATCH•` : G.kind === 'list' ? (w < n || !n ? `•PLAYLIST · ${w} OF ${n}•` : `•${n} PLAYED•`) : w < n || !n ? `•${w} OF ${n} FILM${n === 1 ? '' : 'S'}•` : undefined;
     return v;
@@ -1928,7 +1984,11 @@ const showCoin = S => { const c = CLCACHE.get(S.id); if (c && c.key === clKey(S)
 // a franchise caught up: everything out so far is watched, and all that's left hasn't come out yet (films not released, episodes not aired)
 function frCaught(G) { const it = grpItems(G); if (!it.length || it.every(x => x.done)) return false;
     return it.every(x => x.t === 'f' ? x.done || !x.out : x.o.seasons[x.q].eps.every(e => e.w || !aired(e))); }
-function drawGroup(G, raw, size) {
+const BACK_TRI = t => `<path d="M ${t * .62} ${-t * .9} L ${-t} 0 L ${t * .62} ${t * .9} Z" fill="var(--white)"/>`;
+// back: the Back tab under the coin, bottom-left (a playlist's own window, its head gone), as on a film's
+function drawGroup(G, raw, size, back) {
+    if (back && raw) { const d = drawGroup(G, true), r = mRings(true);
+        return { ...d, g: cornerTab(r.C, r.RO, r.RW, d.SZ / 382, BACK_TRI, true, 'class="fback" data-x="back" role="button" aria-label="Back"') + `<circle cx="${r.C}" cy="${r.C}" r="${r.RO}" fill="var(--bg-1)"/>` + d.g }; }
     if (G.kind === 'fr' && grpItems(G).length) { const it = grpItems(G), n = it.length, done = it.filter(x => x.done).length;
         const frac = it.reduce((a, x) => a + (x.t === 'f' ? (x.done ? 1 : 0) : x.n ? x.w / x.n : 0), 0) / n;
         const nodes = it.map(x => ({ g: x.t === 'f' ? drawFilm(x.o, true, 0, false, true).g : drawSeasonCoin(x.o, x.q, true).g, done: x.done, started: x.started }));
@@ -2269,9 +2329,15 @@ function drawMo(keepScroll) {
                     : `<div class="fm ${x.done ? 'w' : ''}" data-mser="${x.id}"><div class="n">${i + 1}</div><div class="t">${esc(x.name)}</div><span class="tag">${x.w}/${x.n}</span><div class="y">${x.year || ''}</div></div>`).join('')
                     : '<div class="note">Nothing in it yet. Tap Edit to add films and series.</div>'}
                 <div class="brow"><div class="btn" data-mx="edit">Edit</div></div>`;
-        } else if (!mo.edit) {
-            body = `<div class="big">${bigSvg(drawGroup(G, true))}</div>
-                <div class="dv">${G.kind === 'fr' || G.auto ? 'Films · release order' : 'Films · your order'}</div>
+        } else if (!mo.edit && !mo.det && !mo.sug) {      // a playlist: its coin (Back is the tab on it), then a card for its list and one for suggestions
+            const w = f.filter(m => m.w).length, ow = f.filter(mOwn).length;
+            body = `<div class="big">${bigSvg(drawGroup(G, true, 0, true))}</div>
+                <div class="setc pl" data-mx="det" role="button"><div class="sl"><b>View playlist details</b><i>${f.length} film${f.length === 1 ? '' : 's'}${f.length && !G.auto ? ' · ' + w + ' played' : ''}${ow ? ' · ' + ow + ' owned' : ''}</i></div>${SET_SVG}</div>
+                <div class="setc pl" data-mx="sug" role="button"><div class="sl"><b>Suggest movies</b><i>Swipe through films like these</i></div>${SET_SVG}</div>`;
+        } else if (mo.sug) { head = 'Suggest · ' + G.name;
+            body = T.ok() ? deckHtml() : '<div class="note" style="margin-top:14px">To get suggestions from Trakt, add your Trakt Client ID in <b>Settings</b>.</div>';
+        } else if (!mo.edit) { head = G.name + ' · Details';
+            body = `<div class="dv">${G.kind === 'fr' || G.auto ? 'Films · release order' : 'Films · your order'}</div>
                 ${f.length ? f.map((m, i) => { const out = mOut(m), sc = G.auto === 'soon' && soonCol(m); return `<div class="fm ${m.w ? 'w' : ''} ${out ? '' : 'u'}" ${out ? `data-mw="${m.id}"` : ''}><div class="n"${sc ? ` style="background:${sc};color:#fff"` : ''}>${i + 1}</div><div class="t">${esc(m.t)}</div>${out ? '' : `<span class="tag">${m.rel ? 'Coming' : 'TBA'}</span>`}<div class="y">${m.y || ''}</div></div>`; }).join('')
                     : `<div class="note">${G.auto === 'soon' ? 'No films coming.' : G.auto === 'owned' ? 'No films owned yet. Tap Choose films.' : G.auto ? 'Every film here has been played.' : 'No films yet. Tap Edit to add some.'}</div>`}
                 ${G.auto === 'owned' ? '<div class="note">Made by itself: every film you own, by title.</div><div class="brow"><div class="btn" data-mx="edit">Choose films</div></div>' : G.auto ? `<div class="note">${G.auto === 'soon' ? 'Made by itself: every film in your library not out yet, by release date. Those with no date yet come last, by title.' : 'Made by itself: every film in your library that\'s out and you haven\'t played yet, in release order.'}</div>` : '<div class="brow"><div class="btn" data-mx="edit">Edit</div></div>'}`;
@@ -2309,8 +2375,10 @@ function drawMo(keepScroll) {
             <div class="dv">Playlists</div>${ls.length ? ls.map(row).join('') : `<div class="note">${qq ? 'None match.' : 'None yet. Type a name above to make one.'}</div>`}
             <div class="brow"><div class="btn" data-x="back">Done</div></div>`; }
     // a film's own window: its head slides up off the screen as it opens (Back is the tab on the coin); drawn again, it stays gone
-    const film = k === 's' && !mo.pick && !mo.set, gone = film && mo.gone === mo.key;
-    win.innerHTML = `<div class="sh-head${gone ? ' away' : ''}"><div class="bk" data-x="back">Back</div><h2><span>${esc(head)}</span></h2></div><div class="body">${body}</div>`;
+    const GL = k === 'g' && DB.mgroups.find(x => x.id === id);      // a playlist's own window goes the same way
+    const film = (k === 's' && !mo.pick && !mo.set) || (GL && GL.kind === 'list' && !mo.edit && !mo.det && !mo.sug), gone = film && mo.gone === mo.key;
+    win.innerHTML = `<div class="sh-head${gone ? ' away' : ''}"><div class="bk" data-x="back">Back</div><h2><span>${esc(head)}</span></h2></div><div class="body${mo.sug && T.ok() ? ' dbody' : ''}">${body}</div>`;
+    if (mo.sug) discDraw();
     if (film && !gone) { mo.gone = mo.key; const h = win.querySelector('.sh-head'); requestAnimationFrame(() => requestAnimationFrame(() => h.classList.add('away'))); }
     const ps = $('mps'); if (ps) ps.oninput = () => { clearTimeout(ps.t); ps.t = setTimeout(() => { mo.pq = ps.value; const p = ps.selectionStart; drawMo(true); const x = $('mps'); x.focus(); x.setSelectionRange(p, p); }, 150); };
     if (mo.edit) { const n = $('mgn'); if (n) n.oninput = () => { const G = DB.mgroups.find(x => x.id === id); G.name = n.value || 'Untitled'; save(); win.querySelector('.sh-head h2 span').textContent = G.name; };
@@ -2327,13 +2395,17 @@ async function moTrakt() { if (!T.ok() || !mo.term.trim() || mo.busy) return; mo
     catch (e) { mo.msg = e.message; }
     mo.busy = false; drawMo(true); }
 function moClick(ev) {
-    const el = ev.target.closest('[data-x],[data-mw],[data-mx],[data-mown],[data-min],[data-mgo],[data-mnew],[data-mser],[data-mrms],[data-madds],.pn,[data-mcol],[data-mup],[data-mdn],[data-mrm],[data-madd],[data-mtadd]'); if (!el) return;
+    const el = ev.target.closest('[data-x],[data-dx],[data-mw],[data-mx],[data-mown],[data-min],[data-mgo],[data-mnew],[data-mser],[data-mrms],[data-madds],.pn,[data-mcol],[data-mup],[data-mdn],[data-mrm],[data-madd],[data-mtadd]'); if (!el) return;
     const d = el.dataset, [k, id] = mo.key.split(':'), G = k === 'g' ? DB.mgroups.find(x => x.id === id) : null;
     if (!(d.mx === 'delfilm' || d.mx === 'delgroup')) sure = null;
     if (d.x === 'back') { if (mo.edit) { mo.edit = false; return drawMo(); } if (mo.pick) { mo.pick = false; return drawMo(); } if (mo.set) { mo.set = false; return drawMo(); }
+        if (mo.det || mo.sug) { mo.det = mo.sug = false; return drawMo(); }
         if (mo.prev) { const p = mo.prev; mo = p; return drawMo(); } if (mGrown && mGrown.key === mo.key) return mShrink(); closeWin(); mo = null; mGrown = null; return render(); }
     if (d.mx === 'pick') { mo.pick = true; mo.pq = ''; return drawMo(); }
     if (d.mx === 'set') { mo.set = true; return drawMo(); }
+    if (d.mx === 'det') { mo.det = true; return drawMo(); }
+    if (d.mx === 'sug' && G) { mo.sug = true; DK = deckFor(G); drawMo(); return discStart(); }
+    if (d.dx) return deckClick(d);
     if (d.mown) { const m = MV(d.mown); if (!m || !mOut(m)) return; if (m.o) delete m.o; else m.o = 1; save(); return drawMo(true); }      // Owned's checklist
     if (d.mx && d.mx.startsWith('own:')) { const m = MV(mo.key.slice(2)); if (!m || !mOut(m)) return; if (d.mx === 'own:1') m.o = 1; else delete m.o; save(); return drawMo(true); }      // whether you own the film
     if (d.mser) { closeWin(); mo = null; return go({ name: 'series', id: d.mser }); }
@@ -2379,7 +2451,7 @@ function drawMovieAdd() {
         body = `<div class="dv">${t === 'franchise' ? 'Franchise name' : 'Playlist name'}</div><input class="fld" id="mgn0" placeholder="${t === 'franchise' ? 'Star Trek, Alien, ...' : 'Halloween marathon, ...'}" value="${esc(madd.name)}">
             <div class="dv">Colors</div><div class="cols">${COLORS.map(c => `<div class="${c === madd.color ? 'on' : ''}" data-col="${c}" style="${cv(c)}"><i></i></div>`).join('')}</div>
             <div class="note">${t === 'franchise' ? 'A franchise keeps its films in release order. Its films leave the Films section and show as nodes in its ring.' : 'A playlist keeps films in your order. Its films stay in Films too.'} Create opens it, where you add films.</div>`; }
-    else if (t === 'discover') body = T.ok() ? `<div class="dsc-deck" id="ddeck"></div><div class="dsc-bar"><button class="no" data-dx="pass" aria-label="Pass">✕</button><button class="un" data-dx="undo" aria-label="Undo">↺</button><button class="up" data-dx="seen" aria-label="Seen it">↑</button><button class="yes" data-dx="add" aria-label="Add">✓</button></div>`
+    else if (t === 'discover') body = T.ok() ? deckHtml()
         : `<div class="note" style="margin-top:14px">To get suggestions from Trakt, add your Trakt Client ID in <b>Settings</b>.</div>`;
     else body = T.on() ? `<div class="dv">From Trakt</div>
             <div class="btn" data-mi="watched">${madd.busy === 'watched' ? 'Bringing in…' : 'Watched films'}</div><div class="note">Every film you've watched on Trakt, marked watched here.</div>
@@ -2399,12 +2471,26 @@ function drawMovieAdd() {
 // time, make a pool, ranked by how many of yours each is like, lifted for a director or actor shared with them. 10 are loaded;
 // each card is a random one of those, and each one placed brings the pool's best in. Kept in DB.settings.mdisc; passes in mrej 30 days -----
 const DREJ = 30 * 864e5, DLOAD = 10;
-let dFilling = 0;
+// the deck showing: Discover in Add new (all your films), or a playlist's Suggest movies (its films)
+let DK = null;
+function deckFor(G) { const D = { dh: [], den: 0, msg: '', go: 0, filling: 0,
+        c: () => G ? G.sug : DB.settings.mdisc, set: c => G ? (G.sug = c) : (DB.settings.mdisc = c),
+        seeds: () => (G ? grpFilms(G) : DB.movies).filter(m => m.trakt),
+        live: () => DK === D && win.classList.contains('on') && !!$('ddeck') && (G ? !!(mo && mo.sug && mo.key === 'g:' + G.id) : !!(madd && madd.tab === 'discover' && win.onclick === maddClick)),
+        add: m => { if (G && !G.auto && !G.films.includes(m.id)) G.films.push(m.id); },      // a playlist's: the film joins it too
+        like: G ? 'the ones in this playlist' : 'the ones in your app', whose: G ? 'its films' : 'your films', many: G ? 'in this playlist' : 'of your films',
+        added: G && !G.auto ? 'Added to ' + G.name : 'Added to your films',
+        empty: G ? 'Add some films from Trakt to this playlist first. Suggestions come from its films.' : 'Add a few films first. Suggestions come from the films in your app.' };
+    return D; }
+// the deck's body: the card, the line on Trakt's limit, and the buttons
+const deckHtml = () => `<div class="dsc-deck" id="ddeck"></div><div class="dsc-rl" id="drl">${esc(T.rateText())}</div><div class="dsc-bar"><button class="no" data-dx="pass" aria-label="Pass">✕</button><button class="un" data-dx="undo" aria-label="Undo">↺</button><button class="up" data-dx="seen" aria-label="Seen it">↑</button><button class="yes" data-dx="add" aria-label="Add">✓</button></div>`;
+setInterval(() => { const el = $('drl'); if (el) el.textContent = T.rateText(); }, 1000);
+function deckClick(d) { if (d.dx === 'undo') discUndo(); else if (d.dx === 'more') discStart(!DK.c() || DK.c().none); else discGo(d.dx); }
 function dRej() { const r = DB.settings.mrej || (DB.settings.mrej = {}), now = Date.now(); for (const k in r) if (now - r[k] > DREJ) delete r[k]; return r; }
 const dHave = () => new Set(DB.movies.map(m => m.trakt));
 const dFree = (x, have, rej) => !have.has(x.ids.trakt) && !rej[x.ids.trakt];
-function discList() { const c = DB.settings.mdisc; if (!c || !c.pool) return []; const have = dHave(), rej = dRej(); return c.list.filter(x => dFree(x, have, rej)); }
-function discCur() { const c = DB.settings.mdisc, L = discList(); if (!L.length) return null;      // the card showing: a random one of the loaded
+function discList() { const c = DK && DK.c(); if (!c || !c.pool) return []; const have = dHave(), rej = dRej(); return c.list.filter(x => dFree(x, have, rej)); }
+function discCur() { const c = DK && DK.c(), L = discList(); if (!L.length) return null;      // the card showing: a random one of the loaded
     let x = L.find(z => z.ids.trakt === c.cur); if (!x) { x = L[Math.floor(Math.random() * L.length)]; c.cur = x.ids.trakt; save(); } return x; }
 const dGenre = g => String(g).split('-').map(w => w ? w[0].toUpperCase() + w.slice(1) : w).join(' ');
 const dPpl = id => T.req('/movies/' + id + '/people').catch(() => null);
@@ -2421,12 +2507,12 @@ async function dSpAdd(sp, id) { const m = DB.movies.find(z => z.trakt === id); i
 // pool when some are still free; else the next page of its related films from Trakt; and once those run out (or Trakt
 // repeats a page), the next page of Trakt's popular films in its genre from within 8 years of it, which goes on much further.
 // null when no film of yours has any left; 'err' when Trakt didn't answer
-async function dSeed(c) { c.pg = c.pg || {}; c.gp = c.gp || {}; c.sg = c.sg || {};
+async function dSeed(c) { const D = DK; c.pg = c.pg || {}; c.gp = c.gp || {}; c.sg = c.sg || {};
     const have = dHave(), rej = dRej(), free = x => dFree(x, have, rej) && !c.list.includes(x), withFree = new Set();
     c.pool.forEach(x => { if (free(x)) x.from.forEach(t => withFree.add(t)); });
     const ok = m => m.trakt && (c.pg[m.trakt] !== -1 || c.gp[m.trakt] !== -1 || withFree.has(m.t));
-    let left = DB.movies.filter(m => ok(m) && !c.asked.includes(m.trakt));
-    if (!left.length) { left = DB.movies.filter(ok); if (!left.length) return null; c.asked = []; }
+    let left = D.seeds().filter(m => ok(m) && !c.asked.includes(m.trakt));
+    if (!left.length) { left = D.seeds().filter(ok); if (!left.length) return null; c.asked = []; }
     const m = left[Math.floor(Math.random() * left.length)], id = m.trakt; c.asked.push(id);
     let got = c.pool.filter(x => free(x) && x.from.includes(m.t));
     if (got.length) return got;
@@ -2448,48 +2534,50 @@ async function dSeed(c) { c.pg = c.pg || {}; c.gp = c.gp || {}; c.sg = c.sg || {
     catch (e) { c.asked.pop(); return 'err'; } }
 // bring the loaded films up to 10, one at a time: each from a random film of yours, the best of its related films by the rank
 // (its top few checked for a shared director or actor first, plus a little chance)
-async function dFill(c) { if (dFilling) return; dFilling = 1;
-    const live = () => madd && madd.tab === 'discover' && win.classList.contains('on') && $('ddeck');
+async function dFill(c) { const D = DK; if (!D || D.filling) return; D.filling = 1;
+    const live = () => D.live();
     try { let dry = 0, errs = 0;
-        for (;;) { if (DB.settings.mdisc !== c) break;
-            const have = dHave(), rej = dRej(), keep = new Set(((madd && madd.dh) || []).map(h => h.id));
-            c.list = c.list.filter(x => dFree(x, have, rej) || keep.has(x.ids.trakt)); c.pool = c.pool.filter(x => dFree(x, have, rej) && !c.list.includes(x)).slice(-1500);
+        for (;;) { if (D.c() !== c) break;
+            const have = dHave(), rej = dRej(), keep = new Set(D.dh.map(h => h.id));
+            c.list = c.list.filter(x => dFree(x, have, rej) || keep.has(x.ids.trakt)); c.pool = c.pool.filter(x => dFree(x, have, rej) && !c.list.includes(x)).slice(-300);
             if (discList().length >= DLOAD) break;
-            if (dry >= 150) { madd.dmsg = 'Nothing new turned up from the last 150 of your films. Find more keeps looking.'; break; }
-            const got = await dSeed(c); if (DB.settings.mdisc !== c) break;
-            if (got === null) { c.none = 1; madd.dmsg = 'Trakt has no more films like yours right now. Passed films come back after 30 days.'; break; }
-            if (got === 'err') { if (++errs >= 3) { madd.dmsg = 'Trakt isn\'t answering right now. Find more tries again.'; break; } await new Promise(ok => setTimeout(ok, 3000)); continue; }
+            if (dry >= 150) { D.msg = 'Nothing new turned up from the last 150 of ' + D.whose + '. Find more keeps looking.'; break; }
+            // near Trakt's limit (1000 calls each 5 minutes), or told to wait: hold off till it's clear, then carry on
+            const rt = T.rate(); if (rt.cool || rt.left < 15) { if (!live()) break; await new Promise(ok => setTimeout(ok, Math.min(5000, Math.max(500, (rt.cool || rt.reset) - Date.now())))); continue; }
+            const got = await dSeed(c); if (D.c() !== c) break;
+            if (got === null) { c.none = 1; D.msg = 'Trakt has no more films like ' + D.like + ' right now. Passed films come back after 30 days.'; break; }
+            if (got === 'err') { if (++errs >= 3) { D.msg = 'Trakt isn\'t answering right now. Find more tries again.'; break; } await new Promise(ok => setTimeout(ok, 3000)); continue; }
             errs = 0; const free = x => dFree(x, dHave(), dRej()) && !c.list.includes(x), cand = got.filter(free);
             if (!cand.length) { dry++; continue; } dry = 0;
             const rank = () => { cand.forEach(x => { x.r = x.s + Math.random() * .6; }); cand.sort((a, b) => b.r - a.r); };
             rank(); if (c.sp) { for (const x of cand.slice(0, 3)) if (!x.cast) await dPeople(x, c.sp); rank(); }
-            const x = cand.find(free); if (!x || DB.settings.mdisc !== c) continue;
+            const x = cand.find(free); if (!x || D.c() !== c) continue;
             delete x.r; c.list.push(x); c.pool = c.pool.filter(z => z !== x); save();
             if (live() && !$('ddeck').querySelector('.card')) discDraw(true); } }      // the first film shows as soon as it's found
-    finally { dFilling = 0; save(); if (live() && !$('ddeck').querySelector('.card')) discDraw(true); } }
+    finally { D.filling = 0; save(); if (live() && !$('ddeck').querySelector('.card')) discDraw(true); } }
 // the why tags and the rank: how many of yours it's like, lifted for a director or actor it shares with them (once their people are known)
 function discWhy(x, sp) { let dir, act;
     if (sp && x.pd) { dir = x.pd.map(d => sp.d[d]).find(Boolean); act = x.pa.map(a => [a, sp.a[a] || []]).filter(z => z[1].length).sort((a, b) => b[1].length - a[1].length)[0]; }
-    x.why = [x.from.length > 1 ? 'Like ' + x.from.length + ' of your films' : 'Like ' + x.from[0]];
+    x.why = [x.from.length > 1 ? 'Like ' + x.from.length + ' ' + (DK ? DK.many : 'of your films') : 'Like ' + x.from[0]];
     if (dir) x.why.push('Same director as ' + dir);
     if (act) x.why.push(act[1].length > 1 ? act[0] + ' also in ' + act[1].length : act[0] + ' from ' + act[1][0]);
     x.s = x.from.length + (dir ? 2 : 0) + (act ? .5 * act[1].length : 0) + (x.rating || 0) / 20; }
 // while the deck is open: the showing film's cast, then your films' directors and casts, then the other loaded films' people
-async function discEnrich() { const c = DB.settings.mdisc; if (madd.den || !c) return; madd.den = 1;
-    const live = () => DB.settings.mdisc === c && madd && madd.tab === 'discover' && win.classList.contains('on');
+async function discEnrich() { const D = DK; if (!D) return; const c = D.c(); if (D.den || !c) return; D.den = 1;
+    const live = () => D.c() === c && D.live();
     try { for (;;) { if (!live()) break; const cur = discCur(), x = cur && !cur.cast ? cur : c.sp ? discList().find(z => !z.cast) : null;
         if (!x) { if (c.sp || !cur) break;
             const sp = { d: {}, a: {} }; for (let i = 0; i < c.asked.length; i++) await dSpAdd(sp, c.asked[i]);
             c.sp = sp; c.list.concat(c.pool).forEach(z => discWhy(z, sp)); save(); if (live()) discPatch(); continue; }
         await dPeople(x, c.sp); save(); if (live() && discCur() === x) discPatch(); } }
-    finally { madd.den = 0; } }
+    finally { D.den = 0; } }
 function discPatch() { const x = discCur(), el = $('ddeck') && $('ddeck').querySelector('.card .info'); if (x && el) el.innerHTML = discInfo(x); }
-function discStart(force) { if (!T.ok()) return; madd.dh = madd.dh || []; madd.dmsg = '';
-    let c = DB.settings.mdisc;
+function discStart(force) { if (!T.ok() || !DK) return; DK.msg = '';
+    let c = DK.c();
     if (force || !c || !c.pool || Date.now() - c.at > 7 * 864e5) {
-        if (!DB.movies.some(m => m.trakt)) { madd.dmsg = 'Add a few films first. Suggestions come from the films in your app.'; return; }
-        c = DB.settings.mdisc = { at: Date.now(), asked: [], pool: [], list: [], cur: null, sp: null }; madd.dh = []; save(); }
-    if (discList().length < DLOAD) { dFill(c); if (madd.tab === 'discover') discDraw(); } else if (madd.tab === 'discover') discDraw(); }
+        if (!DK.seeds().length) { DK.msg = DK.empty; return discDraw(); }
+        c = DK.set({ at: Date.now(), asked: [], pool: [], list: [], cur: null, sp: null }); DK.dh = []; save(); }
+    if (discList().length < DLOAD) dFill(c); discDraw(); }
 const dHm = m => Math.floor(m / 60) + 'h ' + String(m % 60).padStart(2, '0') + 'm';
 const discCard = x => `<div class="card"><div class="cov"><div class="pos" style="transform:rotate(${x.tilt}deg)"><div class="ph">${esc(x.title)}</div><img src="https://media.trakt.tv/movies/${x.ids.trakt}/thumb/poster.webp" alt="" referrerpolicy="no-referrer" draggable="false" onerror="this.remove()"></div>
     <div class="stamp y">ADD</div><div class="stamp n">PASS</div><div class="stamp s">SEEN</div></div>
@@ -2499,27 +2587,27 @@ const discInfo = x => `<div class="tt">${esc(x.title)}</div><div class="why">${x
     ${x.genres.length ? `<div><div class="lab">Genres</div><div class="row">${x.genres.map(g => `<b>${esc(g)}</b>`).join('')}</div></div>` : ''}
     ${!x.cast || x.cast.length ? `<div><div class="lab">Starring</div><div class="row"><i>${x.cast ? x.cast.map(esc).join(' · ') : '…'}</i></div></div>` : ''}
     ${x.overview ? `<div class="desc">${esc(x.overview)}</div>` : ''}`;
-function discDraw(anim) { const deck = $('ddeck'); if (!deck) return; const L = madd.dbusy ? [] : discList(), wait = madd.dbusy || (!L.length && dFilling); madd.dh = madd.dh || [];
-    win.querySelectorAll('.dsc-bar button').forEach(b => { b.disabled = b.dataset.dx === 'undo' ? !madd.dh.length || !!madd.dbusy : !L.length; });
+function discDraw(anim) { const deck = $('ddeck'); if (!deck) return; const L = discList(), wait = !L.length && DK.filling;
+    win.querySelectorAll('.dsc-bar button').forEach(b => { b.disabled = b.dataset.dx === 'undo' ? !DK.dh.length : !L.length; });
     const cur = discCur();
-    if (wait) { deck.innerHTML = `<div class="done"><div><b>Finding films</b><span>Looking on Trakt for films like the ones in your app…</span></div></div>`; return; }
-    if (!L.length) { deck.innerHTML = `<div class="done"><div><b>${madd.dmsg ? 'No suggestions' : "That's all for now"}</b><span>${esc(madd.dmsg || 'Trakt has no more films like yours right now. Passed films come back after 30 days.')}</span><div class="btn" data-dx="more">Find more</div></div></div>`; return; }
+    if (wait) { deck.innerHTML = `<div class="done"><div><b>Finding films</b><span>Looking on Trakt for films like ${esc(DK.like)}…</span></div></div>`; return; }
+    if (!L.length) { deck.innerHTML = `<div class="done"><div><b>${DK.msg ? 'No suggestions' : "That's all for now"}</b><span>${esc(DK.msg || 'Trakt has no more films like ' + DK.like + ' right now. Passed films come back after 30 days.')}</span><div class="btn" data-dx="more">Find more</div></div></div>`; return; }
     deck.innerHTML = discCard(cur); const c = deck.firstElementChild; if (anim) c.classList.add('in'); discHook(c); discEnrich(); }
-function discGo(how) { if (madd.dgo || madd.dbusy) return; const x = discCur(), c = $('ddeck') && $('ddeck').querySelector('.card'); if (!x || !c) return; madd.dgo = 1;
+function discGo(how) { if (!DK || DK.go) return; const x = discCur(), c = $('ddeck') && $('ddeck').querySelector('.card'); if (!x || !c) return; DK.go = 1; const D = DK;
     c.querySelector('.stamp.' + (how === 'add' ? 'y' : how === 'pass' ? 'n' : 's')).style.opacity = 1;
     c.classList.remove('in', 'home'); c.classList.add('fly');      // straight off: right, left, or up; the next waits till it's gone
     c.style.transform = how === 'seen' ? `translateY(${-innerHeight * 1.1}px)` : `translateX(${(how === 'add' ? 1 : -1) * innerWidth * 1.1}px)`;
     const h = { id: x.ids.trakt, how };
     if (how === 'pass') dRej()[x.ids.trakt] = Date.now();
-    else { const m = mAdd({ ids: x.ids, title: x.title, year: x.year, released: x.released, runtime: x.runtime }); h.mid = m.id; if (how === 'seen') mWatch(m, true, true); }
-    save(); madd.dh.push(h); dFill(DB.settings.mdisc); toast(how === 'add' ? 'Added to your films' : how === 'seen' ? 'Added as played, date unknown' : 'Passed for 30 days', 1400);
-    setTimeout(() => { madd.dgo = 0; if (madd.tab === 'discover' && win.classList.contains('on')) discDraw(true); }, 300); }
-function discUndo() { if (madd.dgo || madd.dbusy) return; const h = madd.dh.pop(); if (!h) return;
+    else { const m = mAdd({ ids: x.ids, title: x.title, year: x.year, released: x.released, runtime: x.runtime }); h.mid = m.id; if (how === 'seen') mWatch(m, true, true); D.add(m); }
+    save(); D.dh.push(h); dFill(D.c()); toast(how === 'add' ? D.added : how === 'seen' ? 'Added as played, date unknown' : 'Passed for 30 days', 1400);
+    setTimeout(() => { D.go = 0; if (D.live()) discDraw(true); }, 300); }
+function discUndo() { if (!DK || DK.go) return; const h = DK.dh.pop(); if (!h) return;
     if (h.how === 'pass') delete dRej()[h.id];
     else { const m = DB.movies.find(z => z.id === h.mid);
         if (m) { if (m.w) { const q = T.queue.add, k = q.findIndex(e => e.movie === m.trakt); if (k >= 0) q.splice(k, 1); else T.sendMovie(m, false); }
             DB.movies = DB.movies.filter(z => z.id !== h.mid); DB.mgroups.forEach(g => { g.films = g.films.filter(f => f !== h.mid); }); } }
-    DB.settings.mdisc.cur = h.id; save(); toast('Back in the deck', 1400); discDraw(true); }
+    DK.c().cur = h.id; save(); toast('Back in the deck', 1400); discDraw(true); }
 function discHook(c) { let x0 = 0, y0 = 0, dx = 0, dy = 0, on = false, ax = '';
     const st = k => c.querySelector('.stamp.' + k), cl = v => Math.max(0, Math.min(1, v));
     c.onpointerdown = e => { on = true; x0 = e.clientX; y0 = e.clientY; dx = dy = 0; ax = ''; c.classList.remove('home'); c.setPointerCapture(e.pointerId); };
@@ -2531,7 +2619,7 @@ function discHook(c) { let x0 = 0, y0 = 0, dx = 0, dy = 0, on = false, ax = '';
         if (ax === 'x' && Math.abs(dx) > 100) return discGo(dx > 0 ? 'add' : 'pass'); if (ax === 'y' && dy < -100) return discGo('seen');
         c.classList.add('home'); c.style.transform = ''; c.querySelectorAll('.stamp').forEach(s => { s.style.opacity = 0; }); };
     c.onpointerup = up; c.onpointercancel = up; }
-addEventListener('keydown', e => { if (!madd || madd.tab !== 'discover' || !win.classList.contains('on') || win.onclick !== maddClick) return;
+addEventListener('keydown', e => { if (!DK || !DK.live()) return;
     const k = { ArrowRight: 'add', ArrowLeft: 'pass', ArrowUp: 'seen' }[e.key]; if (k) { e.preventDefault(); discGo(k); } });
 async function maddSearch() { const term = madd.term.trim(); if (!term) { madd.found = []; madd.pick.clear(); return drawMovieAdd(); }
     try { const r = await T.req('/search/movie?extended=full&limit=20&query=' + encodeURIComponent(term)); if (!win.classList.contains('on') || madd.tab !== 'trakt' || madd.term.trim() !== term) return;
@@ -2540,13 +2628,13 @@ async function maddSearch() { const term = madd.term.trim(); if (!term) { madd.f
     const s = $('mts'), p = s ? s.selectionStart : 0, f = document.activeElement === s; drawMovieAdd(); if (f) { const x = $('mts'); x.focus(); x.setSelectionRange(p, p); } }
 async function maddClick(ev) {
     const el = ev.target.closest('[data-tab],[data-x],[data-mpick],[data-ma],[data-col],[data-mi],[data-dx]'); if (!el) return; const d = el.dataset;
-    if (d.dx) { if (d.dx === 'undo') discUndo(); else if (d.dx === 'more') discStart(!DB.settings.mdisc || DB.settings.mdisc.none); else discGo(d.dx); return; }
+    if (d.dx) return deckClick(d);
     if (d.ma) { const [how, k] = d.ma.split(':'), x = madd.found[+k]; if (!x) return; const m = mAdd(x.movie);
         if (how === 'wl') { mWatchlist(m); }
         else if (m.w) toast('Already played. Open the film to unwatch it first.');
         else { mWatch(m, true, how === 'unk'); }
         save(); const b = win.querySelector('.body'), sc = b ? b.scrollTop : 0; drawMovieAdd(); const nb = win.querySelector('.body'); if (nb) nb.scrollTop = sc; return; }
-    if (d.tab) { madd.tab = d.tab; madd.msg = ''; if (d.tab === 'discover') discStart(); return drawMovieAdd(); }
+    if (d.tab) { madd.tab = d.tab; madd.msg = ''; if (d.tab === 'discover') { DK = deckFor(null); discStart(); } return drawMovieAdd(); }
     if (d.x === 'cancel') { closeWin(); return render(); }
     if (d.mpick !== undefined) { const k = +d.mpick; madd.pick.has(k) ? madd.pick.delete(k) : madd.pick.add(k); return drawMovieAdd(); }
     if (d.col) { madd.color = d.col; return drawMovieAdd(); }
@@ -3028,6 +3116,7 @@ function openMore(S) {
         <div class="dv">Color</div><div class="cols">${COLORS.map(c => `<div class="${c === S.color ? 'on' : ''}" data-mc="${c}" style="${cv(c)}"><i></i></div>`).join('')}</div>
         ${S.trakt && T.ok() ? `<div class="dv">Trakt</div>${T.on() ? '<div class="btn" data-m="pull">Pull watched from Trakt</div>' : ''}<div class="btn" data-m="refresh">Update episodes from Trakt</div>` : ''}
         ${(() => { const gs = DB.mgroups.filter(G => (G.shows || []).includes(S.id)); return gs.length ? `<div class="dv">Franchises</div>${gs.map(G => `<div class="fm in" data-m="grp:${esc(G.id)}"><div class="n" style="background:var(--${G.color})">✓</div><div class="t">${esc(G.name)}</div><div class="y">${grpItems(G).length}</div></div>`).join('')}` : ''; })()}
+        ${(() => { const n = slogLocal(S).length; return n ? `<div class="dv">Watch log</div><div class="btn" data-m="log">Watch log · ${n} episode${n === 1 ? '' : 's'} played</div>` : ''; })()}
         <div class="dv">Progress</div><div class="btn" data-m="unwatch">Unmark every episode</div>
         <div class="dv">Series</div><div class="btn olive" data-m="open">Open series</div><div class="brow"><div class="btn" data-m="edit">Edit in Build</div><div class="btn red" data-m="del">${sure === 'mdel' ? 'Sure? Tap again' : 'Delete'}</div></div></div>
         <div class="gt-foot"><div class="gt-add" data-m="close">Done</div></div>`;
@@ -3040,6 +3129,7 @@ function openMore(S) {
         if (m === 'open') { closeWin(); return go({ name: 'series', id: S.id }); }
         if (m === 'del') { if (sure !== 'mdel') { sure = 'mdel'; return openMore(S); } sure = null; DB.shows = DB.shows.filter(x => x !== S); save(); closeWin(); return render(); }
         if (m === 'unwatch') { if (!confirm('Unmark every episode of ' + S.name + '?')) return; S.seasons.forEach((s, k) => s.eps.forEach((e, ee) => tick(S, k, ee, false))); save(); return; }   // through tick, so Trakt hears of it too
+        if (m === 'log') return openShowLog(S);
         if (m === 'pull') { await pullShow(S); return; }
         if (m === 'refresh') { toast('Updating from Trakt…'); try { const added = await refreshShow(S); toast(added ? added + ' new episodes' : 'Episodes up to date'); } catch (e) { toast(e.message); } }
     };
