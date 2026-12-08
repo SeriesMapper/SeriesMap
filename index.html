@@ -3224,8 +3224,8 @@ function artStat() {
 let artStatT = 0;
 const artStatLive = () => { if (artStatT) return; artStatT = setTimeout(() => { artStatT = 0; const el = $('artStat'); if (el) el.innerHTML = artStat(); }, 300); };
 function dataPage() {
-    return `<div class="dv" style="--dv:#000">Collection</div><div class="note">Every season and every film as a simple node, all in one window, no scrolling.</div>
-        <div class="brow"><div class="btn" data-x="wall">View all seasons</div><div class="btn" data-x="fwall">View all films</div></div>
+    return `<div class="dv" style="--dv:#000">Collection</div><div class="note">Every season, episode and film as a simple node, all in one window, no scrolling.</div>
+        <div class="brow"><div class="btn" data-x="wall">View all seasons</div><div class="btn" data-x="ewall">View all episodes</div><div class="btn" data-x="fwall">View all films</div></div>
         <div class="dv" style="--dv:#000">Trakt API</div>
         <div class="setc" data-x="api" role="button" style="height:60px;margin:0 0 6px"><div class="sl"><b>API status</b><i>${esc(T.rateText())}</i></div>${SET_SVG}</div>
         <div class="dv" style="--dv:#000">Artwork</div><div id="artStat">${artStat()}</div>
@@ -3255,6 +3255,7 @@ function wireData() {
     on('artretry', () => { let n = 0; DB.shows.forEach(S => { if (S.tpx) { delete S.tpx; n++; } if (S.it && !Object.keys(S.it.s).length) { delete S.it; itWant(S); n++; } warmArt(S); }); save(); artStatLive(); toast(n ? 'Trying ' + n + ' again' : 'Nothing missing'); });
     on('syncnow', () => { autoSync(true); render(); });
     on('wall', openWall);
+    on('ewall', openEpWall);
     on('fwall', openFilmWall);
     on('api', openApi);
 }
@@ -3371,7 +3372,35 @@ function openWall() {
         const b = ev.target.closest('[data-wf]'); if (b) { swallF = b.dataset.wf; drawWall(); } };
     requestAnimationFrame(drawWall);
 }
-addEventListener('resize', () => { if (win.classList.contains('wall')) { clearTimeout(drawWall.t); drawWall.t = setTimeout(win.classList.contains('fwall') ? drawFilmWall : drawWall, 150); } });
+addEventListener('resize', () => { if (win.classList.contains('wall')) { clearTimeout(drawWall.t); drawWall.t = setTimeout(win.classList.contains('fwall') ? drawFilmWall : win.classList.contains('ewall') ? drawEpWall : drawWall, 150); } });
+// ===== ALL EPISODES window (Data tab): every episode of every series as a dot, all fitted in the window =====
+// Series A–Z, then season and episode order, aired ones only. Gold if watched, grey if not; owned ones are on their own tab. Drawn on a
+// canvas in one go, so tens of thousands open at once.
+let ewallF = 'all';
+const EWALL = [['all', 'All', e => true], ['w', 'Watched', e => !!e.w], ['left', 'To watch', e => !e.w], ['own', 'Owned', e => !!e.o]];      // aired episodes only
+function drawEpWall() {
+    const box = win.querySelector('.wbox'); if (!box) return;
+    const f = (EWALL.find(x => x[0] === ewallF) || EWALL[0])[2], W = box.clientWidth, H = box.clientHeight, eps = [];
+    win.querySelectorAll('.wf [data-wf]').forEach(el => el.classList.toggle('on', el.dataset.wf === ewallF));
+    DB.shows.slice().sort((a, b) => article(a.name).localeCompare(article(b.name))).forEach(S => S.seasons.forEach(s => s.eps.forEach(e => { if (aired(e) && f(e)) eps.push(e); })));      // ones still to air aren't shown
+    if (!eps.length) { box.innerHTML = `<div class="empty">${ewallF === 'own' ? 'NO EPISODES MARKED AS OWNED YET' : 'NO EPISODES HERE'}</div>`; return; }
+    const { r, pos } = wallLayout(eps.length, W, H), dpr = Math.min(3, devicePixelRatio || 1);
+    box.innerHTML = `<canvas width="${Math.round(W * dpr)}" height="${Math.round(H * dpr)}" style="width:${W}px;height:${H}px;display:block"></canvas>`;
+    const cx = box.firstChild.getContext('2d'), gold = getComputedStyle(document.documentElement).getPropertyValue('--gold').trim() || '#c8910f', rr = Math.max(.5, (r + 1.5) * .86 * dpr);      // sized to the spacing, not the window's gap, so tiny dots still fill it
+    for (const [col, want] of [[gold, true], [WG1, false]]) {      // one colour at a time: one path each, quick however many
+        cx.fillStyle = col; cx.beginPath();
+        eps.forEach((e, i) => { if (!!e.w !== want) return; const x = pos[i][0] * dpr, y = pos[i][1] * dpr; cx.moveTo(x + rr, y); cx.arc(x, y, rr, 0, 2 * Math.PI); });
+        cx.fill(); }
+}
+function openEpWall() {
+    win.className = 'win sp wall ewall on';
+    const all = DB.shows.flatMap(S => S.seasons.flatMap(s => s.eps.filter(aired))), n = k => all.filter(EWALL.find(x => x[0] === k)[2]).length;
+    win.innerHTML = `<div class="sh-head"><div class="bk" data-x="back">Back</div><h2>All episodes · ${all.length}</h2></div>
+        <div class="wf">${EWALL.map(([k, l]) => `<div data-wf="${k}" class="${k === ewallF ? 'on' : ''}">${l}<small>${n(k)}</small></div>`).join('')}</div><div class="wbox"></div>`;
+    win.onclick = ev => { if (ev.target.closest('[data-x=back]')) { closeWin(); render(); return; }
+        const b = ev.target.closest('[data-wf]'); if (b) { ewallF = b.dataset.wf; drawEpWall(); } };
+    requestAnimationFrame(drawEpWall);
+}
 // ===== ALL FILMS window (Data tab): a node for every film, all fitted in the window, filtered =====
 // All, Completed (watched), Incomplete (not yet), Owned (in your collection). Same honeycomb as All clusters.
 let fwallF = 'all';
