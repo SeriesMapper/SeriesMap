@@ -414,6 +414,18 @@
     @media (max-height: 700px) { .dsc-deck .desc { -webkit-line-clamp: 2; } }
     .dsc-deck .done { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 20px; background: var(--bg-3); border: 4px solid rgba(255,255,255,.16); border-radius: 26px; }
     .dsc-deck .done b { display: block; font-size: 22px; margin-bottom: 6px; } .dsc-deck .done span { display: block; color: rgba(255,255,255,.6); font-size: 14px; margin-bottom: 14px; }
+    .win.dview { display: none; } .win.dview.on { display: flex; }
+    .dvfull { position: relative; flex: 1; min-height: 0; margin-bottom: env(safe-area-inset-bottom); } .dvfull svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; } .dvfull circle { cursor: pointer; }
+    .dvchip { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); background: rgba(20,20,20,.85); border: 2px solid rgba(255,255,255,.14); border-radius: 16px; padding: 7px 14px; text-align: center; pointer-events: none; max-width: calc(100% - 130px); }
+    .dvchip b { display: block; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .dvchip span { font-size: 12px; color: rgba(255,255,255,.65); } .dvchip i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
+    .dvspan { position: absolute; right: 8px; top: 10px; display: flex; flex-direction: column; gap: 4px; } .dvspan div { font: 800 10px Arial, sans-serif; text-transform: uppercase; padding: 5px 7px; border-radius: 10px; background: rgba(20,20,20,.8); border: 2px solid rgba(255,255,255,.18); cursor: pointer; } .dvspan div.on { background: var(--color-4); border-color: var(--color-4); }
+    .dview-b .dv-svg { width: 100%; max-width: 560px; display: block; margin: 8px auto 4px; } .dview-b .dv-svg.dv-sq { max-width: none; margin: 10px 0 4px; } .dview-b .dv-svg [data-dv] { cursor: pointer; }
+    .dview-b .dv-tabs { display: flex; gap: 6px; margin: 8px 0; } .dview-b .dv-tabs div { flex: 1; text-align: center; padding: 8px 4px; border-radius: 14px; border: 3px solid #000; background: #fff; color: #000; font: 800 12px Arial, sans-serif; text-transform: uppercase; cursor: pointer; } .dview-b .dv-tabs div.on { background: var(--color-4); color: #fff; }
+    .dview-b .dv-sum { text-align: center; font-size: 14px; color: rgba(255,255,255,.75); margin: 4px 0; } .dview-b .dv-sum b { color: #fff; font-size: 18px; }
+    .dview-b .dv-key { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px 12px; margin: 10px 0; }
+    .dview-b .dv-key div { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; cursor: pointer; font-size: 13px; min-width: 0; } .dview-b .dv-key div.on { background: var(--bg-3); }
+    .dview-b .dv-key i, .dview-b .dv-row i { width: 12px; height: 12px; border-radius: 3px; flex: none; } .dview-b .dv-key span { flex: 1; min-width: 0; line-height: 1.2; } .dview-b .dv-key b { color: rgba(255,255,255,.6); }
+    .dview-b .dv-row { display: flex; align-items: center; gap: 10px; padding: 8px 4px; border-top: 1px solid rgba(255,255,255,.07); font-size: 14px; } .dview-b .dv-row em { margin-left: auto; font-style: normal; color: rgba(255,255,255,.5); font-size: 12px; }
     .api .api-b { background: var(--bg-2); border: 3px solid rgba(255,255,255,.12); border-radius: 18px; padding: 12px 14px; margin-bottom: 8px; display: flex; flex-direction: column; gap: 6px; }
     .api .api-h { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; } .api .api-h b { font-size: 15px; } .api .api-h span { font-size: 11px; text-transform: uppercase; letter-spacing: .8px; color: rgba(255,255,255,.5); }
     .api .api-bar { height: 10px; border-radius: 5px; background: var(--bg-4); overflow: hidden; } .api .api-bar i { display: block; height: 100%; border-radius: 5px; transition: width .4s; }
@@ -3226,6 +3238,8 @@ const artStatLive = () => { if (artStatT) return; artStatT = setTimeout(() => { 
 function dataPage() {
     return `<div class="dv" style="--dv:#000">Collection</div><div class="note">Every season, episode and film as a simple node, all in one window, no scrolling.</div>
         <div class="brow"><div class="btn" data-x="wall">View all seasons</div><div class="btn" data-x="ewall">View all episodes</div><div class="btn" data-x="fwall">View all films</div></div>
+        <div class="dv" style="--dv:#000">Views</div><div class="note">How your watching has flowed over time, and what's become of every series you've added.</div>
+        <div class="brow"><div class="btn" data-x="stream">Watching stream</div><div class="btn" data-x="flow">What happens to shows</div></div>
         <div class="dv" style="--dv:#000">Trakt API</div>
         <div class="setc" data-x="api" role="button" style="height:60px;margin:0 0 6px"><div class="sl"><b>API status</b><i>${esc(T.rateText())}</i></div>${SET_SVG}</div>
         <div class="dv" style="--dv:#000">Artwork</div><div id="artStat">${artStat()}</div>
@@ -3256,8 +3270,89 @@ function wireData() {
     on('syncnow', () => { autoSync(true); render(); });
     on('wall', openWall);
     on('ewall', openEpWall);
+    on('stream', () => openDView('stream'));
+    on('flow', () => openDView('flow'));
     on('fwall', openFilmWall);
     on('api', openApi);
+}
+// ===== VIEWS (Data tab): the watching stream and what happens to shows =====
+// Stream: episodes watched each month, a layer per series (the eight with most in the span, the rest as Other), laid
+// round a centre line so it flows; built from each episode's watch date. Flow: every series you've added, split into
+// started or not, then where the started ones are now (complete, caught up, watching lately, or stalled two months+).
+let dvKind = 'stream', dvSpan = '1y', dvPick = null;
+addEventListener('resize', () => { if (win.classList.contains('dview') && win.classList.contains('on') && dvKind === 'stream') { clearTimeout(drawDots.t); drawDots.t = setTimeout(drawDots, 150); } });
+function openDView(k) { dvKind = k; dvPick = null; win.className = 'win sp dview on';
+    win.onclick = ev => { const b = ev.target.closest('[data-dv]'); if (!b) return; const x = b.dataset.dv;
+        if (x === 'back') { closeWin(); render(); return; }
+        if (x.startsWith('span:')) { dvSpan = x.slice(5); dvPick = null; return drawDView(); }
+        if (x.startsWith('dspan:')) { dotSpan = +x.slice(6); dvPick = null; return drawDView(); }
+        if (x.startsWith('pick:')) { const v = x.slice(5); dvPick = dvPick === v ? null : v; return drawDView(); } };
+    drawDView(); }
+const DV_MONTHS = { '1y': 12, '2y': 24, '5y': 60 };
+// the watching stream as episode dots: a column per month, a dot per episode watched in it, in its series' colour,
+// a series' dots together; sized and spaced so the busiest month runs the full height of the window. Tap a dot to
+// pick its series out. 12 months or 2 years.
+let dotSpan = 12;
+function drawDots() {
+    const now = new Date(), M = dotSpan, m0 = now.getFullYear() * 12 + now.getMonth() - (M - 1), L = []; let noDate = 0;
+    DB.shows.forEach(S => { const v = new Array(M).fill(0); let n = 0;
+        S.seasons.forEach(s => s.eps.forEach(e => { if (!e.w) return; const a = realAt(e.wa); if (!a) { noDate++; return; }
+            const d = new Date(a), k = d.getFullYear() * 12 + d.getMonth() - m0; if (k >= 0 && k < M) { v[k]++; n++; } }));
+        if (n) L.push({ id: S.id, name: S.name, col: S.color, v, n }); });
+    L.sort((a, b) => b.n - a.n);
+    win.innerHTML = `<div class="sh-head"><div class="bk" data-dv="back">Back</div><h2>Watching stream</h2></div><div class="dvfull"><svg></svg><div class="dvchip"></div>
+        <div class="dvspan">${[[12, '12 mo'], [24, '2 yr']].map(([k, l]) => `<div data-dv="dspan:${k}" class="${k === M ? 'on' : ''}">${l}</div>`).join('')}</div></div>`;
+    const box = win.querySelector('.dvfull'), svg = box.querySelector('svg'), W = box.clientWidth, H = box.clientHeight, MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    const T = Array.from({ length: M }, (_, k) => L.reduce((t, l) => t + l.v[k], 0)), all = T.reduce((a, b) => a + b, 0), pk = dvPick && L.find(l => l.id === dvPick);
+    const chip = box.querySelector('.dvchip');
+    chip.innerHTML = pk ? `<b><i style="background:${pk.col}"></i>${esc(pk.name)}</b><span>${pk.n} episode${pk.n === 1 ? '' : 's'} in the last ${M === 12 ? '12 months' : '2 years'} · tap again for all</span>`
+        : `<b>${all} episode${all === 1 ? '' : 's'} · ${L.length} series</b><span>${all ? 'the last ' + (M === 12 ? '12 months' : '2 years') + ' · each dot is an episode · tap one' : 'nothing watched in this time'}${noDate ? ` · ${noDate} without a date not shown` : ''}</span>`;
+    if (!all) { svg.innerHTML = ''; return; }
+    const top0 = chip.offsetHeight + 22, bot = 30, h = H - top0 - bot, colW = W / M, mx = Math.max(...T);
+    // dots across each column: whichever makes them biggest while the busiest month fits; then the rows spread to the full height
+    let c = 1, best = 0; for (let cc = 1; cc <= 40; cc++) { const dd = Math.min((colW - 2) / cc, h / Math.ceil(mx / cc)); if (dd > best) { best = dd; c = cc; } }
+    const dy = h / Math.ceil(mx / c), dx = (colW - 2) / c, r = Math.max(.6, Math.min(dx, dy) * .42); let g = '';
+    for (let k = 0; k < M; k++) { const rows = Math.ceil(T[k] / c), y0 = top0 + (h - rows * dy) / 2, x0 = k * colW + 1; let q = 0;
+        L.forEach(l => { const dim = dvPick && dvPick !== l.id; for (let j = 0; j < l.v[k]; j++, q++) { const rr = Math.floor(q / c), cc = q % c;
+            g += `<circle data-dv="pick:${l.id}" cx="${(x0 + cc * dx + dx / 2).toFixed(1)}" cy="${(y0 + rr * dy + dy / 2).toFixed(1)}" r="${r.toFixed(2)}" fill="${l.col}" fill-opacity="${dim ? .12 : 1}"/>`; } }); }
+    const narrow = colW < 34;
+    g += Array.from({ length: M }, (_, k) => k).filter(k => !(M > 12 && narrow) || (M - 1 - k) % 3 === 0).map(k => { const mm = (m0 + k) % 12, yy = Math.floor((m0 + k) / 12);
+        const t = M > 12 ? MON[mm] + ' ' + String(yy).slice(2) : narrow ? MON[mm][0] : MON[mm];      // two years: every label says its year
+        return `<text x="${Math.min(Math.max(k * colW + colW / 2, 14), W - 14).toFixed(1)}" y="${H - 11}" text-anchor="middle" font-size="${narrow ? 10 : 11.5}" font-weight="800" fill="rgba(255,255,255,.55)" font-family="Arial">${t}</text>`; }).join('');
+    svg.innerHTML = g;
+}
+function drawDView() {
+    const full = (win.clientWidth || innerWidth) - 2 * (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--margin')) || 14);
+    const W = Math.round(dvKind === 'stream' ? full : Math.min(560, full)), mon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    let body = '';
+    if (dvKind === 'stream') return drawDots();
+    {
+        const all = DB.shows, st = all.filter(S => seen(S)), fresh = all.filter(S => !seen(S)), now = Date.now();
+        const outs = [['done', 'Complete', 'var(--gold)', st.filter(S => stateOf(S) === 'done')], ['caught', 'Caught up', '#8f670c', st.filter(S => stateOf(S) === 'caught')],
+            ['watching', 'Watching', 'var(--done)', st.filter(S => stateOf(S) === 'watching' && now - lastWatched(S) < 60 * 864e5)], ['stalled', 'Stalled', '#a34d4d', st.filter(S => stateOf(S) === 'watching' && now - lastWatched(S) >= 60 * 864e5)]].filter(o => o[3].length);
+        const groups = { added: ['Added', all], started: ['Started', st], fresh: ['Not started', fresh] }; outs.forEach(o => { groups[o[0]] = [o[1], o[3]]; });
+        const H = Math.round(Math.min(380, Math.max(260, W * .8))), GAP = 12, n = all.length || 1, k = (H - GAP * Math.max(2, outs.length - 1)) / n, X = [0, Math.round(W * .44), W - 16];
+        const band = (x0, y0, x1, y1, h, c, id) => `<path data-dv="pick:${id}" d="M ${x0} ${y0.toFixed(1)} C ${(x0 + x1) / 2} ${y0.toFixed(1)} ${(x0 + x1) / 2} ${y1.toFixed(1)} ${x1} ${y1.toFixed(1)} L ${x1} ${(y1 + h).toFixed(1)} C ${(x0 + x1) / 2} ${(y1 + h).toFixed(1)} ${(x0 + x1) / 2} ${(y0 + h).toFixed(1)} ${x0} ${(y0 + h).toFixed(1)} Z" fill="${c}" fill-opacity="${dvPick && dvPick !== id ? .12 : .45}"/>`;
+        const node = (x, y, h, c, id) => `<rect data-dv="pick:${id}" x="${x}" y="${y.toFixed(1)}" width="16" height="${Math.max(2, h).toFixed(1)}" rx="3" fill="${c}"/>`;
+        const lab = (x, y, t, a) => `<text x="${x}" y="${y.toFixed(1)}" text-anchor="${a}" font-size="12" font-weight="900" fill="#fff" style="paint-order:stroke" stroke="#1e1e1e" stroke-width="3" pointer-events="none">${esc(t)}</text>`;
+        const hs = st.length * k, hf = fresh.length * k, yF = hs + (fresh.length && st.length ? GAP * 2 : 0);
+        let g = node(X[0], 0, n * k, '#8a8a8a', 'added');
+        if (st.length) g += band(X[0] + 16, 0, X[1], 0, hs, 'var(--done)', 'started') + node(X[1], 0, hs, 'var(--done)', 'started');
+        if (fresh.length) g += band(X[0] + 16, hs, X[1], yF, hf, '#8a8a8a', 'fresh') + node(X[1], yF, hf, '#6a6a6a', 'fresh');
+        let ys = 0, yo = 0, labs = lab(X[0] + 22, n * k / 2 + 4, 'Added ' + all.length, 'start');
+        outs.forEach(([id, name, c, L]) => { const h = L.length * k; g += band(X[1] + 16, ys, X[2], yo, h, c, id) + node(X[2], yo, h, c, id); labs += lab(X[2] - 6, yo + h / 2 + 4, name + ' ' + L.length, 'end'); ys += h; yo += h + GAP; });
+        if (st.length) labs += lab(X[1] + 22, hs / 2 + 4, 'Started ' + st.length, 'start');
+        if (fresh.length) labs += lab(X[1] + 22, yF + hf / 2 + 4, 'Not started ' + fresh.length, 'start');
+        const Hh = Math.max(yo - GAP, yF + hf, n * k), pk = dvPick && groups[dvPick];
+        body = `<svg class="dv-svg" viewBox="0 -16 ${W} ${Hh + 22}"><text x="0" y="-5" font-size="10" font-weight="800" fill="rgba(255,255,255,.5)" letter-spacing=".8">ADDED</text><text x="${X[1] + 8}" y="-5" text-anchor="middle" font-size="10" font-weight="800" fill="rgba(255,255,255,.5)" letter-spacing=".8">STARTED</text><text x="${W}" y="-5" text-anchor="end" font-size="10" font-weight="800" fill="rgba(255,255,255,.5)" letter-spacing=".8">WHERE THEY ARE</text>${g}${labs}</svg>
+            <div class="dv-key">${Object.entries(groups).map(([id, [name, L]]) => `<div data-dv="pick:${id}" class="${dvPick === id ? 'on' : ''}"><span>${esc(name)}</span><b>${L.length}</b></div>`).join('')}</div>
+            ${pk ? `<div class="dv-list"><div class="dv">${esc(pk[0])} · ${pk[1].length}</div>${pk[1].slice().sort((a, b) => article(a.name).localeCompare(article(b.name))).map(S => `<div class="dv-row"><i style="background:${S.color}"></i>${esc(S.name)}<em>${seen(S)}/${total(S)}</em></div>`).join('')}</div>`
+                : '<div class="note">Tap a band or a name to list its series. Stalled: part way, nothing watched in two months.</div>'}`;
+    }
+    const b0 = win.querySelector('.body'), sy = b0 ? b0.scrollTop : 0;
+    win.innerHTML = `<div class="sh-head"><div class="bk" data-dv="back">Back</div><h2>${dvKind === 'stream' ? 'Watching stream' : 'What happens to shows'}</h2></div><div class="body dview-b">${body}</div>`;
+    const b = win.querySelector('.body'); if (b) b.scrollTop = sy;
 }
 // ===== TRAKT API window (Data tab): how many calls are left in each allowance, when they refill, what's been
 // using them, and a probe that asks Trakt directly. Updates every second while open. =====
