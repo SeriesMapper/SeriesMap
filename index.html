@@ -1818,7 +1818,7 @@ function mAdd(mv, w, wa) {
     let m = DB.movies.find(x => x.trakt === mv.ids.trakt);
     if (!m) { m = { id: uid(), trakt: mv.ids.trakt, slug: mv.ids.slug, t: mv.title, y: mv.year || null, rel: mv.released || null, rt: mv.runtime || null, w: 0, added: Date.now() }; DB.movies.push(m); }
     else { if (mv.released) m.rel = mv.released; if (mv.runtime) m.rt = mv.runtime; if (mv.title) m.t = mv.title; }
-    if (w) { m.w = 1; if (wa) m.wa = wa; }
+    if (w && mOut(m)) { m.w = 1; if (wa) m.wa = wa; }      // not out yet: can't be played
     return m;
 }
 // played today, or played on an unknown date (kept with no date here and on Trakt); unplaying removes it
@@ -1827,10 +1827,11 @@ const mLog = m => { if (!m.log) m.log = m.w ? [{ at: realAt(m.wa) }].concat(Arra
 // after the log changes: watched or not, how many plays, the latest dated one
 function mFromLog(m) { const L = mLog(m); m.plays = L.length; m.w = L.length ? 1 : 0; const d = L.map(x => x.at).filter(Boolean).sort().pop();
     delete m.wa; delete m.wu; if (L.length) { if (d) m.wa = d; else m.wu = 1; } }
-function mPlay(m, unknown) {
+function mPlay(m, unknown) { if (!mOut(m)) return toast('Not out yet');
     const at = unknown ? null : new Date().toISOString(); mLog(m).unshift({ at }); mFromLog(m); save();
     T.sendMovie(m, true, at || 'unknown'); }
-function mWatch(m, w, unknown) { m.w = w ? 1 : 0; delete m.wa; delete m.wu;
+function mWatch(m, w, unknown) { if (w && !mOut(m)) return toast('Not out yet');
+    m.w = w ? 1 : 0; delete m.wa; delete m.wu;
     if (w) { if (unknown) m.wu = 1; else m.wa = new Date().toISOString(); }
     save(); T.sendMovie(m, w, w ? (unknown ? 'unknown' : m.wa) : undefined); }
 // ===== the watch log: every play of a film, in a window of its own over the film =====
@@ -1902,7 +1903,10 @@ async function slogRemove(S, i) {
 //  Watchlist: every film out and not played yet, in release order. It takes over a Watchlist already here (from Trakt, or
 //   one named so); a film from Trakt's watchlist joins the library, so it's on it too.
 //  Coming soon: every film not out yet, by release date; those with no date yet (TBA) last, by title.
-function autoWL() { if (!DB.movies || !DB.mgroups) return;
+// a film that isn't out can't have been played: any marked so (by a slip, or a play on Trakt) is shown unplayed here.
+// Trakt's own record is left alone; a play of it from Trakt is passed over until the film is out
+function mUnplayFuture() { let n = 0; DB.movies.forEach(m => { if (m.w && !mOut(m)) { m.w = 0; delete m.wa; delete m.wu; delete m.plays; delete m.log; n++; } }); if (n) save(); }
+function autoWL() { if (!DB.movies || !DB.mgroups) return; mUnplayFuture();
     let G = DB.mgroups.find(g => g.auto === 'unplayed') || DB.mgroups.find(g => g.tl === 'watchlist') || DB.mgroups.find(g => g.kind === 'list' && /^watch ?list$/i.test(g.name.trim()));
     if (!G) { G = { id: uid(), kind: 'list', name: 'Watchlist', color: COLORS[DB.mgroups.length % COLORS.length], films: [], tl: 'watchlist' }; DB.mgroups.push(G); }
     const ids = DB.movies.filter(m => !m.w && mOut(m)).sort((a, b) => relKey(a).localeCompare(relKey(b)) || a.t.localeCompare(b.t)).map(m => m.id);
@@ -2512,7 +2516,7 @@ function deckFor(G) { const D = { dh: [], den: 0, msg: '', go: 0, filling: 0,
 // the deck's body: the card, the line on Trakt's limit, and the buttons
 const deckHtml = () => `<div class="dsc-deck" id="ddeck"></div><div class="dsc-rl" id="drl">${esc(T.rateText())}</div><div class="dsc-bar"><button class="no" data-dx="pass" aria-label="Pass">✕</button><button class="un" data-dx="undo" aria-label="Undo">↺</button><button class="up" data-dx="seen" aria-label="Seen it">↑</button><button class="yes" data-dx="add" aria-label="Add">✓</button></div>`;
 setInterval(() => { const el = $('drl'); if (el) el.textContent = T.rateText(); }, 1000);
-function deckClick(d) { if (d.dx === 'undo') discUndo(); else if (d.dx === 'more') discStart(!DK.c() || DK.c().none); else discGo(d.dx); }
+function deckClick(d) { if (d.dx === 'undo') discUndo(); else if (d.dx === 'more') discStart(true); else discGo(d.dx); }      // Find more: a fresh stream
 function dRej() { const r = DB.settings.mrej || (DB.settings.mrej = {}), now = Date.now(); for (const k in r) if (now - r[k] > DREJ) delete r[k]; return r; }
 const dHave = () => new Set(DB.movies.map(m => m.trakt));
 const dFree = (x, have, rej) => !have.has(x.ids.trakt) && !rej[x.ids.trakt];
@@ -2595,7 +2599,7 @@ async function discEnrich() { const D = DK; if (!D) return; const c = D.c(); if 
     const live = () => D.c() === c && D.live();
     try { for (;;) { if (!live()) break; const cur = discCur(), x = cur && !cur.cast ? cur : c.sp ? discList().find(z => !z.cast) : null;
         if (!x) { if (c.sp || !cur) break;
-            const sp = { d: {}, a: {} }; for (let i = 0; i < c.asked.length; i++) await dSpAdd(sp, c.asked[i]);
+            const sp = { d: {}, a: {} }, ids = c.asked.slice(-12); for (const i of ids) await dSpAdd(sp, i);      // the last dozen used (Discover's can run to hundreds); later ones add themselves
             c.sp = sp; c.list.concat(c.pool).forEach(z => discWhy(z, sp)); save(); if (live()) discPatch(); continue; }
         await dPeople(x, c.sp); save(); if (live() && discCur() === x) discPatch(); } }
     finally { D.den = 0; } }
@@ -2627,8 +2631,8 @@ function discGo(how) { if (!DK || DK.go) return; const x = discCur(), c = $('dde
     c.style.transform = how === 'seen' ? `translateY(${-innerHeight * 1.1}px)` : `translateX(${(how === 'add' ? 1 : -1) * innerWidth * 1.1}px)`;
     const h = { id: x.ids.trakt, how };
     if (how === 'pass') dRej()[x.ids.trakt] = Date.now();
-    else { const m = mAdd({ ids: x.ids, title: x.title, year: x.year, released: x.released, runtime: x.runtime }); h.mid = m.id; if (how === 'seen') mWatch(m, true, true); D.add(m); }
-    save(); D.dh.push(h); dFill(D.c()); toast(how === 'add' ? D.added : how === 'seen' ? 'Added as played, date unknown' : 'Passed for 30 days', 1400);
+    else { const m = mAdd({ ids: x.ids, title: x.title, year: x.year, released: x.released, runtime: x.runtime }); h.mid = m.id; if (how === 'seen' && mOut(m)) mWatch(m, true, true); else if (how === 'seen') how = 'soon'; D.add(m); }
+    save(); D.dh.push(h); dFill(D.c()); toast(how === 'soon' ? 'Not out yet, so added unplayed' : how === 'add' ? D.added : how === 'seen' ? 'Added as played, date unknown' : 'Passed for 30 days', 1400);
     setTimeout(() => { D.go = 0; if (D.live()) discDraw(true); }, 300); }
 function discUndo() { if (!DK || DK.go) return; const h = DK.dh.pop(); if (!h) return;
     if (h.how === 'pass') delete dRej()[h.id];
@@ -2648,7 +2652,7 @@ function discHook(c) { let x0 = 0, y0 = 0, dx = 0, dy = 0, on = false, ax = '';
         c.classList.add('home'); c.style.transform = ''; c.querySelectorAll('.stamp').forEach(s => { s.style.opacity = 0; }); };
     c.onpointerup = up; c.onpointercancel = up; }
 addEventListener('keydown', e => { if (!DK || !DK.live()) return;
-    const k = { ArrowRight: 'add', ArrowLeft: 'pass', ArrowUp: 'seen' }[e.key]; if (k) { e.preventDefault(); discGo(k); } });
+    const k = { ArrowRight: 'add', ArrowLeft: 'pass', ArrowUp: 'seen' }[e.key]; if (k) { e.preventDefault(); e.stopImmediatePropagation(); discGo(k); } }, true);      // first, so the arrows don't also switch the page's tabs
 async function maddSearch() { const term = madd.term.trim(); if (!term) { madd.found = []; madd.pick.clear(); return drawMovieAdd(); }
     try { const r = await T.req('/search/movie?extended=full&limit=20&query=' + encodeURIComponent(term)); if (!win.classList.contains('on') || madd.tab !== 'trakt' || madd.term.trim() !== term) return;
         madd.found = r || []; madd.pick.clear(); madd.msg = madd.found.length ? '' : 'Trakt found nothing for that.'; }
@@ -2680,7 +2684,7 @@ async function maddClick(ev) {
 async function mPullWatched(exact) {
     const r = await T.all('/sync/watched/movies?extended=full', { auth: true }), has = new Set(); let seen = 0, changed = 0, added = 0;
     r.forEach(x => { if (!x || !x.movie || !x.movie.ids) return; const before = DB.movies.length, m0 = DB.movies.find(z => z.trakt === x.movie.ids.trakt), was = m0 && m0.w;
-        const at = realAt(x.last_watched_at), m = mAdd(x.movie, 1, at); m.plays = x.plays || 1; if (at) delete m.wu; else { m.wu = 1; delete m.wa; } has.add(m.trakt); seen++; if (DB.movies.length > before) added++; else if (!was) changed++; });
+        const at = realAt(x.last_watched_at), m = mAdd(x.movie, 1, at); if (!mOut(m)) return; m.plays = x.plays || 1; if (at) delete m.wu; else { m.wu = 1; delete m.wa; } has.add(m.trakt); seen++; if (DB.movies.length > before) added++; else if (!was) changed++; });
     if (exact && !T.pending()) DB.movies.forEach(m => { if (m.trakt && m.w && !has.has(m.trakt)) { m.w = 0; delete m.wa; delete m.plays; changed++; } });
     return { seen, changed, added };
 }
