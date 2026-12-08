@@ -2457,7 +2457,7 @@ function drawMo(keepScroll) {
                 ${lib.map(m => `<div class="fm in" data-madd="${m.id}"><div class="n">+</div><div class="t">${esc(m.t)}</div><div class="y">${m.y || ''}</div></div>`).join('')}
                 ${G.kind === 'fr' && mo.term.trim() ? DB.shows.filter(S => !(G.shows || []).includes(S.id) && S.name.toLowerCase().includes(mo.term.trim().toLowerCase())).slice(0, 20).map(S => `<div class="fm in" data-madds="${S.id}"><div class="n">+</div><div class="t">${esc(S.name)}</div><span class="tag">Series</span><div class="y">${S.year || ''}</div></div>`).join('') : ''}
                 ${mo.term.trim() ? `${T.ok() ? `<div class="btn" data-mx="tsearch">${mo.busy ? 'Searching…' : 'Search Trakt for “' + esc(mo.term.trim()) + '”'}</div>` : ''}
-                    ${mo.found.map((x, i) => { const own = DB.movies.find(m => m.trakt === x.movie.ids.trakt), there = own && have.has(own.id);
+                    ${mo.found.map((x, i) => { const own = mFind(x.movie), there = own && have.has(own.id);
                         return there ? '' : `<div class="fm in" data-mtadd="${i}"><div class="n">+</div><div class="t">${esc(x.movie.title)}</div><div class="y">${x.movie.year || ''}</div></div>`; }).join('')}
                     ${mo.msg ? `<div class="note">${esc(mo.msg)}</div>` : ''}` : ''}
                 <div class="dv">${G.kind === 'fr' ? 'Franchise' : 'Playlist'}</div><div class="btn ${sure === 'gdel:' + G.id ? 'red' : ''}" data-mx="delgroup">${sure === 'gdel:' + G.id ? 'Sure? Delete it (its films and series stay)' : 'Delete ' + (G.kind === 'fr' ? 'franchise' : 'playlist')}</div>
@@ -2491,7 +2491,7 @@ function drawMo(keepScroll) {
     const fc = win.querySelector('.fcard'); if (fc) filmHook(fc);
 }
 async function moTrakt() { if (!T.ok() || !mo.term.trim() || mo.busy) return; mo.busy = true; drawMo(true);
-    try { mo.found = (await T.req('/search/movie?extended=full&limit=20&query=' + encodeURIComponent(mo.term.trim()))) || []; mo.msg = mo.found.length ? '' : 'Trakt found nothing for that.'; }
+    try { mo.found = await mSearch(mo.term.trim()); mo.msg = mo.found.length ? '' : 'Nothing found for that.'; }
     catch (e) { mo.msg = e.message; }
     mo.busy = false; drawMo(true); }
 function moClick(ev) {
@@ -2530,7 +2530,7 @@ function moClick(ev) {
     if (d.mup !== undefined || d.mdn !== undefined) { const i = +(d.mup ?? d.mdn), j = i + (d.mup !== undefined ? -1 : 1); const f = grpFilms(G).map(m => m.id); if (j < 0 || j >= f.length) return; [f[i], f[j]] = [f[j], f[i]]; G.films = f; save(); return drawMo(true); }
     if (d.mrm) { G.films = G.films.filter(x => x !== d.mrm); save(); return drawMo(true); }
     if (d.madd) { if (!G.films.includes(d.madd)) G.films.push(d.madd); save(); return drawMo(true); }
-    if (d.mtadd !== undefined) { const x = mo.found[+d.mtadd]; if (!x) return; const m = mAdd(x.movie); if (!G.films.includes(m.id)) G.films.push(m.id); save(); return drawMo(true); }
+    if (d.mtadd !== undefined) { const x = mo.found[+d.mtadd]; if (!x) return; mTrakt(x.movie).then(mv => { const m = mAdd(mv); if (!G.films.includes(m.id)) G.films.push(m.id); save(); drawMo(true); }, e => toast(e.message)); return; }
 }
 
 // ----- Add New for films: Trakt search, a new franchise or playlist, or bring films in from Trakt -----
@@ -2541,7 +2541,7 @@ function drawMovieAdd() {
     if (t === 'trakt') {      // each film found: on the watchlist, played today, or played on an unknown date
         const wl = DB.mgroups.find(g => g.tl === 'watchlist');
         body = T.ok() ? `<div class="dv">Search Trakt</div><input class="fld" id="mts" placeholder="Film title..." value="${esc(madd.term)}" autocomplete="off">
-            <div class="dv">Films</div>${madd.found.length ? madd.found.map((x, k) => { const m = DB.movies.find(z => z.trakt === x.movie.ids.trakt), onWl = !!(m && wl && wl.films.includes(m.id));
+            <div class="dv">Films</div>${madd.found.length ? madd.found.map((x, k) => { const m = mFind(x.movie), onWl = !!(m && wl && wl.films.includes(m.id));
                 const st = m ? (m.w ? (m.wu ? 'Played · unknown date' : 'Played') : onWl ? 'On your watchlist' : 'In your films') : '';
                 return `<div class="mres"><div class="mres-h"><b>${esc(x.movie.title)}</b><small>${x.movie.year || 'Year unknown'}${x.movie.runtime ? ' · ' + x.movie.runtime + ' min' : ''}${st ? ' · ' + st.toUpperCase() : ''}</small></div>
                     <div class="mres-d"><div class="${onWl ? 'on' : ''}" data-ma="wl:${k}">+ Watchlist</div><div class="${m && m.w && !m.wu ? 'on' : ''}" data-ma="now:${k}">Played today</div><div class="${m && m.w && m.wu ? 'on' : ''}" data-ma="unk:${k}">Played · unknown</div></div></div>`; }).join('')
@@ -2587,55 +2587,91 @@ const deckHtml = () => `<div class="dsc-deck" id="ddeck"></div><div class="dsc-r
 setInterval(() => { const el = $('drl'); if (el) el.textContent = T.rateText(); }, 1000);
 function deckClick(d) { if (d.dx === 'undo') discUndo(); else if (d.dx === 'more') discStart(true); else discGo(d.dx); }      // Find more: a fresh stream
 function dRej() { const r = DB.settings.mrej || (DB.settings.mrej = {}), now = Date.now(); for (const k in r) if (now - r[k] > DREJ) delete r[k]; return r; }
-const dHave = () => new Set(DB.movies.map(m => m.trakt));
-const dFree = (x, have, rej) => !have.has(x.ids.trakt) && !rej[x.ids.trakt];
+const dHave = () => { const h = new Set(); DB.movies.forEach(m => { h.add(m.trakt); if (m.tmdb) h.add('t' + m.tmdb); }); return h; };
+const dFree = (x, have, rej) => !have.has(dk(x)) && !(x.ids.tmdb && have.has('t' + x.ids.tmdb)) && !rej[dk(x)];
 function discList() { const c = DK && DK.c(); if (!c || !c.pool) return []; const have = dHave(), rej = dRej(); return c.list.filter(x => dFree(x, have, rej)); }
 function discCur() { const c = DK && DK.c(), L = discList(); if (!L.length) return null;      // the card showing: a random one of the loaded
-    let x = L.find(z => z.ids.trakt === c.cur); if (!x) { x = L[Math.floor(Math.random() * L.length)]; c.cur = x.ids.trakt; save(); } return x; }
+    let x = L.find(z => dk(z) === c.cur); if (!x) { x = L[Math.floor(Math.random() * L.length)]; c.cur = dk(x); save(); } return x; }
 const dGenre = g => String(g).split('-').map(w => w ? w[0].toUpperCase() + w.slice(1) : w).join(' ');
 // signed in: the deck's calls count against your own 500, not the app's shared one; spaced wider than other calls
 const dAuth = retry => ({ auth: T.on(), space: 600, retry });
 // TMDB (with your own key, in Settings): a film's people from there instead, so they cost no Trakt calls
-const TM = { key: () => (DB.settings.tmk || '').trim(), ok: () => !!TM.key(), next: 0, n: [],
-    async get(path) { const k = TM.key(), v4 = k.length > 60, gap = TM.next - Date.now(); TM.next = Math.max(Date.now(), TM.next) + 260; if (gap > 0) await new Promise(ok => setTimeout(ok, gap));
-        const now = Date.now(); TM.n = TM.n.filter(t => now - t < 3e5); TM.n.push(now);
-        const r = await fetch('https://api.themoviedb.org/3' + path + (v4 ? '' : (path.includes('?') ? '&' : '?') + 'api_key=' + encodeURIComponent(k)), { headers: v4 ? { Authorization: 'Bearer ' + k } : {} });
-        if (!r.ok) throw new Error('TMDB said ' + r.status); return r.json(); } };
-const dSlim = mv => ({ ids: mv.ids, title: mv.title, year: mv.year, released: mv.released, runtime: mv.runtime, rating: mv.rating, genres: mv.genres, overview: mv.overview });
+// TMDB (with your own key, in Settings): what you browse (suggestions, film search, cast and crew, episode dates) comes from
+// there, so Trakt calls are kept for your own history, sync, lists, and turning a film you add into its Trakt film.
+// TMDB allows about 50 calls a second with no daily cap. A refused key (401) switches back to Trakt till the key is changed.
+const TM = { key: () => (DB.settings.tmk || '').trim(), bad: 0, ok: () => !!TM.key() && !TM.bad, next: 0, n: [],
+    async get(path) { const k = TM.key(), v4 = k.length > 60;
+        for (let tries = 0; ; tries++) {
+            const gap = TM.next - Date.now(); TM.next = Math.max(Date.now(), TM.next) + 120; if (gap > 0) await new Promise(ok => setTimeout(ok, gap));
+            const t0 = Date.now(), lg = { at: t0, m: 'GET', p: 'TMDB ' + path, b: 'm', st: 0, ms: 0 }; TM.n = TM.n.filter(t => t0 - t < 864e5); TM.n.push(t0);
+            let r; try { r = await fetch('https://api.themoviedb.org/3' + path + (v4 ? '' : (path.includes('?') ? '&' : '?') + 'api_key=' + encodeURIComponent(k)), { headers: v4 ? { Authorization: 'Bearer ' + k } : {} }); }
+            catch (e) { lg.st = 'fail'; lg.ms = Date.now() - t0; T.note(lg); throw new Error('Could not reach TMDB'); }
+            lg.st = r.status; lg.ms = Date.now() - t0; T.note(lg);
+            if (r.status === 429 && tries < 3) { await new Promise(ok => setTimeout(ok, (+r.headers.get('Retry-After') || 2) * 1000)); continue; }
+            if (r.status === 401) TM.bad = 1;
+            if (!r.ok) throw new Error('TMDB said ' + r.status); return r.json(); } } };
+const TMG = { 28: 'Action', 12: 'Adventure', 16: 'Animation', 35: 'Comedy', 80: 'Crime', 99: 'Documentary', 18: 'Drama', 10751: 'Family', 14: 'Fantasy', 36: 'History', 27: 'Horror',
+    10402: 'Music', 9648: 'Mystery', 10749: 'Romance', 878: 'Science Fiction', 10770: 'TV Movie', 53: 'Thriller', 10752: 'War', 37: 'Western' };
+// a TMDB film in the shape of a Trakt one (no Trakt id till it's added)
+const tmMv = r => ({ ids: { trakt: null, tmdb: r.id }, title: r.title || r.original_title || '', year: +(r.release_date || '').slice(0, 4) || null, released: r.release_date || null,
+    runtime: r.runtime || null, rating: r.vote_average || 0, genres: (r.genre_ids || (r.genres || []).map(g => g.id)).map(i => TMG[i]).filter(Boolean), overview: r.overview || '', poster: r.poster_path || null });
+const dk = x => x.ids.trakt || 't' + x.ids.tmdb;      // a deck film's key: its Trakt id, or its TMDB id till it has one
+// a TMDB film's Trakt film (one Trakt call, kept): needed to add it, so it syncs
+async function mTrakt(mv) { if (mv.ids.trakt) return mv;
+    const r = await tkGet('tt:' + mv.ids.tmdb, 365, async () => { const j = await T.req('/search/tmdb/' + mv.ids.tmdb + '?type=movie&extended=full'); const x = (j || []).find(z => z.movie); return x ? dSlim(x.movie) : null; });
+    if (!r) throw new Error('Trakt doesn\'t have ' + (mv.title || 'that film') + ' yet'); return r; }
+// a film of yours' TMDB id: kept on it; asked of Trakt once when it hasn't one
+async function mTmdb(m) { if (m.tmdb) return m.tmdb;
+    const j = await tkGet('mi:' + m.trakt, 3650, async () => { const x = await T.req('/movies/' + m.trakt, dAuth()); return x && x.ids ? x.ids.tmdb || 0 : 0; });
+    if (j) { m.tmdb = j; save(); } return j || null; }
+const dSlim = mv => ({ ids: mv.ids, poster: mv.poster, title: mv.title, year: mv.year, released: mv.released, runtime: mv.runtime, rating: mv.rating, genres: mv.genres, overview: mv.overview });
 // a film's directors and top 8 cast, by name: kept, TMDB when there's a key and its TMDB id, else Trakt (tried once, not 5 times)
 async function dPpl(id, tmdb) { const k = 'p:' + id, h = TKC.get(k); if (h && Date.now() - h.at < 90 * 864e5) return h.v;
     let p = null;
     if (TM.ok() && tmdb) try { const j = await TM.get('/movie/' + tmdb + '/credits');
         p = { d: (j.crew || []).filter(x => x.job === 'Director').map(x => x.name), c: (j.cast || []).sort((a, b) => a.order - b.order).slice(0, 8).map(x => x.name) }; } catch (e) {}
-    if (!p) { const j = await T.req('/movies/' + id + '/people', dAuth(1)).catch(() => null); if (j) p = { d: dDirs(j), c: dCast(j, 8) }; }
+    if (!p && typeof id === 'number') { const j = await T.req('/movies/' + id + '/people', dAuth(1)).catch(() => null); if (j) p = { d: dDirs(j), c: dCast(j, 8) }; }
     if (p) TKC.set(k, { at: Date.now(), v: p }); return p; }
 const dDirs = p => ((p && p.crew && p.crew.directing) || []).filter(x => x.job === 'Director' || (x.jobs || []).includes('Director')).map(x => x.person.name);
 const dCast = (p, n) => ((p && p.cast) || []).slice(0, n).map(x => x.person.name);
-const dItem = mv => ({ ids: mv.ids, title: mv.title, year: mv.year || null, released: mv.released || null, runtime: mv.runtime || null, rating: mv.rating || 0,
+const dItem = mv => ({ ids: mv.ids, poster: mv.poster || null, title: mv.title, year: mv.year || null, released: mv.released || null, runtime: mv.runtime || null, rating: mv.rating || 0,
     genres: (mv.genres || []).slice(0, 3).map(dGenre), overview: mv.overview || '', from: [], cast: null, tilt: +(Math.random() * 6 - 3).toFixed(1) });
 // a film's people: its top cast for the card, and its directors and wider cast for the lift
-async function dPeople(x, sp) { const p = await dPpl(x.ids.trakt, x.ids.tmdb); x.cast = p ? p.c.slice(0, 3) : []; x.pd = p ? p.d : []; x.pa = p ? p.c : []; discWhy(x, sp); }
+async function dPeople(x, sp) { const p = await dPpl(dk(x), x.ids.tmdb); x.cast = p ? p.c.slice(0, 3) : []; x.pd = p ? p.d : []; x.pa = p ? p.c : []; discWhy(x, sp); }
 // one of your films' directors and casts, into the shared lists the lift is measured against
-async function dSpAdd(sp, id) { const m = DB.movies.find(z => z.trakt === id); if (!m) return; const p = await dPpl(id, m.tmdb); if (!p) return;
+async function dSpAdd(sp, id) { const m = DB.movies.find(z => z.trakt === id); if (!m) return; const p = await dPpl(id, TM.ok() ? await mTmdb(m).catch(() => null) : m.tmdb); if (!p) return;
     p.d.forEach(d => sp.d[d] || (sp.d[d] = m.t)); p.c.slice(0, 6).forEach(a => (sp.a[a] || (sp.a[a] = [])).includes(m.t) || sp.a[a].push(m.t)); }
 // the films like a random film of yours (one not used yet this round; once all have been, a new round): those already in the
 // pool when some are still free; else the next page of its related films from Trakt; and once those run out (or Trakt
 // repeats a page), the next page of Trakt's popular films in its genre from within 8 years of it, which goes on much further.
 // null when no film of yours has any left; 'err' when Trakt didn't answer
-async function dSeed(c) { const D = DK; c.pg = c.pg || {}; c.gp = c.gp || {}; c.sg = c.sg || {};
+async function dSeed(c) { const D = DK, tm = TM.ok(); c.pg = c.pg || {}; c.gp = c.gp || {}; c.sg = c.sg || {}; c.tpg = c.tpg || {}; c.tgp = c.tgp || {};
+    const PG = tm ? c.tpg : c.pg, GP = tm ? c.tgp : c.gp;      // TMDB's pages and Trakt's are counted apart
     const have = dHave(), rej = dRej(), free = x => dFree(x, have, rej) && !c.list.includes(x), withFree = new Set();
     c.pool.forEach(x => { if (free(x)) x.from.forEach(t => withFree.add(t)); });
-    const ok = m => m.trakt && (c.pg[m.trakt] !== -1 || c.gp[m.trakt] !== -1 || withFree.has(m.t));
+    const ok = m => m.trakt && (PG[m.trakt] !== -1 || GP[m.trakt] !== -1 || withFree.has(m.t));
     let left = D.seeds().filter(m => ok(m) && !c.asked.includes(m.trakt));
     if (!left.length) { left = D.seeds().filter(ok); if (!left.length) return null; c.asked = []; }
     const m = left[Math.floor(Math.random() * left.length)], id = m.trakt; c.asked.push(id);
     let got = c.pool.filter(x => free(x) && x.from.includes(m.t));
     if (got.length) return got;
-    const take = rel => { const all = new Map(c.list.concat(c.pool).map(x => [x.ids.trakt, x])), h2 = dHave(), out = [];
-        rel.forEach(mv => { const k = mv && mv.ids && mv.ids.trakt; if (!k || h2.has(k) || k === id) return; let x = all.get(k); if (!x) { x = dItem(mv); all.set(k, x); c.pool.push(x); }
+    const take = rel => { const all = new Map(c.list.concat(c.pool).map(x => [dk(x), x])), h2 = dHave(), out = [];
+        rel.forEach(mv => { const k = mv && mv.ids && dk(mv); if (!k || k === 'tundefined' || h2.has(k) || k === id || (mv.ids.tmdb && (h2.has('t' + mv.ids.tmdb) || mv.ids.tmdb === m.tmdb))) return; let x = all.get(k); if (!x) { x = dItem(mv); all.set(k, x); c.pool.push(x); }
             if (!x.from.includes(m.t)) { x.from.push(m.t); discWhy(x, c.sp); } out.push(x); });
         return out.filter(free); };
     try {
+        const tid = tm ? await mTmdb(m).catch(() => null) : null;
+        if (tm && tid) {      // TMDB: its recommendations, 20 a page; then TMDB's most popular in its first genre within 8 years of it
+            if (PG[id] !== -1) { const pg = PG[id] || 1, j = await tkGet('tr:' + tid + ':' + pg, 21, async () => { const r = await TM.get('/movie/' + tid + '/recommendations?page=' + pg); return { n: r.total_pages || 0, r: (r.results || []).map(tmMv) }; });
+                PG[id] = pg < Math.min(j.n, 25) ? pg + 1 : -1;
+                if (c.sp && pg === 1) await dSpAdd(c.sp, id);
+                got = take(j.r); if (got.length) return got; }
+            if (GP[id] === -1) return [];
+            const g = await tkGet('tg:' + tid, 180, async () => { const r = await TM.get('/movie/' + tid); return { g: ((r.genres || [])[0] || {}).id || 0, y: +(r.release_date || '').slice(0, 4) || 0 }; });
+            const gp = GP[id] || 1, q = (g.g ? '&with_genres=' + g.g : '') + (g.y ? '&primary_release_date.gte=' + (g.y - 8) + '-01-01&primary_release_date.lte=' + (g.y + 8) + '-12-31' : '');
+            const j = await tkGet('tp:' + q + ':' + gp, 21, async () => { const r = await TM.get('/discover/movie?sort_by=popularity.desc&vote_count.gte=50&page=' + gp + q); return { n: r.total_pages || 0, r: (r.results || []).map(tmMv) }; });
+            GP[id] = gp < Math.min(j.n, 100) ? gp + 1 : -1;
+            return take(j.r); }
         if (c.pg[id] !== -1) { const pg = c.pg[id] || 1, rel = await tkGet('r:' + id + ':' + pg, 21, async () => ((await T.req('/movies/' + id + '/related?extended=full&limit=10&page=' + pg, dAuth())) || []).map(x => dSlim(x.movie || x)));
             const seen = c.seen || (c.seen = {}), sig = rel.map(x => x.ids && x.ids.trakt).join(','), same = pg > 1 && seen[id] === sig; seen[id] = sig;
             c.pg[id] = rel.length >= 10 && !same ? pg + 1 : -1; if (same) delete seen[id];
@@ -2655,11 +2691,11 @@ async function dFill(c) { const D = DK; if (!D || D.filling) return; D.filling =
     try { let dry = 0, errs = 0;
         for (;;) { if (D.c() !== c) break;
             const have = dHave(), rej = dRej(), keep = new Set(D.dh.map(h => h.id));
-            c.list = c.list.filter(x => dFree(x, have, rej) || keep.has(x.ids.trakt)); c.pool = c.pool.filter(x => dFree(x, have, rej) && !c.list.includes(x)).slice(-300);
+            c.list = c.list.filter(x => dFree(x, have, rej) || keep.has(dk(x))); c.pool = c.pool.filter(x => dFree(x, have, rej) && !c.list.includes(x)).slice(-300);
             if (discList().length >= DLOAD) break;
             if (dry >= 150) { D.msg = 'Nothing new turned up from the last 150 of ' + D.whose + '. Find more keeps looking.'; break; }
             // near Trakt's limit (1000 calls each 5 minutes), or told to wait: hold off till it's clear, then carry on
-            const rt = T.rate(); if (rt.cool || rt.left < 15) { if (!live()) break; await new Promise(ok => setTimeout(ok, Math.min(5000, Math.max(500, (rt.cool || rt.reset) - Date.now())))); continue; }
+            const rt = T.rate(); if (!TM.ok() && (rt.cool || rt.left < 15)) { if (!live()) break; await new Promise(ok => setTimeout(ok, Math.min(5000, Math.max(500, (rt.cool || rt.reset) - Date.now())))); continue; }
             const got = await dSeed(c); if (D.c() !== c) break;
             if (got === null) { c.none = 1; D.msg = 'Trakt has no more films like ' + D.like + ' right now. Passed films come back after 30 days.'; break; }
             if (got === 'err') { if (++errs >= 3) { D.msg = 'Trakt isn\'t answering right now. Find more tries again.'; break; } await new Promise(ok => setTimeout(ok, 3000)); continue; }
@@ -2695,9 +2731,13 @@ function discStart(force) { if (!T.ok() || !DK) return; DK.msg = '';
         c = DK.set({ at: Date.now(), asked: [], pool: [], list: [], cur: null, sp: null }); DK.dh = []; save(); }
     if (discList().length < DLOAD) dFill(c); discDraw(); }
 const dHm = m => Math.floor(m / 60) + 'h ' + String(m % 60).padStart(2, '0') + 'm';
-const discCard = x => `<div class="card"><div class="cov"><div class="pos" style="transform:rotate(${x.tilt}deg)"><div class="ph">${esc(x.title)}</div><img src="https://media.trakt.tv/movies/${x.ids.trakt}/thumb/poster.webp" alt="" referrerpolicy="no-referrer" draggable="false" onerror="this.remove()"></div>
+const discCard = x => `<div class="card"><div class="cov"><div class="pos" style="transform:rotate(${x.tilt}deg)"><div class="ph">${esc(x.title)}</div>${x.ids.trakt || x.poster ? `<img src="${x.ids.trakt ? `https://media.trakt.tv/movies/${x.ids.trakt}/thumb/poster.webp` : 'https://image.tmdb.org/t/p/w342' + x.poster}" alt="" referrerpolicy="no-referrer" draggable="false" onerror="this.remove()">` : ''}</div>
     <div class="stamp y">ADD</div><div class="stamp n">PASS</div><div class="stamp s">SEEN</div></div>
     <div class="info">${discInfo(x)}</div></div>`;
+// a film search: TMDB's when there's a key (free), else Trakt's
+async function mSearch(term) { if (TM.ok()) try { const r = await TM.get('/search/movie?include_adult=false&query=' + encodeURIComponent(term)); return (r.results || []).slice(0, 20).map(x => ({ movie: tmMv(x) })); } catch (e) {}
+    return (await T.req('/search/movie?extended=full&limit=20&query=' + encodeURIComponent(term))) || []; }
+const mFind = mv => DB.movies.find(m => (mv.ids.trakt && m.trakt === mv.ids.trakt) || (mv.ids.tmdb && m.tmdb === mv.ids.tmdb));
 const discInfo = x => `<div class="tt">${esc(x.title)}</div><div class="why">${x.why.map(w => `<span>${esc(w)}</span>`).join('')}</div>
     <div class="facts"><span>${x.year || 'TBA'}</span>${x.runtime ? `<span>${dHm(x.runtime)}</span>` : ''}${x.rating ? `<span class="r">★ ${x.rating.toFixed(1)}</span>` : ''}</div>
     ${x.genres.length ? `<div><div class="lab">Genres</div><div class="row">${x.genres.map(g => `<b>${esc(g)}</b>`).join('')}</div></div>` : ''}
@@ -2713,12 +2753,16 @@ function discGo(how) { if (!DK || DK.go) return; const x = discCur(), c = $('dde
     c.querySelector('.stamp.' + (how === 'add' ? 'y' : how === 'pass' ? 'n' : 's')).style.opacity = 1;
     c.classList.remove('in', 'home'); c.classList.add('fly');      // straight off: right, left, or up; the next waits till it's gone
     c.style.transform = how === 'seen' ? `translateY(${-innerHeight * 1.1}px)` : `translateX(${(how === 'add' ? 1 : -1) * innerWidth * 1.1}px)`;
-    const h = { id: x.ids.trakt, how };
-    if (how === 'pass') dRej()[x.ids.trakt] = Date.now();
-    else { const m = mAdd({ ids: x.ids, title: x.title, year: x.year, released: x.released, runtime: x.runtime }); h.mid = m.id; if (how === 'seen' && mOut(m)) mWatch(m, true, true); else if (how === 'seen') how = 'soon'; D.add(m); }
-    save(); D.dh.push(h); dFill(D.c()); toast(how === 'soon' ? 'Not out yet, so added unplayed' : how === 'add' ? D.added : how === 'seen' ? 'Added as played, date unknown' : 'Passed for 30 days', 1400);
+    const h = { id: dk(x), how };
+    const put = mv => { if (h.gone) return; const m = mAdd(mv); h.mid = m.id; if (how === 'seen' && mOut(m)) mWatch(m, true, true); else if (how === 'seen') how = 'soon'; D.add(m); save();
+        toast(how === 'soon' ? 'Not out yet, so added unplayed' : how === 'add' ? D.added : 'Added as played, date unknown', 1400); };
+    if (how === 'pass') { dRej()[dk(x)] = Date.now(); toast('Passed for 30 days', 1400); }
+    else if (x.ids.trakt) put({ ids: x.ids, title: x.title, year: x.year, released: x.released, runtime: x.runtime });
+    else { dRej()[dk(x)] = Date.now();      // kept out of the deck while Trakt is asked for its film
+        mTrakt(x).then(mv => { delete dRej()[dk(x)]; put(mv); }, e => { delete dRej()[dk(x)]; const i = D.dh.indexOf(h); if (i >= 0) D.dh.splice(i, 1); save(); toast(e.message); }); }
+    save(); D.dh.push(h); dFill(D.c());
     setTimeout(() => { D.go = 0; if (D.live()) discDraw(true); }, 300); }
-function discUndo() { if (!DK || DK.go) return; const h = DK.dh.pop(); if (!h) return;
+function discUndo() { if (!DK || DK.go) return; const h = DK.dh.pop(); if (!h) return; h.gone = 1;
     if (h.how === 'pass') delete dRej()[h.id];
     else { const m = DB.movies.find(z => z.id === h.mid);
         if (m) { if (m.w) { const q = T.queue.add, k = q.findIndex(e => e.movie === m.trakt); if (k >= 0) q.splice(k, 1); else T.sendMovie(m, false); }
@@ -2738,14 +2782,14 @@ function discHook(c) { let x0 = 0, y0 = 0, dx = 0, dy = 0, on = false, ax = '';
 addEventListener('keydown', e => { if (!DK || !DK.live()) return;
     const k = { ArrowRight: 'add', ArrowLeft: 'pass', ArrowUp: 'seen' }[e.key]; if (k) { e.preventDefault(); e.stopImmediatePropagation(); discGo(k); } }, true);      // first, so the arrows don't also switch the page's tabs
 async function maddSearch() { const term = madd.term.trim(); if (!term) { madd.found = []; madd.pick.clear(); return drawMovieAdd(); }
-    try { const r = await T.req('/search/movie?extended=full&limit=20&query=' + encodeURIComponent(term)); if (!win.classList.contains('on') || madd.tab !== 'trakt' || madd.term.trim() !== term) return;
-        madd.found = r || []; madd.pick.clear(); madd.msg = madd.found.length ? '' : 'Trakt found nothing for that.'; }
+    try { const r = await mSearch(term); if (!win.classList.contains('on') || madd.tab !== 'trakt' || madd.term.trim() !== term) return;
+        madd.found = r || []; madd.pick.clear(); madd.msg = madd.found.length ? '' : 'Nothing found for that.'; }
     catch (e) { madd.msg = e.message; }
     const s = $('mts'), p = s ? s.selectionStart : 0, f = document.activeElement === s; drawMovieAdd(); if (f) { const x = $('mts'); x.focus(); x.setSelectionRange(p, p); } }
 async function maddClick(ev) {
     const el = ev.target.closest('[data-tab],[data-x],[data-mpick],[data-ma],[data-col],[data-mi],[data-dx]'); if (!el) return; const d = el.dataset;
     if (d.dx) return deckClick(d);
-    if (d.ma) { const [how, k] = d.ma.split(':'), x = madd.found[+k]; if (!x) return; const m = mAdd(x.movie);
+    if (d.ma) { const [how, k] = d.ma.split(':'), x = madd.found[+k]; if (!x) return; let mv; try { mv = await mTrakt(x.movie); } catch (e) { return toast(e.message); } const m = mAdd(mv);
         if (how === 'wl') { mWatchlist(m); }
         else if (m.w) toast('Already played. Open the film to unwatch it first.');
         else { mWatch(m, true, how === 'unk'); }
@@ -2755,7 +2799,7 @@ async function maddClick(ev) {
     if (d.mpick !== undefined) { const k = +d.mpick; madd.pick.has(k) ? madd.pick.delete(k) : madd.pick.add(k); return drawMovieAdd(); }
     if (d.col) { madd.color = d.col; return drawMovieAdd(); }
     if (d.x === 'create') {
-        if (madd.tab === 'trakt') { const n = madd.pick.size; [...madd.pick].forEach(k => mAdd(madd.found[k].movie)); save(); closeWin(); DB.settings.msec = 'all'; save(); render(); return; }
+        if (madd.tab === 'trakt') { const n = madd.pick.size; for (const k of [...madd.pick]) { try { mAdd(await mTrakt(madd.found[k].movie)); } catch (e) { toast(e.message); } } save(); closeWin(); DB.settings.msec = 'all'; save(); render(); return; }
         const name = madd.name.trim(); if (!name) return;
         const G = { id: uid(), kind: madd.tab === 'franchise' ? 'fr' : 'list', name, color: madd.color, films: [] }; DB.mgroups.push(G); save(); closeWin(); render(); openMo('g:' + G.id); mo.edit = true; return drawMo();
     }
@@ -2902,7 +2946,7 @@ async function addClick(ev) {
         if (DB.shows.some(S => S.trakt === sh.ids.trakt)) return toast('Already in your series');
         add.busy = true; drawAdd();
         try { const seasons = await T.seasons(sh.ids.trakt); add.busy = false; if (!seasons.length) { drawAdd(); return toast('Trakt lists no episodes for it'); }
-            const S = newShow({ name: sh.title, year: sh.year, trakt: sh.ids.trakt, slug: sh.ids.slug, seasons }); closeWin(); go({ name: 'series', id: S.id });
+            const S = newShow({ name: sh.title, year: sh.year, trakt: sh.ids.trakt, slug: sh.ids.slug, tmdb: sh.ids.tmdb || null, seasons }); closeWin(); go({ name: 'series', id: S.id });
             if (T.on()) pullShow(S).then(ch => { if (ch) render(); });
         } catch (e) { add.busy = false; drawAdd(); toast(e.message); } }
 }
@@ -3252,8 +3296,24 @@ function openMore(S) {
 }
 
 // new episodes, titles and air dates from Trakt; returns how many episodes are new
+// a series' seasons from TMDB, in the same shape as T.seasons: used only when they line up with what's here
+// (every season here is there with at least as many episodes), so ticks and Trakt's numbering stay matched
+async function tmSeasons(S) {
+    if (!S.tmdb) { const j = await tkGet('si:' + S.trakt, 3650, async () => { const x = await T.req('/shows/' + S.trakt); return x && x.ids ? x.ids.tmdb || 0 : 0; }); if (!j) return null; S.tmdb = j; }
+    const d = await TM.get('/tv/' + S.tmdb), nums = (d.seasons || []).map(x => x.season_number).filter(n => n > 0), out = [];
+    for (let i = 0; i < nums.length; i += 20) { const part = nums.slice(i, i + 20), j = await TM.get('/tv/' + S.tmdb + '?append_to_response=' + part.map(n => 'season/' + n).join(','));
+        part.forEach(n => { const z = j['season/' + n]; if (!z) return;
+            const old = S.seasons.find(x => x.n === n), eps = (z.episodes || []).sort((a, b) => a.episode_number - b.episode_number).map((e, k) => {
+                // TMDB gives the day only: keep Trakt's exact time when it's the same day give or take one
+                const pre = old && old.eps[k] && old.eps[k].a, day = e.air_date || null, near = pre && day && Math.abs(Date.parse(pre) - Date.parse(day + 'T12:00:00Z')) < 1.6 * 864e5;
+                return { t: e.name || '', w: 0, n: e.episode_number, a: day ? (near ? pre : day + 'T23:00:00Z') : null, ...(e.runtime ? { r: e.runtime } : {}) }; });
+            if (eps.length) out.push({ n, eps }); }); }
+    const fits = S.seasons.filter(s => s.n > 0).every(s => { const f = out.find(x => x.n === s.n); return f && f.eps.length >= s.eps.length; });
+    return fits && out.length ? out : null;
+}
 async function refreshShow(S) {
-    const fresh = await T.seasons(S.trakt); let added = 0;
+    let fresh = null; if (TM.ok()) fresh = await tmSeasons(S).catch(() => null);
+    if (!fresh) fresh = await T.seasons(S.trakt); let added = 0;
     fresh.forEach(fs => { let s = S.seasons.find(x => x.n === fs.n); if (!s) { S.seasons.push(fs); added += fs.eps.length; return; }
         fs.eps.forEach((fe, k) => { if (s.eps[k]) { s.eps[k].t = fe.t || s.eps[k].t; s.eps[k].n = fe.n; s.eps[k].a = fe.a; if (fe.r) s.eps[k].r = fe.r; } else { s.eps.push(fe); added++; } }); });
     // episodes Trakt doesn't list (added here by hand) count as aired
@@ -3289,8 +3349,8 @@ function dataPage() {
         <div class="brow"><div class="btn" data-x="wall">View all seasons</div><div class="btn" data-x="ewall">View all episodes</div><div class="btn" data-x="fwall">View all films</div></div>
         <div class="dv" style="--dv:#000">Views</div><div class="note">How your watching has flowed over time, and what's become of every series you've added.</div>
         <div class="brow"><div class="btn" data-x="stream">Watching stream</div><div class="btn" data-x="flow">What happens to shows</div></div>
-        <div class="dv" style="--dv:#000">Trakt API</div>
-        <div class="setc" data-x="api" role="button" style="height:60px;margin:0 0 6px"><div class="sl"><b>API status</b><i>${esc(T.rateText())}</i></div>${SET_SVG}</div>
+        <div class="dv" style="--dv:#000">Trakt & TMDB</div>
+        <div class="setc" data-x="api" role="button" style="height:60px;margin:0 0 6px"><div class="sl"><b>API status</b><i>${esc(T.rateText())}${TM.ok() ? ' · TMDB on' : ''}</i></div>${SET_SVG}</div>
         <div class="dv" style="--dv:#000">Artwork</div><div id="artStat">${artStat()}</div>
         <div class="brow"><div class="btn" data-x="artall">Look up all on iTunes</div><div class="btn" data-x="artretry">Retry missing</div></div>
         <div class="dv" style="--dv:#000">Backup</div><div class="note">${DB.shows.length} series. Save a backup file, or load one (it replaces what's here).</div>
@@ -3410,6 +3470,7 @@ function drawDView() {
 // using them, and a probe that asks Trakt directly. Updates every second while open. =====
 let apiWin = false, apiT = 0, apiProbe = null;
 const API_KIND = p => { const q = p.split('?')[0];
+    if (/^TMDB /.test(q)) return 'TMDB: ' + (/credits/.test(q) ? 'cast & crew' : /recommendations/.test(q) ? 'related films' : /discover/.test(q) ? 'genre films' : /search/.test(q) ? 'film search' : /^TMDB \/tv/.test(q) ? 'episode dates' : 'film details');
     return /\/related/.test(q) ? 'Suggestions: related films' : /\/people/.test(q) ? 'Suggestions: cast & crew' : /^\/movies\/popular/.test(q) ? 'Suggestions: genre films'
         : /^\/sync\/history/.test(q) ? 'Watch history' : /^\/sync/.test(q) ? 'Sync' : /^\/search/.test(q) ? 'Search' : /^\/users/.test(q) ? 'Your account & lists'
         : /^\/shows/.test(q) ? 'Series details' : /^\/movies/.test(q) ? 'Film details' : /^\/oauth/.test(q) ? 'Sign-in' : 'Other'; };
@@ -3425,6 +3486,9 @@ function openApi() {
                     user: x === 'me' && j && j.user ? { name: j.user.username, vip: !!j.user.vip, joined: j.user.joined_at, priv: j.user.private } : null }; }
             catch (e) { apiProbe = { what: x, err: e.message, ms: Date.now() - t0 }; }
             return apiDraw(); }
+        if (x === 'tmtest') { if (apiProbe && apiProbe.busy) return; apiProbe = { busy: true, what: x }; apiDraw(); const t0 = Date.now(); TM.bad = 0;
+            try { await TM.get('/configuration'); apiProbe = { what: x, ms: Date.now() - t0, st: 200, rl: null, hdrs: [], tm: 1 }; } catch (e) { apiProbe = { what: x, err: e.message, ms: Date.now() - t0 }; }
+            return apiDraw(); }
         if (x === 'forget') { T.load(); T.hit = {}; T.rl = {}; T.keep(); toast('Learned limit cleared'); return apiDraw(); }
         if (x === 'clearlog') { T.log = []; try { localStorage.removeItem('seriesmap.tlog'); } catch (e) {} return apiDraw(); } };
     apiDraw(); clearInterval(apiT); apiT = setInterval(() => { if (!apiWin || !win.classList.contains('on')) { apiWin = false; return clearInterval(apiT); } apiDraw(); }, 1000);
@@ -3439,33 +3503,41 @@ function apiDraw() {
             ${r.cool ? `<div class="api-n" style="color:#f0b45a">Trakt said wait · going again in ${mm(r.cool - now)}</div>` : ''}
             ${hit && now - hit.at < 36e5 ? `<div class="api-n">Trakt stopped calls at ${hit.n} in 5 minutes, ${ago(hit.at)}; that's the limit used until ${new Date(hit.at + 36e5).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</div>` : ''}
             <div class="api-s">${note}</div></div>`; };
-    const day = L.filter(x => now - x.at < 864e5), five = L.filter(x => now - x.at < 3e5);
+    const LT = L.filter(x => x.b !== 'm'), LM = L.filter(x => x.b === 'm'), day = LT.filter(x => now - x.at < 864e5), five = LT.filter(x => now - x.at < 3e5);
+    const mday = LM.filter(x => now - x.at < 864e5), msec = LM.filter(x => now - x.at < 1e4).length, mfive = LM.filter(x => now - x.at < 3e5).length, mbad = mday.filter(x => x.st === 'fail' || x.st >= 400).length;
+    const mkinds = {}; mday.forEach(x => { const k = API_KIND(x.p); mkinds[k] = (mkinds[k] || 0) + 1; });
     const kinds = {}; day.forEach(x => { const k = API_KIND(x.p); kinds[k] = (kinds[k] || 0) + 1; });
     const fails = day.filter(x => x.st === 'fail' || x.st >= 400), avg = day.length ? Math.round(day.reduce((a, x) => a + x.ms, 0) / day.length) : 0;
     const readable = L.some(x => x.rl), P = apiProbe;
     const b0 = win.querySelector('.body'), sy = [win.scrollTop, b0 ? b0.scrollTop : 0];      // redrawn every second: keep the place
-    win.innerHTML = `<div class="sh-head"><div class="bk" data-ax="back">Back</div><h2>Trakt API</h2></div><div class="body api">
+    win.innerHTML = `<div class="sh-head"><div class="bk" data-ax="back">Back</div><h2>Trakt & TMDB</h2></div><div class="body api">
         <div class="dv">Allowances</div>
         ${bucket('a', 'Your own (signed in)', T.on() ? 'Calls made while signed in: suggestions, your history, sync. 500 every 5 minutes, just for you.' : 'Not signed in, so nothing uses this one.')}
         ${bucket('p', 'The app\'s shared one', 'Calls made without a sign-in. 500 every 5 minutes, shared by everyone using this Client ID on your network.')}
+        <div class="api-b"><div class="api-h"><b>TMDB</b><span>${TM.ok() ? 'key set' : TM.key() ? 'key refused' : 'no key'}</span></div>
+            <div class="api-bar"><i style="width:${Math.min(100, Math.round(msec / 500 * 100))}%;background:var(--done)"></i></div>
+            <div class="api-n"><b>${msec}</b> in the last 10 s (allows about 500) · ${mfive} in the last 5 min · ${mday.length} today · no daily cap</div>
+            <div class="api-s">${TM.ok() ? 'Suggestions, film search, cast and crew and episode dates come from TMDB, so Trakt is used only for your history, sync, lists, and finding the Trakt film for one you add.' : TM.key() ? 'TMDB refused the key, so everything uses Trakt. Check it in Settings.' : 'Add a TMDB API key in Settings and what you browse stops using Trakt calls.'}</div></div>
         <div class="api-s">Calls go out at most one every ${T.space} ms (about ${Math.round(3e5 / T.space)} in 5 minutes at full speed). The exact count comes from Trakt's X-Ratelimit header${readable ? ', <b>which this browser can read</b>' : ', which this browser hasn\'t been able to read yet, so the app counts its own calls'}.</div>
-        <div class="dv">Ask Trakt</div>
-        <div class="brow"><div class="btn" data-ax="probe">${P && P.busy && P.what === 'probe' ? 'Asking…' : 'Probe (1 call)'}</div>${T.on() ? `<div class="btn" data-ax="me">${P && P.busy && P.what === 'me' ? 'Asking…' : 'My account (1 call)'}</div>` : ''}</div>
+        <div class="dv">Ask</div>
+        <div class="brow"><div class="btn" data-ax="probe">${P && P.busy && P.what === 'probe' ? 'Asking…' : 'Probe (1 call)'}</div>${T.on() ? `<div class="btn" data-ax="me">${P && P.busy && P.what === 'me' ? 'Asking…' : 'My account (1 call)'}</div>` : ''}${TM.key() ? `<div class="btn" data-ax="tmtest">${P && P.busy && P.what === 'tmtest' ? 'Asking…' : 'Test TMDB (1 call)'}</div>` : ''}</div>
         ${P && !P.busy ? `<div class="api-b">${P.err ? `<div class="api-n" style="color:#f08a8a">${esc(P.err)} (${P.ms} ms)</div>` : `
-            <div class="api-n">Answered ${P.st} in <b>${P.ms} ms</b></div>
-            ${P.rl ? `<div class="api-n">Bucket <b>${esc(P.rl.name || '')}</b>: <b>${P.rl.remaining}</b> of ${P.rl.limit} left, refills ${P.rl.until ? new Date(P.rl.until).toLocaleTimeString() : 'soon'} (every ${P.rl.period}s)</div>` : '<div class="api-n">No X-Ratelimit header readable on this answer.</div>'}
+            <div class="api-n">${P.tm ? 'TMDB a' : 'A'}nswered ${P.st} in <b>${P.ms} ms</b>${P.tm ? ' · key works' : ''}</div>
+            ${P.tm ? '' : P.rl ? `<div class="api-n">Bucket <b>${esc(P.rl.name || '')}</b>: <b>${P.rl.remaining}</b> of ${P.rl.limit} left, refills ${P.rl.until ? new Date(P.rl.until).toLocaleTimeString() : 'soon'} (every ${P.rl.period}s)</div>` : '<div class="api-n">No X-Ratelimit header readable on this answer.</div>'}
             ${P.user ? `<div class="api-n">Signed in as <b>${esc(P.user.name)}</b>${P.user.vip ? ' · VIP' : ''}${P.user.priv ? ' · private profile' : ''}${P.user.joined ? ' · joined ' + new Date(P.user.joined).toLocaleDateString() : ''}</div>` : ''}
             <div class="api-s">Headers the browser can read: ${P.hdrs.map(esc).join(', ') || 'none'}</div>`}</div>` : ''}
         <div class="dv">Saved lookups</div>
-        <div class="api-b"><div class="api-n"><b>${TKC.size}</b> kept on this device (cast and crew, related and popular lists), so they aren't asked for again</div>
-            <div class="api-n">TMDB ${TM.ok() ? `key set · ${TM.n.filter(t => now - t < 3e5).length} TMDB calls in the last 5 min (cast and crew come from there)` : '<b>no key</b> · cast and crew use Trakt calls (add a TMDB key in Settings)'}</div></div>
+        <div class="api-b"><div class="api-n"><b>${TKC.size}</b> kept on this device (cast and crew, related and popular lists, Trakt and TMDB ids), so they aren't asked for again</div>
+</div>
         <div class="dv">Last 24 hours</div>
-        <div class="api-b"><div class="api-n"><b>${day.length}</b> calls · ${five.length} in the last 5 min · average ${avg} ms · ${fails.length} failed or refused</div>
+        <div class="api-b"><div class="api-n">Trakt: <b>${day.length}</b> calls · ${five.length} in the last 5 min · average ${avg} ms · ${fails.length} failed or refused</div>
             ${Object.entries(kinds).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<div class="api-k"><span>${esc(k)}</span><b>${n}</b></div>`).join('') || '<div class="api-s">No calls yet.</div>'}</div>
+        ${mday.length ? `<div class="api-b"><div class="api-n">TMDB: <b>${mday.length}</b> calls · ${mfive} in the last 5 min · ${mbad} failed or refused</div>
+            ${Object.entries(mkinds).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<div class="api-k"><span>${esc(k.replace('TMDB: ', ''))}</span><b>${n}</b></div>`).join('')}</div>` : ''}
         <div class="dv">Recent calls</div>
-        <div class="api-b api-log">${L.slice(-40).reverse().map(x => `<div class="api-l ${x.st === 'fail' || x.st >= 400 ? 'bad' : ''}"><span>${new Date(x.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })}</span><b>${x.st === 'fail' ? 'FAIL' : x.st}</b><em title="${esc(x.p)}">${esc(x.m !== 'GET' ? x.m + ' ' : '')}${esc(x.p.split('?')[0])}</em><i>${x.ms} ms · ${x.b === 'a' ? 'you' : 'app'}</i></div>`).join('') || '<div class="api-s">No calls yet.</div>'}</div>
+        <div class="api-b api-log">${L.slice(-40).reverse().map(x => `<div class="api-l ${x.st === 'fail' || x.st >= 400 ? 'bad' : ''}"><span>${new Date(x.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })}</span><b>${x.st === 'fail' ? 'FAIL' : x.st}</b><em title="${esc(x.p)}">${esc(x.m !== 'GET' ? x.m + ' ' : '')}${esc(x.p.split('?')[0])}</em><i>${x.ms} ms · ${x.b === 'a' ? 'you' : x.b === 'm' ? 'TMDB' : 'app'}</i></div>`).join('') || '<div class="api-s">No calls yet.</div>'}</div>
         <div class="dv">Setup</div>
-        <div class="api-b"><div class="api-n">Client ID ${s.cid ? 'set (…' + esc(String(s.cid).slice(-6)) + ')' : '<b>not set</b>'} · ${T.on() ? 'signed in' + (s.expires ? ', sign-in renews by ' + new Date(s.expires).toLocaleDateString() : '') : 'not signed in'}</div></div>
+        <div class="api-b"><div class="api-n">Client ID ${s.cid ? 'set (…' + esc(String(s.cid).slice(-6)) + ')' : '<b>not set</b>'} · ${T.on() ? 'signed in' + (s.expires ? ', sign-in renews by ' + new Date(s.expires).toLocaleDateString() : '') : 'not signed in'} · TMDB key ${TM.key() ? (TM.bad ? 'refused' : 'set (…' + esc(TM.key().slice(-6)) + ')') : '<b>not set</b>'}</div></div>
         <div class="brow"><div class="btn" data-ax="forget">Forget learned limit</div><div class="btn" data-ax="clearlog">Clear call log</div></div>
     </div>`;
     win.scrollTop = sy[0]; const b1 = win.querySelector('.body'); if (b1) b1.scrollTop = sy[1];
@@ -3593,7 +3665,7 @@ async function importAll() {
     const one = async x => { const id = x.show.ids.trakt; let S = DB.shows.find(z => z.trakt === id);
         if (S) { if (S.lw && S.lw === x.last_watched_at) { R.same++; return; } applyWatched(S, x); R.updated++; save(); return; }
         const seasons = await T.seasons(id); if (!seasons.length) { R.empty.push(x.show.title); return; }
-        S = { id: uid(), name: x.show.title, year: x.show.year, color: COLORS[DB.shows.length % COLORS.length], trakt: id, slug: x.show.ids.slug, seasons, added: Date.now(), checked: Date.now(), updated: Date.now() };
+        S = { id: uid(), name: x.show.title, year: x.show.year, color: COLORS[DB.shows.length % COLORS.length], trakt: id, slug: x.show.ids.slug, tmdb: x.show.ids.tmdb || null, seasons, added: Date.now(), checked: Date.now(), updated: Date.now() };
         applyWatched(S, x); DB.shows.push(S); R.added++; save(); };
     try { show('Getting your watched shows from Trakt…'); if (screen.name === 'main' && screen.tab === 'data') render();
         const got = await T.all('/sync/watched/shows?extended=progress', { auth: true }), seenIds = new Set();
@@ -3618,7 +3690,7 @@ async function autoSync(full) {
     const s = DB.settings; if (!T.on() || syncing || importing) return; syncing = true; lastSyncTry = Date.now();
     let added = 0, ticked = 0; const touched = new Set();
     const addShow = async (show) => { const seasons = await T.seasons(show.ids.trakt); if (!seasons.length) return null;
-        const S = { id: uid(), name: show.title, year: show.year, color: COLORS[DB.shows.length % COLORS.length], trakt: show.ids.trakt, slug: show.ids.slug, seasons, added: Date.now(), checked: Date.now(), updated: Date.now() };
+        const S = { id: uid(), name: show.title, year: show.year, color: COLORS[DB.shows.length % COLORS.length], trakt: show.ids.trakt, slug: show.ids.slug, tmdb: show.ids.tmdb || null, seasons, added: Date.now(), checked: Date.now(), updated: Date.now() };
         DB.shows.push(S); added++; return S; };
     try {
         const la = await T.req('/sync/last_activities', { auth: true }), act = (la.episodes && la.episodes.watched_at) || la.all || '';
@@ -3626,7 +3698,7 @@ async function autoSync(full) {
         if (doFull) {
             const got = await T.all('/sync/watched/shows?extended=progress', { auth: true }), seenIds = new Set();
             for (const x of got) { if (!x || !x.show || !x.show.ids || seenIds.has(x.show.ids.trakt)) continue; seenIds.add(x.show.ids.trakt);
-                let S = DB.shows.find(z => z.trakt === x.show.ids.trakt);
+                let S = DB.shows.find(z => z.trakt === x.show.ids.trakt); if (S && !S.tmdb && x.show.ids.tmdb) S.tmdb = x.show.ids.tmdb;
                 if (!S) { try { S = await addShow(x.show); } catch (e) { continue; } if (!S) continue; }
                 const c = applyWatched(S, x, true); if (c) { ticked += c; touched.add(S.id); } }
             // a Trakt show here that Trakt now has nothing watched for: unticked here too
@@ -3671,7 +3743,7 @@ function settingsPage() {
         <div class="brow"><div class="btn" data-x="savek">Save</div>${s.token ? '<div class="btn red" data-x="signout">Sign out</div>' : '<div class="btn olive" data-x="signin">Sign in</div>'}</div>
         ${s.token ? `<div class="note">Signed in${s.user ? ' as <b>' + esc(s.user) + '</b>' : ''}. Ticks you make here are sent to Trakt.</div>` : ''}
         <div class="dv" style="--dv:#000;margin-top:18px">TMDB</div>
-        <div class="note">Optional. With your own TMDB API key, the cast and directors on suggestions come from TMDB, so they don't use up Trakt calls. Paste the API Key (or the longer Read Access Token). It stays on this device only.</div>
+        <div class="note">Optional. With your own TMDB API key, what you browse (suggestions, film search, cast and crew, episode dates) comes from TMDB, which has no real limit, so Trakt calls are kept for your history and sync. Paste the API Key (or the longer Read Access Token). It stays on this device only.</div>
         <div class="lbl">TMDB API key</div><input class="fld mono" id="tmk" value="${esc(s.tmk || '')}" autocomplete="off">
         <div class="brow"><div class="btn" data-x="savetm">Save and test</div></div>`;
 }
@@ -3681,7 +3753,7 @@ function wireSettings() {
     $('cid').onchange = keep;
     app.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => navigator.clipboard.writeText(b.dataset.copy).then(() => toast('Copied'), () => toast('Could not copy')));
     on('savek', () => { keep(); });
-    on('savetm', () => { s.tmk = $('tmk').value.trim(); save(); if (!s.tmk) return toast('TMDB key removed');
+    on('savetm', () => { s.tmk = $('tmk').value.trim(); TM.bad = 0; save(); if (!s.tmk) return toast('TMDB key removed');
         TM.get('/movie/550').then(() => toast('TMDB key works'), e => toast(/401/.test(e.message) ? 'TMDB refused that key' : 'Could not reach TMDB')); });
     on('signout', () => { s.token = s.refresh = s.user = ''; s.expires = 0; save(); render(); });
     on('signin', () => { keep(); if (!s.cid) return toast('Add the Client ID first'); T.signIn().catch(e => toast(e.message)); });
