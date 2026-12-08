@@ -2027,7 +2027,7 @@ function drawFilm(m, raw, size, back, inner) {      // back: a Back tab under th
 const MDRAWN = new KeptMap('mv');
 const mSig = key => { const [k, id] = key.split(':');
     if (k === 's') { const m = MV(id); return m ? [m.t, m.w, mOut(m), m.y, mOwn(m) ? 'o2' : ''].join('|') : ''; }
-    const G = DB.mgroups.find(x => x.id === id); return G ? 'n4|' + G.name + '|' + G.kind + '|' + grpFilms(G).map(m => m.id + (m.w ? 1 : 0) + (mOut(m) ? 1 : 0)).join(',') + '|' + (G.kind === 'fr' ? grpItems(G).map(x => x.id + ':' + (x.t === 's' ? lookKey(x.o) : '')).join(',') + '|' + frCaught(G) : '') + (G.auto === 'soon' ? '|' + new Date().getFullYear() : '') : ''; };      // Coming soon's colours go by the year: a new year draws it again
+    const G = DB.mgroups.find(x => x.id === id); return G ? 'n5|' + G.name + '|' + G.kind + '|' + grpFilms(G).map(m => m.id + (m.w ? 1 : 0) + (mOut(m) ? 1 : 0) + (mOwn(m) ? 'o' : '')).join(',') + '|' + (G.kind === 'fr' ? grpItems(G).map(x => x.id + ':' + (x.t === 's' ? lookKey(x.o) : '')).join(',') + '|' + frCaught(G) : '') + (G.auto === 'soon' ? '|' + new Date().getFullYear() : '') : ''; };      // Coming soon's colours go by the year: a new year draws it again
 const mDraw = key => { const [k, id] = key.split(':'); return k === 's' ? drawFilm(MV(id), true) : drawGroup(DB.mgroups.find(x => x.id === id), true); };
 const mReady = key => { const c = MDRAWN.get(key); return c && c.sig === mSig(key) ? c.d : null; };
 const M_EMPTY = { SZ: 400, g: '<circle cx="200" cy="200" r="194.5" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="9"/><circle cx="200" cy="200" r="140.5" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="9"/>' };
@@ -2277,7 +2277,8 @@ function mGrow(el, key) {
     if ((mGrown && mGrown.el.isConnected && win.classList.contains('on')) || !el) return openMo(key);
     const field = el.closest('.mfield'), head = app.querySelector(':scope > .fix-top'), foot = app.querySelector('.fix-foot');
     // the window, drawn out of sight first, says where the coin ends up
-    openMo(key); if (key.startsWith('s:')) { mo.gone = key; drawMo(); }
+    openMo(key); const gl = key.startsWith('g:') && DB.mgroups.find(x => 'g:' + x.id === key);
+    if (key.startsWith('s:') || (gl && gl.kind === 'list')) { mo.gone = key; drawMo(); }      // a film or playlist: its head is gone before it's measured, as it will be
     win.style.visibility = 'hidden'; const bg = win.querySelector('.body > .big'); if (!bg) { win.style.visibility = ''; return; }
     const T = bg.getBoundingClientRect(), C0 = el.getBoundingClientRect(), d = mReady(key);
     if (d) el.innerHTML = svgOf(d.g);      // the live drawing, sharp as it grows
