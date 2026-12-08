@@ -1526,8 +1526,12 @@ function libList(every) {      // every: all series in the chosen sort, no filte
         const key = srt[0] === 'airs' ? S => { const t = nextAir(S); return t ? Date.parse(t) : null; } : S => S.year || null;
         const has = list.filter(S => key(S) !== null).sort((a, b) => key(a) - key(b)); if (L.desc) has.reverse();
         return has.concat(list.filter(S => key(S) === null)); }
-    list = list.slice().sort(srt[4]); if (L.desc) list.reverse(); return list;
+    list = list.slice().sort(srt[4]); if (L.desc) list.reverse();
+    if (srt[0] === 'recent') list = list.filter(S => stateOf(S) !== 'done').concat(list.filter(S => stateOf(S) === 'done'));      // finished series: their own section at the bottom
+    return list;
 }
+// where the Completed section starts in the list (sorted by recent), or -1
+const doneCut = list => LIB().sort === 'recent' && LIB().filter !== 'done' ? list.findIndex(S => stateOf(S) === 'done') : -1;
 const app = $('app');
 function go(s) { if (big) { big = null; geo = null; lockScroll(false); drawNextBox(); } screen = s; zoom = null; sure = null; acting = null; if (s.name === 'series') openS = new Set(); window.scrollTo(0, 0); render(); }
 function render() {
@@ -1558,9 +1562,10 @@ function renderMain() {
                 <circle cx="${C}" cy="${C}" r="27" fill="${done ? 'var(--gold)' : 'var(--c)'}" stroke="#000" stroke-width="3"/><text x="${C}" y="${C}" dy=".36em" text-anchor="middle" font-size="26" font-weight="800" fill="#fff">${S.seasons.length}</text></svg>
                 <div class="rn">${esc(S.name)}</div><div class="rc">${done ? 'COMPLETE' : pad(w, n) + ' / ' + n}</div></div>`; };
         body = !DB.shows.length ? '<div class="empty">NOTHING HERE YET — TAP ADD NEW</div>' : !list.length ? '<div class="empty">NO SERIES MATCH</div>'
-            : L.view === 'simple' ? simpleCards(list)
             : L.view === 'clusters' ? `<div class="fieldbox" id="fieldslot"></div>`
-            : L.view === 'rings' ? `<div class="ringgrid">${list.map(tile).join('')}</div>` : `<div class="${L.view === 'compact' ? 'compact' : ''}">${list.map(card).join('')}</div>`;
+            : (() => { const k = L.view === 'simple' ? -1 : doneCut(list), parts = k > 0 ? [list.slice(0, k), list.slice(k)] : [list];      // recent: the finished ones under a Completed heading
+                const one = l => L.view === 'simple' ? simpleCards(l) : L.view === 'rings' ? `<div class="ringgrid">${l.map(tile).join('')}</div>` : `<div class="${L.view === 'compact' ? 'compact' : ''}">${l.map(card).join('')}</div>`;
+                return parts.map((l, i) => (i ? '<div class="dv donedv">Completed</div>' : '') + one(l)).join(''); })();
     } else if (tab === 'soon') body = upcomingPage();
     else if (tab === 'stats') body = statsPage(DB.settings.stab || 'over');
     else if (tab === 'data') body = dataPage();
