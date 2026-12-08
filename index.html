@@ -3348,18 +3348,26 @@ function seasonDot(s) {
     if (own) return `<circle cx="50" cy="50" r="38" fill="none" stroke="${c}" stroke-width="20"/>` + (st === 'part' ? arc(w / n, 38, 20) : '');
     return `<circle cx="50" cy="50" r="48" fill="${c}"/>` + (st === 'part' ? arc(w / n, 41, 14) : '');
 }
+// the filters along the top, as All films has: All, Completed, Incomplete (aired or not, anything left), Owned
+let swallF = 'all';
+const sDone = s => s.eps.length && s.eps.every(e => e.w), sOwn = s => s.eps.length && s.eps.every(e => e.o);
+const SWALL = [['all', 'All', s => true], ['done', 'Completed', sDone], ['todo', 'Incomplete', s => !sDone(s)], ['own', 'Owned', sOwn]];
 function drawWall() {
     const box = win.querySelector('.wbox'); if (!box) return;
-    const seas = [], W = box.clientWidth, H = box.clientHeight;
-    DB.shows.slice().sort((a, b) => article(a.name).localeCompare(article(b.name))).forEach(S => S.seasons.forEach((s, k) => { if (s.eps.length) seas.push([S, s, k]); }));      // series A–Z (ignoring The, A, An), seasons in order
-    if (!seas.length) { box.innerHTML = '<div class="empty">NOTHING HERE YET</div>'; return; }
+    const seas = [], W = box.clientWidth, H = box.clientHeight, f = (SWALL.find(x => x[0] === swallF) || SWALL[0])[2];
+    win.querySelectorAll('.wf [data-wf]').forEach(el => el.classList.toggle('on', el.dataset.wf === swallF));
+    DB.shows.slice().sort((a, b) => article(a.name).localeCompare(article(b.name))).forEach(S => S.seasons.forEach((s, k) => { if (s.eps.length && f(s)) seas.push([S, s, k]); }));      // series A–Z (ignoring The, A, An), seasons in order
+    if (!seas.length) { box.innerHTML = `<div class="empty">${swallF === 'own' ? 'NO SEASONS MARKED AS OWNED YET' : swallF === 'all' ? 'NOTHING HERE YET' : 'NO SEASONS HERE'}</div>`; return; }
     const { r, pos } = wallLayout(seas.length, W, H); wallRun++;
     box.innerHTML = seas.map(([S, s, k], i) => `<div class="wl" data-w="${S.id}" title="${esc(S.name)} · Season ${s.n || k + 1}" style="width:${(2 * r).toFixed(2)}px;height:${(2 * r).toFixed(2)}px;transform:${at(pos[i][0] - r, pos[i][1] - r)}"><svg viewBox="0 0 100 100">${seasonDot(s)}</svg></div>`).join('');
 }
 function openWall() {
     win.className = 'win sp wall on';
-    win.innerHTML = `<div class="sh-head"><div class="bk" data-x="back">Back</div><h2>All seasons · ${DB.shows.reduce((t, S) => t + S.seasons.filter(s => s.eps.length).length, 0)}</h2></div><div class="wbox"></div>`;
-    win.onclick = ev => { if (ev.target.closest('[data-x=back]')) { wallRun++; closeWin(); render(); } };
+    const all = DB.shows.flatMap(S => S.seasons.filter(s => s.eps.length)), n = k => all.filter(SWALL.find(x => x[0] === k)[2]).length;
+    win.innerHTML = `<div class="sh-head"><div class="bk" data-x="back">Back</div><h2>All seasons · ${all.length}</h2></div>
+        <div class="wf">${SWALL.map(([k, l]) => `<div data-wf="${k}" class="${k === swallF ? 'on' : ''}">${l}<small>${n(k)}</small></div>`).join('')}</div><div class="wbox"></div>`;
+    win.onclick = ev => { if (ev.target.closest('[data-x=back]')) { wallRun++; closeWin(); render(); return; }
+        const b = ev.target.closest('[data-wf]'); if (b) { swallF = b.dataset.wf; drawWall(); } };
     requestAnimationFrame(drawWall);
 }
 addEventListener('resize', () => { if (win.classList.contains('wall')) { clearTimeout(drawWall.t); drawWall.t = setTimeout(win.classList.contains('fwall') ? drawFilmWall : drawWall, 150); } });
