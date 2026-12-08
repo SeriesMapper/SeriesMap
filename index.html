@@ -413,6 +413,14 @@
     @media (max-height: 700px) { .dsc-deck .desc { -webkit-line-clamp: 2; } }
     .dsc-deck .done { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 20px; background: var(--bg-3); border: 4px solid rgba(255,255,255,.16); border-radius: 26px; }
     .dsc-deck .done b { display: block; font-size: 22px; margin-bottom: 6px; } .dsc-deck .done span { display: block; color: rgba(255,255,255,.6); font-size: 14px; margin-bottom: 14px; }
+    .api .api-b { background: var(--bg-2); border: 3px solid rgba(255,255,255,.12); border-radius: 18px; padding: 12px 14px; margin-bottom: 8px; display: flex; flex-direction: column; gap: 6px; }
+    .api .api-h { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; } .api .api-h b { font-size: 15px; } .api .api-h span { font-size: 11px; text-transform: uppercase; letter-spacing: .8px; color: rgba(255,255,255,.5); }
+    .api .api-bar { height: 10px; border-radius: 5px; background: var(--bg-4); overflow: hidden; } .api .api-bar i { display: block; height: 100%; border-radius: 5px; transition: width .4s; }
+    .api .api-n { font-size: 13.5px; line-height: 1.4; } .api .api-s { font-size: 12px; line-height: 1.45; color: rgba(255,255,255,.55); }
+    .api .api-k { display: flex; justify-content: space-between; font-size: 13px; padding: 3px 0; border-top: 1px solid rgba(255,255,255,.07); }
+    .api .api-log { gap: 0; padding: 6px 10px; } .api .api-l { display: grid; grid-template-columns: auto auto 1fr; gap: 2px 8px; align-items: baseline; padding: 5px 0; border-top: 1px solid rgba(255,255,255,.06); font-size: 12px; }
+    .api .api-l:first-child { border-top: 0; } .api .api-l span { color: rgba(255,255,255,.5); font-variant-numeric: tabular-nums; } .api .api-l b { color: var(--done); } .api .api-l.bad b { color: #f08a8a; }
+    .api .api-l em { font-style: normal; min-width: 0; overflow-wrap: anywhere; } .api .api-l i { grid-column: 2 / -1; font-style: normal; font-size: 11px; color: rgba(255,255,255,.45); }
     .dsc-rl { flex: none; text-align: center; font: 700 10.5px Arial, sans-serif; letter-spacing: .6px; text-transform: uppercase; color: rgba(255,255,255,.45); padding: 0 0 6px; }
     .dsc-bar { flex: none; display: flex; justify-content: center; align-items: center; gap: 16px; padding: 2px 0 12px; }
     .dsc-bar button { width: 62px; height: 62px; border-radius: 50%; border: 4px solid #000; font: 800 26px sans-serif; color: #fff; cursor: pointer; display: grid; place-items: center; padding: 0; }
@@ -919,6 +927,13 @@ const T = {
     // Trakt stopped us: what's been sent this 5 minutes is the limit, for now
     stopped(b) { const now = Date.now(); if (T.cool > now) return; T.load(); T.hit[b] = { at: now, n: T.calls[b].filter(t => now - t < 3e5).length }; T.keep(); },
     bucket: () => T.on() ? 'a' : 'p',
+    // a log of the last 300 calls (when, what, which bucket, Trakt's answer and how long it took), kept across reloads
+    log: null, hdrs: [],
+    note(x) { if (!T.log) { try { T.log = JSON.parse(localStorage.getItem('seriesmap.tlog')) || []; } catch (e) { T.log = []; } }
+        T.log.push(x); if (T.log.length > 300) T.log.splice(0, T.log.length - 300);
+        clearTimeout(T.note.t); T.note.t = setTimeout(() => { try { localStorage.setItem('seriesmap.tlog', JSON.stringify(T.log)); } catch (e) {} }, 800);
+        if (apiWin) apiDraw(); },
+    getLog() { if (!T.log) { try { T.log = JSON.parse(localStorage.getItem('seriesmap.tlog')) || []; } catch (e) { T.log = []; } } return T.log; },
     rate(b = T.bucket()) { T.load(); const now = Date.now(), L = T.calls[b] = T.calls[b].filter(t => now - t < 3e5), cool = T.cool > now ? T.cool : 0;
         const rl = T.rl[b]; if (rl && rl.until > now) return { limit: rl.limit, left: rl.left, reset: rl.until, cool, real: true };
         const hit = T.hit[b], limit = hit && now - hit.at < 36e5 ? Math.max(20, Math.min(500, hit.n)) : 500;
@@ -940,9 +955,11 @@ const T = {
             // a call that hangs is given up after 25 seconds and tried again like one that failed
             const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 25000);
             const bk = h.Authorization ? 'a' : 'p'; if (!opts.method || opts.method === 'GET') T.count(bk);
+            const t0 = Date.now(), lg = { at: t0, m: opts.method || 'GET', p: path, b: bk, st: 0, ms: 0 };
             try { r = await fetch(T.api + path, { method: opts.method || 'GET', headers: h, body: opts.body ? JSON.stringify(opts.body) : undefined, signal: ctl.signal }); }
-            catch (e) { if (navigator.onLine !== false) T.stopped(bk); if (tries < 5) { const ms = Math.min(60, 4 * 2 ** tries) * 1000; T.cool = Date.now() + ms; await wait(ms); continue; } throw new Error('Trakt could not be reached'); }
+            catch (e) { lg.st = 'fail'; lg.ms = Date.now() - t0; T.note(lg); if (navigator.onLine !== false) T.stopped(bk); if (tries < 5) { const ms = Math.min(60, 4 * 2 ** tries) * 1000; T.cool = Date.now() + ms; await wait(ms); continue; } throw new Error('Trakt could not be reached'); }
             finally { clearTimeout(tm); }
+            lg.st = r.status; lg.ms = Date.now() - t0; try { lg.rl = !!r.headers.get('X-Ratelimit'); T.hdrs = [...r.headers.keys()]; } catch (e) {} T.note(lg);
             try { const x = r.headers.get('X-Ratelimit'); if (x) { const j = JSON.parse(x); if (j && j.limit) T.rl[bk] = { limit: j.limit, left: j.remaining, until: Date.parse(j.until) || Date.now() + (j.period || 300) * 1000 }; } } catch (e) {}
             if (r.status === 429) T.stopped(bk);
             if (r.status === 429 && tries < 5) { const ms = (+r.headers.get('Retry-After') || 4 * 2 ** tries) * 1000 + 300; T.cool = Date.now() + ms; await wait(ms); continue; }
@@ -3208,6 +3225,8 @@ const artStatLive = () => { if (artStatT) return; artStatT = setTimeout(() => { 
 function dataPage() {
     return `<div class="dv" style="--dv:#000">Collection</div><div class="note">Every series' map in one window, all the same size, no scrolling.</div>
         <div class="brow"><div class="btn" data-x="wall">View all clusters</div><div class="btn" data-x="fwall">View all films</div></div>
+        <div class="dv" style="--dv:#000">Trakt API</div>
+        <div class="setc" data-x="api" role="button" style="height:60px;margin:0 0 6px"><div class="sl"><b>API status</b><i>${esc(T.rateText())}</i></div>${SET_SVG}</div>
         <div class="dv" style="--dv:#000">Artwork</div><div id="artStat">${artStat()}</div>
         <div class="brow"><div class="btn" data-x="artall">Look up all on iTunes</div><div class="btn" data-x="artretry">Retry missing</div></div>
         <div class="dv" style="--dv:#000">Backup</div><div class="note">${DB.shows.length} series. Save a backup file, or load one (it replaces what's here).</div>
@@ -3236,6 +3255,68 @@ function wireData() {
     on('syncnow', () => { autoSync(true); render(); });
     on('wall', openWall);
     on('fwall', openFilmWall);
+    on('api', openApi);
+}
+// ===== TRAKT API window (Data tab): how many calls are left in each allowance, when they refill, what's been
+// using them, and a probe that asks Trakt directly. Updates every second while open. =====
+let apiWin = false, apiT = 0, apiProbe = null;
+const API_KIND = p => { const q = p.split('?')[0];
+    return /\/related/.test(q) ? 'Suggestions: related films' : /\/people/.test(q) ? 'Suggestions: cast & crew' : /^\/movies\/popular/.test(q) ? 'Suggestions: genre films'
+        : /^\/sync\/history/.test(q) ? 'Watch history' : /^\/sync/.test(q) ? 'Sync' : /^\/search/.test(q) ? 'Search' : /^\/users/.test(q) ? 'Your account & lists'
+        : /^\/shows/.test(q) ? 'Series details' : /^\/movies/.test(q) ? 'Film details' : /^\/oauth/.test(q) ? 'Sign-in' : 'Other'; };
+function openApi() {
+    apiWin = true; win.className = 'win sp on';
+    win.onclick = async ev => { const b = ev.target.closest('[data-ax]'); if (!b) return; const x = b.dataset.ax;
+        if (x === 'back') { apiWin = false; clearInterval(apiT); closeWin(); render(); return; }
+        if (x === 'probe' || x === 'me') { if (apiProbe && apiProbe.busy) return; apiProbe = { busy: true, what: x }; apiDraw();
+            const t0 = Date.now();
+            try { const r = await T.raw(x === 'me' ? '/users/settings' : '/movies/trending?limit=1', { auth: x === 'me' || T.on() });
+                const j = await r.json().catch(() => null), rl = r.headers.get('X-Ratelimit');
+                apiProbe = { what: x, ms: Date.now() - t0, st: r.status, rl: rl ? JSON.parse(rl) : null, hdrs: [...r.headers.keys()],
+                    user: x === 'me' && j && j.user ? { name: j.user.username, vip: !!j.user.vip, joined: j.user.joined_at, priv: j.user.private } : null }; }
+            catch (e) { apiProbe = { what: x, err: e.message, ms: Date.now() - t0 }; }
+            return apiDraw(); }
+        if (x === 'forget') { T.load(); T.hit = {}; T.rl = {}; T.keep(); toast('Learned limit cleared'); return apiDraw(); }
+        if (x === 'clearlog') { T.log = []; try { localStorage.removeItem('seriesmap.tlog'); } catch (e) {} return apiDraw(); } };
+    apiDraw(); clearInterval(apiT); apiT = setInterval(() => { if (!apiWin || !win.classList.contains('on')) { apiWin = false; return clearInterval(apiT); } apiDraw(); }, 1000);
+}
+function apiDraw() {
+    if (!apiWin) return; const s = DB.settings, now = Date.now(), L = T.getLog(), mm = ms => { const t = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
+    const ago = t => { const d = (now - t) / 1000; return d < 60 ? Math.round(d) + 's ago' : d < 3600 ? Math.round(d / 60) + 'm ago' : d < 86400 ? Math.round(d / 3600) + 'h ago' : Math.round(d / 86400) + 'd ago'; };
+    const bucket = (b, name, note) => { const r = T.rate(b), used = T.calls[b].length, pct = Math.min(100, Math.round(used / r.limit * 100)), hit = T.hit[b];
+        return `<div class="api-b"><div class="api-h"><b>${name}</b><span>${r.real ? 'exact, from Trakt' : 'counted here'}</span></div>
+            <div class="api-bar"><i style="width:${pct}%;background:${pct > 85 ? '#C85A5A' : pct > 60 ? '#c8910f' : 'var(--done)'}"></i></div>
+            <div class="api-n"><b>${r.left}</b> of ${r.limit} left · ${used} used in the last 5 min${used ? ' · full in ' + mm(r.reset - now) : ''}</div>
+            ${r.cool ? `<div class="api-n" style="color:#f0b45a">Trakt said wait · going again in ${mm(r.cool - now)}</div>` : ''}
+            ${hit && now - hit.at < 36e5 ? `<div class="api-n">Trakt stopped calls at ${hit.n} in 5 minutes, ${ago(hit.at)}; that's the limit used until ${new Date(hit.at + 36e5).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</div>` : ''}
+            <div class="api-s">${note}</div></div>`; };
+    const day = L.filter(x => now - x.at < 864e5), five = L.filter(x => now - x.at < 3e5);
+    const kinds = {}; day.forEach(x => { const k = API_KIND(x.p); kinds[k] = (kinds[k] || 0) + 1; });
+    const fails = day.filter(x => x.st === 'fail' || x.st >= 400), avg = day.length ? Math.round(day.reduce((a, x) => a + x.ms, 0) / day.length) : 0;
+    const readable = L.some(x => x.rl), P = apiProbe;
+    const b0 = win.querySelector('.body'), sy = [win.scrollTop, b0 ? b0.scrollTop : 0];      // redrawn every second: keep the place
+    win.innerHTML = `<div class="sh-head"><div class="bk" data-ax="back">Back</div><h2>Trakt API</h2></div><div class="body api">
+        <div class="dv">Allowances</div>
+        ${bucket('a', 'Your own (signed in)', T.on() ? 'Calls made while signed in: suggestions, your history, sync. 500 every 5 minutes, just for you.' : 'Not signed in, so nothing uses this one.')}
+        ${bucket('p', 'The app\'s shared one', 'Calls made without a sign-in. 500 every 5 minutes, shared by everyone using this Client ID on your network.')}
+        <div class="api-s">Calls go out at most one every ${T.space} ms (about ${Math.round(3e5 / T.space)} in 5 minutes at full speed). The exact count comes from Trakt's X-Ratelimit header${readable ? ', <b>which this browser can read</b>' : ', which this browser hasn\'t been able to read yet, so the app counts its own calls'}.</div>
+        <div class="dv">Ask Trakt</div>
+        <div class="brow"><div class="btn" data-ax="probe">${P && P.busy && P.what === 'probe' ? 'Asking…' : 'Probe (1 call)'}</div>${T.on() ? `<div class="btn" data-ax="me">${P && P.busy && P.what === 'me' ? 'Asking…' : 'My account (1 call)'}</div>` : ''}</div>
+        ${P && !P.busy ? `<div class="api-b">${P.err ? `<div class="api-n" style="color:#f08a8a">${esc(P.err)} (${P.ms} ms)</div>` : `
+            <div class="api-n">Answered ${P.st} in <b>${P.ms} ms</b></div>
+            ${P.rl ? `<div class="api-n">Bucket <b>${esc(P.rl.name || '')}</b>: <b>${P.rl.remaining}</b> of ${P.rl.limit} left, refills ${P.rl.until ? new Date(P.rl.until).toLocaleTimeString() : 'soon'} (every ${P.rl.period}s)</div>` : '<div class="api-n">No X-Ratelimit header readable on this answer.</div>'}
+            ${P.user ? `<div class="api-n">Signed in as <b>${esc(P.user.name)}</b>${P.user.vip ? ' · VIP' : ''}${P.user.priv ? ' · private profile' : ''}${P.user.joined ? ' · joined ' + new Date(P.user.joined).toLocaleDateString() : ''}</div>` : ''}
+            <div class="api-s">Headers the browser can read: ${P.hdrs.map(esc).join(', ') || 'none'}</div>`}</div>` : ''}
+        <div class="dv">Last 24 hours</div>
+        <div class="api-b"><div class="api-n"><b>${day.length}</b> calls · ${five.length} in the last 5 min · average ${avg} ms · ${fails.length} failed or refused</div>
+            ${Object.entries(kinds).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<div class="api-k"><span>${esc(k)}</span><b>${n}</b></div>`).join('') || '<div class="api-s">No calls yet.</div>'}</div>
+        <div class="dv">Recent calls</div>
+        <div class="api-b api-log">${L.slice(-40).reverse().map(x => `<div class="api-l ${x.st === 'fail' || x.st >= 400 ? 'bad' : ''}"><span>${new Date(x.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })}</span><b>${x.st === 'fail' ? 'FAIL' : x.st}</b><em title="${esc(x.p)}">${esc(x.m !== 'GET' ? x.m + ' ' : '')}${esc(x.p.split('?')[0])}</em><i>${x.ms} ms · ${x.b === 'a' ? 'you' : 'app'}</i></div>`).join('') || '<div class="api-s">No calls yet.</div>'}</div>
+        <div class="dv">Setup</div>
+        <div class="api-b"><div class="api-n">Client ID ${s.cid ? 'set (…' + esc(String(s.cid).slice(-6)) + ')' : '<b>not set</b>'} · ${T.on() ? 'signed in' + (s.expires ? ', sign-in renews by ' + new Date(s.expires).toLocaleDateString() : '') : 'not signed in'}</div></div>
+        <div class="brow"><div class="btn" data-ax="forget">Forget learned limit</div><div class="btn" data-ax="clearlog">Clear call log</div></div>
+    </div>`;
+    win.scrollTop = sy[0]; const b1 = win.querySelector('.body'); if (b1) b1.scrollTop = sy[1];
 }
 // ===== ALL CLUSTERS window (Data tab): every series fitted in the window at one size =====
 // A honeycomb like the Clusters view, but sized to the window instead of the width: each number across is tried,
