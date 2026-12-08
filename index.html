@@ -2587,8 +2587,11 @@ const deckHtml = () => `<div class="dsc-deck" id="ddeck"></div><div class="dsc-r
 setInterval(() => { const el = $('drl'); if (el) el.textContent = T.rateText(); }, 1000);
 function deckClick(d) { if (d.dx === 'undo') discUndo(); else if (d.dx === 'more') discStart(true); else discGo(d.dx); }      // Find more: a fresh stream
 function dRej() { const r = DB.settings.mrej || (DB.settings.mrej = {}), now = Date.now(); for (const k in r) if (now - r[k] > DREJ) delete r[k]; return r; }
-const dHave = () => { const h = new Set(); DB.movies.forEach(m => { h.add(m.trakt); if (m.tmdb) h.add('t' + m.tmdb); }); return h; };
-const dFree = (x, have, rej) => !have.has(dk(x)) && !(x.ids.tmdb && have.has('t' + x.ids.tmdb)) && !rej[dk(x)];
+// a film's title and year as a key, so a TMDB film matches one of yours even before yours has its TMDB id (a year either
+// side too, as the two sites sometimes differ by one)
+const dNk = (t, y) => 'n:' + String(t || '').toLowerCase().replace(/^the |^a |^an /, '').replace(/[^a-z0-9]/g, '') + ':' + (y || '');
+const dHave = () => { const h = new Set(); DB.movies.forEach(m => { h.add(m.trakt); if (m.tmdb) h.add('t' + m.tmdb); if (m.y) [-1, 0, 1].forEach(d => h.add(dNk(m.t, m.y + d))); else h.add(dNk(m.t, '')); }); return h; };
+const dFree = (x, have, rej) => !have.has(dk(x)) && !(x.ids.tmdb && have.has('t' + x.ids.tmdb)) && !have.has(dNk(x.title, x.year || '')) && !rej[dk(x)];
 function discList() { const c = DK && DK.c(); if (!c || !c.pool) return []; const have = dHave(), rej = dRej(); return c.list.filter(x => dFree(x, have, rej)); }
 function discCur() { const c = DK && DK.c(), L = discList(); if (!L.length) return null;      // the card showing: a random one of the loaded
     let x = L.find(z => dk(z) === c.cur); if (!x) { x = L[Math.floor(Math.random() * L.length)]; c.cur = dk(x); save(); } return x; }
@@ -2656,7 +2659,7 @@ async function dSeed(c) { const D = DK, tm = TM.ok(); c.pg = c.pg || {}; c.gp = 
     let got = c.pool.filter(x => free(x) && x.from.includes(m.t));
     if (got.length) return got;
     const take = rel => { const all = new Map(c.list.concat(c.pool).map(x => [dk(x), x])), h2 = dHave(), out = [];
-        rel.forEach(mv => { const k = mv && mv.ids && dk(mv); if (!k || k === 'tundefined' || h2.has(k) || k === id || (mv.ids.tmdb && (h2.has('t' + mv.ids.tmdb) || mv.ids.tmdb === m.tmdb))) return; let x = all.get(k); if (!x) { x = dItem(mv); all.set(k, x); c.pool.push(x); }
+        rel.forEach(mv => { const k = mv && mv.ids && dk(mv); if (!k || k === 'tundefined' || h2.has(k) || k === id || (mv.ids.tmdb && (h2.has('t' + mv.ids.tmdb) || mv.ids.tmdb === m.tmdb)) || h2.has(dNk(mv.title, mv.year || ''))) return; let x = all.get(k); if (!x) { x = dItem(mv); all.set(k, x); c.pool.push(x); }
             if (!x.from.includes(m.t)) { x.from.push(m.t); discWhy(x, c.sp); } out.push(x); });
         return out.filter(free); };
     try {
@@ -2724,7 +2727,13 @@ async function discEnrich() { const D = DK; if (!D) return; const c = D.c(); if 
         await dPeople(x, c.sp); save(); if (live() && discCur() === x) discPatch(); } }
     finally { D.den = 0; } }
 function discPatch() { const x = discCur(), el = $('ddeck') && $('ddeck').querySelector('.card .info'); if (x && el) el.innerHTML = discInfo(x); }
-function discStart(force) { if (!T.ok() || !DK) return; DK.msg = '';
+// your films' TMDB ids from your Trakt watched, watchlist and collection (a few calls in all), once a day when some lack one
+let tmFillAt = 0;
+async function mTmdbFill() { if (!TM.ok() || !T.on() || Date.now() - tmFillAt < 864e5 || !DB.movies.some(m => !m.tmdb)) return; tmFillAt = Date.now();
+    const by = new Map(DB.movies.map(m => [m.trakt, m])); let n = 0;
+    for (const p of ['/sync/watched/movies', '/sync/watchlist/movies', '/sync/collection/movies']) { try { (await T.all(p, { auth: true })).forEach(x => { const mv = x && x.movie, m = mv && mv.ids && by.get(mv.ids.trakt); if (m && !m.tmdb && mv.ids.tmdb) { m.tmdb = mv.ids.tmdb; n++; } }); } catch (e) {} }
+    if (n) save(); }
+function discStart(force) { if (!T.ok() || !DK) return; DK.msg = ''; mTmdbFill();
     let c = DK.c(); if (c && c.sp && Object.keys(c.sp.d).some(k => /^\d+$/.test(k))) c.sp = null;
     if (force || !c || !c.pool || Date.now() - c.at > 7 * 864e5) {
         if (!DK.seeds().length) { DK.msg = DK.empty; return discDraw(); }
