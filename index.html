@@ -3323,7 +3323,8 @@ function apiDraw() {
 // ===== ALL CLUSTERS window (Data tab): every series fitted in the window at one size =====
 // A honeycomb like the Clusters view, but sized to the window instead of the width: each number across is tried,
 // and the one that lets the maps be biggest while every row still fits the height wins.
-function wallLayout(n, W, H) {
+function wallLayout(n, W0, H0) {
+    const M = 8, W = W0 - 2 * M, H = H0 - 2 * M;      // a margin all round, so nothing touches or crosses the window's edges
     const GAP = 3, h3 = Math.sqrt(3) / 2; let best = null;
     for (let cols = 1; cols <= n; cols++) {
         const hex = cols > 1, per = hex ? 2 * cols - 1 : 1, rows = hex ? 2 * Math.floor(n / per) + (n % per > cols ? 2 : n % per ? 1 : 0) : n;
@@ -3333,7 +3334,7 @@ function wallLayout(n, W, H) {
     const { cols, r, hex } = best, step = 2 * r + GAP, rowH = hex ? step * h3 : step, pos = [];
     for (let i = 0, row = 0; i < n; row++) { const sh = hex && row % 2, k0 = sh ? cols - 1 : cols;
         for (let k = 0; k < k0 && i < n; k++, i++) pos.push([r + (sh ? step / 2 : 0) + k * step, r + row * rowH]); }
-    const w = Math.max(...pos.map(p => p[0])) + r, h = Math.max(...pos.map(p => p[1])) + r, ox = (W - w) / 2, oy = (H - h) / 2;     // centred in the window
+    const w = pos.reduce((m, p) => Math.max(m, p[0]), 0) + r, h = pos.reduce((m, p) => Math.max(m, p[1]), 0) + r, ox = M + (W - w) / 2, oy = M + (H - h) / 2;     // centred in the window, inside the margin
     return { r, pos: pos.map(p => [p[0] + ox, p[1] + oy]) };
 }
 let wallRun = 0;
@@ -3386,7 +3387,7 @@ function drawEpWall() {
     if (!eps.length) { box.innerHTML = `<div class="empty">${ewallF === 'own' ? 'NO EPISODES MARKED AS OWNED YET' : 'NO EPISODES HERE'}</div>`; return; }
     const { r, pos } = wallLayout(eps.length, W, H), dpr = Math.min(3, devicePixelRatio || 1);
     box.innerHTML = `<canvas width="${Math.round(W * dpr)}" height="${Math.round(H * dpr)}" style="width:${W}px;height:${H}px;display:block"></canvas>`;
-    const cx = box.firstChild.getContext('2d'), gold = getComputedStyle(document.documentElement).getPropertyValue('--gold').trim() || '#c8910f', rr = Math.max(.5, (r + 1.5) * .86 * dpr);      // sized to the spacing, not the window's gap, so tiny dots still fill it
+    const cx = box.firstChild.getContext('2d'), gold = getComputedStyle(document.documentElement).getPropertyValue('--gold').trim() || '#c8910f', rr = Math.max(.5, Math.min(r + 1.5, (r + 1.5) * .86) * dpr);      // sized to the spacing, not the window's gap, so tiny dots still fill it
     for (const [col, want] of [[gold, true], [WG1, false]]) {      // one colour at a time: one path each, quick however many
         cx.fillStyle = col; cx.beginPath();
         eps.forEach((e, i) => { if (!!e.w !== want) return; const x = pos[i][0] * dpr, y = pos[i][1] * dpr; cx.moveTo(x + rr, y); cx.arc(x, y, rr, 0, 2 * Math.PI); });
