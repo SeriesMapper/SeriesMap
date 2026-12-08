@@ -441,6 +441,12 @@
     .dsc-bar .no { background: #C85A5A; } .dsc-bar .yes { background: var(--done); } .dsc-bar .up { width: 52px; height: 52px; font-size: 22px; background: var(--gold); }
     .dsc-bar .un { width: 44px; height: 44px; font-size: 19px; background: var(--bg-3); color: rgba(255,255,255,.7); }
     .dsc-bar button:disabled { opacity: .35; }
+    .dsc-bar .ldl { font: 900 13px Arial, sans-serif; color: #000; }
+    .ldlist { overflow: auto; min-height: 0; flex: 1; width: 100%; max-width: 560px; margin: 0 auto; } .ldlist .lr { display: flex; align-items: center; gap: 10px; padding: 9px 4px; border-top: 1px solid rgba(255,255,255,.07); font-size: 14px; }
+    .ldlist .lr i { width: 12px; height: 12px; border-radius: 50%; flex: none; } .ldlist .lr em { margin-left: auto; font-style: normal; font-size: 12.5px; color: rgba(255,255,255,.5); padding-left: 8px; }
+    .dsc-deck .ldtop b { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 4px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+    .dsc-deck .ldtop b i { width: 16px; height: 16px; border-radius: 50%; flex: none; display: grid; place-items: center; font: 900 9px Arial, sans-serif; font-style: normal; color: #000; background: #a3a3a3; } .dsc-deck .ldtop b i.w { background: var(--gold); }
+    .dsc-deck .cov svg { height: 100%; }
     .seg { display: flex; border: var(--border-width) solid #000; border-radius: var(--card-radius); overflow: hidden; background: #fff; margin-top: 4px; }
     .seg > div { flex: 1; padding: 7px 4px; text-align: center; color: var(--color-5); cursor: pointer; border-right: var(--border-width) solid #000; }
     .seg > div:last-child { border-right: 0; }
@@ -1649,7 +1655,7 @@ function renderMain() {
         ${!film && tab === 'main' ? `<div class="gt-row2"><div id="sort-card" class="${searching ? 'searching' : ''}" data-a="sortwin"><span id="sort-search" data-a="search">${ic('mag', 12)}</span><input id="sort-q" value="${esc(q)}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Search series"><span id="sort-close" data-a="unsearch">${ic('x', 12)}</span>
             <span class="sk">Filter:</span><span class="sv">${SHORT[L.filter] || 'All'}</span><span class="sk">• Sort:</span><span class="sv">${dirMark}${SHORT[srt[0]]}</span><span class="sk">• View:</span><span class="sv">${esc((VIEWS.find(x => x[0] === L.view) || VIEWS[0])[1])}</span></div></div>` : ''}</div>
         <div class="page" style="padding-top:calc(env(safe-area-inset-top) + ${[54, 99, 131][rows - 1]}px)">${body}</div>
-        ${tab === 'main' ? '<div class="fix-foot' + (big && screen.name === 'main' ? ' away' : '') + '"><div class="gt-foot"><div class="gt-add" data-a="add">+ Add New</div></div></div>' : ''}`;
+        ${tab === 'main' ? '<div class="fix-foot' + (big && screen.name === 'main' ? ' away' : '') + '"><div class="gt-foot">' + (film && (DB.settings.msec || 'all') === 'lists' ? '<div class="gt-add" data-a="pldisc">Discover New Playlists</div>' : '<div class="gt-add" data-a="add">+ Add New</div>') + '</div></div>' : ''}`;
     const qi = $('sort-q'); if (qi) { qi.oninput = () => { clearTimeout(qi.t); qi.t = setTimeout(() => { q = qi.value; const p = qi.selectionStart; renderMain(); const n = $('sort-q'); n.focus(); n.setSelectionRange(p, p); }, 200); };
         qi.onkeydown = e => { if (e.key === 'Enter') qi.blur(); }; }
     if (tab === 'settings') wireSettings(); if (tab === 'data') wireData();
@@ -2871,6 +2877,7 @@ document.addEventListener('click', ev => {
     if (a === 'sortwin') { if (searching) { $('sort-q').focus(); return; } return openSortWin(); }
     if (a === 'setcard') { const X = DB.shows.find(x => x.id === big); return X && openMore(X); }      // the opened series' Settings card
     if (a === 'add') return DB.settings.kind === 'movies' ? openMovieAdd() : openAdd();
+    if (a === 'pldisc') return openListDeck();
     if (a === 'cancel') { acting = null; return render(); }
     if (a === 'edit') { const id = acting; return go({ name: 'series', id, build: true }); }
     if (a === 'del') { const id = acting; if (sure !== 'del:' + id) { sure = 'del:' + id; return render(); }
@@ -3395,6 +3402,114 @@ function wireData() {
     on('fwall', openFilmWall);
     on('api', openApi);
 }
+// ===== DISCOVER NEW PLAYLISTS (Movies › Playlists footer): lists other people made, as a deck of playlist coins.
+// With a TMDB key: TMDB's lists that hold films of yours (no Trakt calls to look). Without: Trakt's popular lists of
+// your films. Right adds the list as a playlist (its films join your films unplayed; a TMDB film needs one Trakt call to
+// find its Trakt film, once); left passes it for 30 days. Sideways only. Tap the coin, or LIST, for every film in it.
+let LD = null;
+const ldRej = () => { const r = DB.settings.lrej || (DB.settings.lrej = {}), now = Date.now(); for (const k in r) if (now - r[k] > DREJ) delete r[k]; return r; };
+const ldGone = () => { const g = new Set(Object.keys(ldRej())); DB.mgroups.forEach(G => { if (G.src) g.add(G.src); }); return g; };
+// a list film's match among yours: by Trakt id, TMDB id, or title and year
+const ldMine = f => DB.movies.find(m => (f.trakt && m.trakt === f.trakt) || (f.tmdb && m.tmdb === f.tmdb)) || (() => { const k = dNk(f.t, f.y || ''); return DB.movies.find(m => [-1, 0, 1].some(d => dNk(m.t, m.y ? m.y + d : '') === k)); })();
+// lists holding one of your films (random, played ones first): their summaries into the pool
+async function ldSeed() { const tm = TM.ok(), gone = ldGone(), have = new Set(LD.pool.map(x => x.k));
+    const mine = DB.movies.filter(m => tm ? m.tmdb || m.trakt : m.trakt), played = mine.filter(m => m.w), from = (played.length ? played : mine).filter(m => !LD.asked.includes(m.id));
+    if (!from.length) { if (LD.asked.length) { LD.asked = []; return 0; } return -1; }
+    const m = from[Math.floor(Math.random() * from.length)]; LD.asked.push(m.id); let got = [];
+    if (tm) { const id = await mTmdb(m).catch(() => null); if (!id) return 0;
+        const j = await tkGet('tml:' + id, 7, async () => { const r = await TM.get('/movie/' + id + '/lists?page=1'); return (r.results || []).filter(x => (x.list_type || 'movie') === 'movie' && x.item_count >= 4 && x.item_count <= 150).map(x => ({ k: 'tmdb:' + x.id, id: x.id, name: x.name, n: x.item_count })); });
+        got = j; }
+    else { const j = await tkGet('trl:' + m.trakt, 7, async () => ((await T.req('/movies/' + m.trakt + '/lists/personal/popular?limit=20', dAuth(1))) || [])
+            .filter(x => x.item_count >= 4 && x.item_count <= 150 && x.ids).map(x => ({ k: 'trakt:' + x.ids.trakt, id: x.ids.trakt, name: x.name, n: x.item_count })));
+        got = j; }
+    let n = 0; got.forEach(x => { if (!gone.has(x.k) && !have.has(x.k)) { LD.pool.push(x); have.add(x.k); n++; } }); return n; }
+// a list's details for its card: who made it, what it says, its films (kept a week)
+const ldFull = x => tkGet('ld:' + x.k, 7, async () => {
+    if (x.k.startsWith('tmdb:')) { const r = await TM.get('/list/' + x.id); return { by: r.created_by || '', desc: r.description || '', films: (r.items || []).filter(i => !i.media_type || i.media_type === 'movie').slice(0, 150)
+        .map(i => ({ t: i.title || i.original_title || '', y: +(i.release_date || '').slice(0, 4) || null, tmdb: i.id, trakt: null })) }; }
+    const meta = await T.req('/lists/' + x.id, dAuth(1)).catch(() => null), items = (await T.req('/lists/' + x.id + '/items/movie?limit=150', dAuth(1))) || [];
+    return { by: meta && meta.user ? meta.user.username : '', desc: meta ? meta.description || '' : '', films: items.filter(i => i.movie && i.movie.ids).map(i => ({ t: i.movie.title, y: i.movie.year || null, trakt: i.movie.ids.trakt, tmdb: i.movie.ids.tmdb || null })) }; });
+// keep the next few lists loaded: the showing one and two behind it have their details
+async function ldFill() { if (!LD || LD.filling) return; LD.filling = 1; const me = LD;
+    try { let tries = 0;
+        while (LD === me && tries < 40) { const gone = ldGone(); me.pool = me.pool.filter(x => !gone.has(x.k));
+            const ready = me.pool.filter(x => x.full).length; if (ready >= 3) break;
+            const next = me.pool.find(x => !x.full && !x.bad);
+            if (next) { try { next.full = await ldFull(next); if (!next.full.films.length) next.bad = 1; } catch (e) { next.bad = 1; if (TM.bad) { me.msg = 'TMDB refused the key. Check it in Settings.'; break; } } me.pool = me.pool.filter(x => !x.bad); ldDraw(); continue; }
+            tries++; let r; try { r = await ldSeed(); } catch (e) { r = 0; }
+            if (r === -1) { me.msg = 'Add some films first. Lists are found from the films in your app.'; break; } }
+        if (LD === me && !me.pool.some(x => x.full) && !me.msg) me.msg = 'No more lists turned up just now. Passed lists come back after 30 days.'; }
+    finally { me.filling = 0; if (LD === me) ldDraw(); } }
+function ldCoin(x, D) {
+    const f = x.full.films, n = f.length, mine = f.map(z => { const m = ldMine(z); return m && m.w; }), w = mine.filter(Boolean).length;
+    const C = D / 2, RW = Math.max(3, D * .022), FS = D * .066, RO = C - RW / 2 - 2, RI = RO - RW - FS * 1.5, RN = RI - RW / 2 - D * .03;
+    const few = k => k === 1 ? [[0, 0]] : Array.from({ length: k }, (_, j) => { const a = (k === 2 ? 0 : UP) + j * TAU / k, r = .5 / Math.sin(Math.PI / k); return [r * Math.cos(a), r * Math.sin(a)]; });
+    const pts = n <= 5 ? few(n) : rings(n, true, 0), ext = pts.reduce((a, p) => Math.max(a, Math.hypot(p[0], p[1])), 0) + .5, sc = Math.min(RN / ext, RN * .42), nr = sc * .44, rc = n && w === n ? 'var(--gold)' : 'rgba(255,255,255,.16)';
+    let g = `<circle cx="${C}" cy="${C}" r="${(C - 1).toFixed(1)}" style="fill:#262626"/><circle cx="${C}" cy="${C}" r="${RO.toFixed(1)}" style="fill:none;stroke:${rc}" stroke-width="${RW.toFixed(1)}"/><circle cx="${C}" cy="${C}" r="${RI.toFixed(1)}" style="fill:none;stroke:${rc}" stroke-width="${RW.toFixed(1)}"/>`;
+    g += bandText(C, C, (RO + RI) / 2, x.name.toUpperCase(), '•' + n + ' FILMS · ' + w + ' PLAYED•', FS, '#fff', 'rgba(255,255,255,.6)');
+    pts.forEach((p, j) => { g += `<circle cx="${(C + p[0] * sc).toFixed(1)}" cy="${(C + p[1] * sc).toFixed(1)}" r="${nr.toFixed(1)}" style="fill:${mine[j] ? 'var(--gold)' : '#5e5e5e'}"/>`; });
+    return { svg: `<svg viewBox="0 0 ${D} ${D}" style="height:100%;max-width:100%;aspect-ratio:1;display:block;filter:drop-shadow(0 12px 22px rgba(0,0,0,.55))">${g}</svg>`, n, w, mine }; }
+function ldCard(x) { const k = ldCoin(x, 400), f = x.full.films;
+    return `<div class="card"><div class="cov">${k.svg}<div class="stamp y">ADD</div><div class="stamp n">PASS</div></div>
+    <div class="info"><div class="tt">${esc(x.name)}</div>
+    <div class="facts">${x.full.by ? `<span>by ${esc(x.full.by)}</span>` : ''}<span>${k.n} films</span>${k.w ? `<span class="r">${k.w} you've played</span>` : ''}<span>${x.k.startsWith('tmdb') ? 'TMDB' : 'Trakt'}</span></div>
+    <div><div class="lab">Top 3</div><div class="row ldtop">${f.slice(0, 3).map((z, i) => `<b><i class="${k.mine[i] ? 'w' : ''}">${i + 1}</i>${esc(z.t)}</b>`).join('')}</div></div>
+    ${x.full.desc ? `<div class="desc">${esc(x.full.desc)}</div>` : ''}</div></div>`; }
+const ldCur = () => LD && LD.pool.find(x => x.full);
+function ldDraw(anim) { if (!LD || !win.classList.contains('on') || win.onclick !== ldClick) return; const deck = $('ldeck'); if (!deck) return;
+    if (LD.peek) return;
+    const x = ldCur(); win.querySelectorAll('.dsc-bar button').forEach(b => { b.disabled = b.dataset.lx === 'undo' ? !LD.hist.length : !x; });
+    if (!x) { deck.innerHTML = LD.filling ? `<div class="done"><div><b>Finding playlists</b><span>Looking on ${TM.ok() ? 'TMDB' : 'Trakt'} for lists with your films in them…</span></div></div>`
+        : `<div class="done"><div><b>No playlists</b><span>${esc(LD.msg || 'Nothing more just now.')}</span><div class="btn" data-lx="more">Find more</div></div></div>`; LD.shown = null; return; }
+    if (LD.shown === x.k && deck.querySelector('.card') && !anim) return;
+    LD.shown = x.k; deck.innerHTML = ldCard(x); const c = deck.firstElementChild; if (anim) c.classList.add('in'); ldHook(c); }
+function ldHook(c) { let x0 = 0, dx = 0, on = false; const st = k => c.querySelector('.stamp.' + k), cl = v => Math.max(0, Math.min(1, v));
+    c.onpointerdown = e => { on = true; x0 = e.clientX; dx = 0; c.classList.remove('home', 'in'); c.setPointerCapture(e.pointerId); };
+    c.onpointermove = e => { if (!on) return; dx = e.clientX - x0; c.style.transform = `translateX(${dx}px)`; st('y').style.opacity = cl(dx / 90); st('n').style.opacity = cl(-dx / 90); };      // sideways only
+    const up = () => { if (!on) return; on = false; if (Math.abs(dx) > 100) return ldGo(dx > 0 ? 'add' : 'pass'); if (Math.abs(dx) < 6) return ldPeek(true);
+        c.classList.add('home'); c.style.transform = ''; c.querySelectorAll('.stamp').forEach(s => { s.style.opacity = 0; }); };
+    c.onpointerup = up; c.onpointercancel = up; }
+function ldGo(how) { const x = ldCur(), c = $('ldeck') && $('ldeck').querySelector('.card'); if (!x || !c || LD.go) return; LD.go = 1;
+    c.querySelector('.stamp.' + (how === 'add' ? 'y' : 'n')).style.opacity = 1; c.classList.remove('in', 'home'); c.classList.add('fly'); c.style.transform = `translateX(${(how === 'add' ? 1 : -1) * innerWidth * 1.1}px)`;
+    const h = { x, how }; LD.hist.push(h); LD.pool = LD.pool.filter(z => z !== x);
+    if (how === 'pass') { ldRej()[x.k] = Date.now(); toast('Passed for 30 days', 1400); }
+    else ldAdd(x, h);
+    save(); setTimeout(() => { LD.go = 0; ldDraw(true); ldFill(); }, 300); }
+// adding: the playlist at once with the films already yours; the rest join as Trakt finds them (one call each, kept)
+async function ldAdd(x, h) { const G = { id: uid(), kind: 'list', name: x.name, color: COLORS[DB.mgroups.length % COLORS.length], films: [], src: x.k }; DB.mgroups.push(G); h.gid = G.id; h.made = [];
+    const f = x.full.films, todo = []; f.forEach(z => { const m = ldMine(z); if (m) G.films.push(m.id); else todo.push(z); }); save();
+    toast(todo.length ? `Added "${x.name}" · finding ${todo.length} film${todo.length === 1 ? '' : 's'} on Trakt…` : `Added "${x.name}" as a playlist`, 1800);
+    let got = 0; for (const z of todo) { if (h.gone) return; if (!DB.mgroups.includes(G)) return;
+        try { const mv = z.trakt ? { ids: { trakt: z.trakt, tmdb: z.tmdb }, title: z.t, year: z.y } : await mTrakt({ ids: { trakt: null, tmdb: z.tmdb }, title: z.t });
+            if (h.gone) return; const had = !!mFind(mv), m = mAdd(mv); if (!had) h.made.push(m.id); if (!G.films.includes(m.id)) G.films.push(m.id); got++; save(); } catch (e) {} }
+    if (todo.length) toast(`"${x.name}": ${G.films.length} of ${f.length} films in`, 1600); if (screen.name === 'main') render(); }
+function ldUndo() { const h = LD && LD.hist.pop(); if (!h || LD.go) return; h.gone = 1; LD.peek = false;
+    if (h.how === 'pass') delete ldRej()[h.x.k];
+    else { DB.mgroups = DB.mgroups.filter(G => G.id !== h.gid); const made = new Set(h.made); DB.movies = DB.movies.filter(m => !made.has(m.id) || m.w); }
+    LD.pool.unshift(h.x); save(); toast('Back in the deck', 1400); ldDraw(true); }
+function ldPeek(on) { const x = ldCur(); if (!x) return; LD.peek = on; const b = win.querySelector('.body');
+    if (!on) { b.innerHTML = ldBody(); LD.shown = null; return ldDraw(); }
+    const mine = x.full.films.map(z => ldMine(z));
+    b.innerHTML = `<div class="ldlist"><div class="dv">${esc(x.name)}</div><div class="note">${x.full.by ? 'by ' + esc(x.full.by) + ' · ' : ''}${x.full.films.length} films · ${mine.filter(m => m && m.w).length} you've played</div>
+        ${x.full.films.map((z, i) => `<div class="lr"><i style="background:${mine[i] && mine[i].w ? 'var(--gold)' : '#5e5e5e'}"></i><span>${esc(z.t)}</span><em>${z.y || ''}</em></div>`).join('')}
+        <div class="btn" data-lx="unpeek" style="margin:12px 0">Back to the deck</div></div>`; b.scrollTop = 0; }
+const ldBody = () => `<div class="dsc-deck" id="ldeck"></div><div class="dsc-rl">${TM.ok() ? 'Lists from TMDB' : 'Lists from Trakt · ' + esc(T.rateText())} · gold: films you've played</div><div class="dsc-bar"><button class="no" data-lx="pass" aria-label="Pass">✕</button><button class="un" data-lx="undo" aria-label="Undo">↺</button><button class="up ldl" data-lx="peek" aria-label="See the list">LIST</button><button class="yes" data-lx="add" aria-label="Add as playlist">✓</button></div>`;
+function ldClick(ev) { const b = ev.target.closest('[data-lx]'); if (!b || b.disabled) return; const x = b.dataset.lx;
+    if (x === 'back') { if (LD && LD.peek) return ldPeek(false); LD = null; closeWin(); return render(); }
+    if (x === 'unpeek') return ldPeek(false);
+    if (x === 'peek') return ldPeek(true);
+    if (x === 'undo') return ldUndo();
+    if (x === 'more') { LD.asked = []; LD.msg = ''; ldDraw(); return ldFill(); }
+    ldGo(x); }
+function openListDeck() {
+    if (!T.ok() && !TM.ok()) return toast('Add a Trakt Client ID or a TMDB key in Settings first');
+    LD = LD || { pool: [], asked: [], hist: [], msg: '' }; LD.peek = false; LD.shown = null;
+    win.className = 'win sp on'; win.onclick = ldClick;
+    win.innerHTML = `<div class="sh-head"><div class="bk" data-lx="back">Back</div><h2>Discover playlists</h2></div><div class="body dbody">${ldBody()}</div>`;
+    ldDraw(); ldFill(); }
+addEventListener('keydown', e => { if (!LD || win.onclick !== ldClick || !win.classList.contains('on') || LD.peek) return;
+    const k = { ArrowRight: 'add', ArrowLeft: 'pass' }[e.key]; if (k) { e.preventDefault(); e.stopImmediatePropagation(); ldGo(k); } }, true);
+
 // ===== VIEWS (Data tab): the watching stream and what happens to shows =====
 // Stream: episodes watched each month, a layer per series (the eight with most in the span, the rest as Other), laid
 // round a centre line so it flows; built from each episode's watch date. Flow: every series you've added, split into
