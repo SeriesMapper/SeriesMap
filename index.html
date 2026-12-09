@@ -454,7 +454,7 @@
     .ldlist .lbx { flex: none; width: 26px; height: 26px; border-radius: 8px; border: 3px solid rgba(255,255,255,.35); display: grid; place-items: center; font: 900 9px Arial, sans-serif; color: #000; }
     .ldlist .lbx.h { border-color: rgba(255,255,255,.6); } .ldlist .lbx.w { background: var(--gold); border-color: var(--gold); } .ldlist .lbx.l { background: #a3a3a3; border-color: #a3a3a3; } .ldlist .lbx.wait { color: #fff; border-style: dashed; }
     .ldlist .lbx svg { width: 16px; height: 16px; fill: none; stroke: #000; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
-    .ldlist .lask { display: flex; gap: 6px; padding: 4px 4px 10px; flex-wrap: wrap; } .ldlist .lask .btn { flex: 1; margin: 0; min-width: 0; font-size: 12px; padding-left: 6px; padding-right: 6px; } .ldlist .lr em { margin-left: auto; font-style: normal; font-size: 12.5px; color: rgba(255,255,255,.5); padding-left: 8px; }
+    .ldlist .lask { display: flex; gap: 6px; padding: 4px 4px 10px; flex-wrap: wrap; } .ldlist .lask .btn.on { background: var(--done); color: #fff; } .ldlist .lask .btn.rm { flex-basis: 100%; background: #C85A5A; color: #fff; } .ldlist .lask .btn { flex: 1; margin: 0; min-width: 0; font-size: 12px; padding-left: 6px; padding-right: 6px; } .ldlist .lr em { margin-left: auto; font-style: normal; font-size: 12.5px; color: rgba(255,255,255,.5); padding-left: 8px; }
     .dsc-deck .ldtop b { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 4px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
     .dsc-deck .ldtop b i { width: 16px; height: 16px; border-radius: 50%; flex: none; display: grid; place-items: center; font: 900 9px Arial, sans-serif; font-style: normal; color: #000; background: #a3a3a3; } .dsc-deck .ldtop b i.w { background: var(--gold); }
     .dsc-deck .cov svg { height: 100%; }
@@ -3538,28 +3538,34 @@ function ldPeek(on) { const x = ldCur(); if (!x) return; LD.peek = on; LD.ask = 
     b.innerHTML = ldListHtml(x); b.scrollTop = 0; }
 const ldOnWl = m => { const G = DB.mgroups.find(g => g.tl === 'watchlist'); return !!(G && m && G.films.includes(m.id)); };
 function ldListHtml(x) { const mine = x.full.films.map(z => ldMine(z)), wl = mine.map(ldOnWl);
-    return `<div class="ldlist"><div class="dv">${esc(x.name)}</div><div class="note">${x.full.by ? 'by ' + esc(x.full.by) + ' · ' : ''}${x.full.films.length} films · ${mine.filter(m => m && m.w).length} you've played · tap a box to take one film</div>
+    return `<div class="ldlist"><div class="dv">${esc(x.name)}</div><div class="note">${x.full.by ? 'by ' + esc(x.full.by) + ' · ' : ''}${x.full.films.length} films · ${mine.filter(m => m && m.w).length} you've played · tap a film to take or change it</div>
         ${x.full.films.map((z, i) => { const m = mine[i], st = m && m.w ? 'w' : wl[i] ? 'l' : m ? 'h' : '', busy = LD.busy === i;
-            const box = busy ? '<b class="lbx wait">…</b>' : st === 'w' ? `<b class="lbx w">${NB_CK}</b>` : st === 'l' ? '<b class="lbx l">WL</b>' : `<b class="lbx${st === 'h' ? ' h' : ''}" data-lx="lask:${i}"></b>`;
-            const ask = LD.ask === i ? `<div class="lask">${m && !mOut(m) ? '' : `<div class="btn" data-lx="la:today:${i}">Played today</div><div class="btn" data-lx="la:unk:${i}">Played, date unknown</div>`}<div class="btn" data-lx="la:wl:${i}">Watchlist</div></div>` : '';
-            return `<div class="lr${LD.ask === i ? ' on' : ''}" ${st === 'w' || st === 'l' || busy ? '' : `data-lx="lask:${i}"`}><i style="background:${m && m.w ? 'var(--gold)' : '#5e5e5e'}"></i><span>${esc(z.t)}</span><em>${z.y || ''}</em>${box}</div>${ask}`; }).join('')}
+            const box = busy ? '<b class="lbx wait">…</b>' : st === 'w' ? `<b class="lbx w">${m.wu ? '?' : NB_CK}</b>` : st === 'l' ? '<b class="lbx l">WL</b>' : `<b class="lbx${st === 'h' ? ' h' : ''}"></b>`;
+            // what it is now is lit; any can be changed, and one of yours can be taken out of your films (tap twice)
+            const now = !m ? '' : m.w ? (m.wu ? 'unk' : m.wa && new Date(m.wa).toDateString() === new Date().toDateString() ? 'today' : '') : wl[i] ? 'wl' : '';
+            const opt = (k, l) => `<div class="btn${now === k ? ' on' : ''}" data-lx="la:${k}:${i}">${l}</div>`;
+            const ask = LD.ask === i ? `<div class="lask">${m && !mOut(m) ? '' : opt('today', 'Played today') + opt('unk', 'Played, date unknown')}${opt('wl', 'Watchlist')}${m ? `<div class="btn rm" data-lx="la:rm:${i}">${LD.sure === i ? 'Sure? Remove' : 'Remove from my films'}</div>` : ''}</div>` : '';
+            return `<div class="lr${LD.ask === i ? ' on' : ''}" ${busy ? '' : `data-lx="lask:${i}"`}><i style="background:${m && m.w ? 'var(--gold)' : '#5e5e5e'}"></i><span>${esc(z.t)}</span><em>${z.y || ''}</em>${box}</div>${ask}`; }).join('')}
         <div class="btn" data-lx="unpeek" style="margin:12px 0">Back to the deck</div></div>`; }
 // redrawn in place: the list scrolls inside itself, so its own scroll (and the page's) is kept
 function ldList() { const x = ldCur(), b = win.querySelector('.body'); if (!x || !LD.peek || !b) return; const L = b.querySelector('.ldlist'), y = b.scrollTop, ly = L ? L.scrollTop : 0;
     b.innerHTML = ldListHtml(x); b.scrollTop = y; const N = b.querySelector('.ldlist'); if (N) N.scrollTop = ly; }
 async function ldTake(how, i) { const x = ldCur(); if (!x || LD.busy !== null && LD.busy !== undefined) return; const z = x.full.films[i]; if (!z) return;
-    LD.ask = null; LD.busy = i; ldList(); let m;
+    const WL = () => DB.mgroups.find(g => g.tl === 'watchlist'), offWl = m => { const G = WL(); if (G && G.films.includes(m.id)) { G.films = G.films.filter(f => f !== m.id);
+        if (T.on() && m.trakt) T.req('/sync/watchlist/remove', { method: 'POST', body: { movies: [{ ids: { trakt: m.trakt } }] }, auth: true }).catch(() => {}); } };
+    if (how === 'rm') { const m = ldMine(z); if (!m) return; if (LD.sure !== i) { LD.sure = i; return ldList(); } LD.sure = null; LD.ask = null;
+        offWl(m); DB.movies = DB.movies.filter(q => q.id !== m.id); DB.mgroups.forEach(g => { g.films = g.films.filter(f => f !== m.id); }); save(); toast(`${m.t} taken out of your films`, 1400); return ldList(); }
+    LD.sure = null; LD.ask = null; LD.busy = i; ldList(); let m;
     try { m = await ldRes(z); } catch (e) { LD.busy = null; ldList(); return toast(e.message); }
     LD.busy = null;
-    if (how === 'wl') { mWatchlist(m); toast(`${m.t} on your Watchlist`, 1400); }
-    else if (!mOut(m)) { mWatchlist(m); toast('Not out yet, so onto your Watchlist', 1600); }
-    else { mWatch(m, true, how === 'unk'); toast(how === 'unk' ? `${m.t} played, date unknown` : `${m.t} played today`, 1400); }
+    if (how === 'wl' || !mOut(m)) { if (m.w) mWatch(m, false); mWatchlist(m); toast(how === 'wl' ? `${m.t} on your Watchlist${m.w ? '' : ''}` : 'Not out yet, so onto your Watchlist', 1500); }
+    else { mWatch(m, true, how === 'unk'); offWl(m); toast(how === 'unk' ? `${m.t} played, date unknown` : `${m.t} played today`, 1400); }
     save(); ldList(); }
 const ldBody = () => `<div class="ldr">${LDR.map(r => `<div data-lx="r:${r[0]}" class="${r === ldR() ? 'on' : ''}">${r[0]}</div>`).join('')}</div><div class="dsc-deck" id="ldeck"></div><div class="dsc-rl">${TM.ok() ? 'Lists from TMDB' : 'Lists from Trakt · ' + esc(T.rateText())} · gold: films you've played</div><div class="dsc-bar"><button class="no" data-lx="pass" aria-label="Pass">✕</button><button class="un" data-lx="undo" aria-label="Undo">↺</button><button class="up ldl" data-lx="peek" aria-label="See the list">LIST</button><button class="yes" data-lx="add" aria-label="Add as playlist">✓</button></div>`;
 function ldClick(ev) { const b = ev.target.closest('[data-lx]'); if (!b || b.disabled) return; const x = b.dataset.lx;
     if (x === 'back') { if (LD && LD.peek) return ldPeek(false); LD = null; closeWin(); return render(); }
     if (x === 'unpeek') return ldPeek(false);
-    if (x.startsWith('lask:')) { const i = +x.slice(5); LD.ask = LD.ask === i ? null : i; return ldList(); }
+    if (x.startsWith('lask:')) { const i = +x.slice(5); LD.ask = LD.ask === i ? null : i; LD.sure = null; return ldList(); }
     if (x.startsWith('la:')) { const [, how, i] = x.split(':'); return ldTake(how, +i); }
     if (x.startsWith('r:')) { DB.settings.ldr = x.slice(2); save(); LD.msg = ''; LD.shown = null; win.querySelectorAll('.ldr div').forEach(d => d.classList.toggle('on', d.dataset.lx === b.dataset.lx)); ldFill(); return ldDraw(true); }
     if (x === 'peek') return ldPeek(true);
