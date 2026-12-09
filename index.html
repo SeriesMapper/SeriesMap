@@ -2952,7 +2952,7 @@ function discStart(force) { if (!T.ok() || !DK) return; DK.msg = ''; mTmdbFill()
         c = DK.set({ at: Date.now(), asked: [], pool: [], list: [], cur: null, sp: null }); DK.dh = []; save(); }
     if (discList().length < DLOAD) dFill(c); discDraw(); }
 const dHm = m => Math.floor(m / 60) + 'h ' + String(m % 60).padStart(2, '0') + 'm';
-const discCard = x => `<div class="card"><div class="cov"><div class="pos" style="transform:rotate(${x.tilt}deg)"><div class="ph">${esc(x.title)}</div>${x.ids.trakt || x.poster ? `<img src="${x.ids.trakt ? `https://media.trakt.tv/movies/${x.ids.trakt}/thumb/poster.webp` : 'https://image.tmdb.org/t/p/w342' + x.poster}" alt="" referrerpolicy="no-referrer" draggable="false" onerror="this.remove()">` : ''}</div>
+const discCard = x => `<div class="card"><div class="cov"><div class="pos"><div class="ph">${esc(x.title)}</div>${x.ids.trakt || x.poster ? `<img src="${x.ids.trakt ? `https://media.trakt.tv/movies/${x.ids.trakt}/thumb/poster.webp` : 'https://image.tmdb.org/t/p/w342' + x.poster}" alt="" referrerpolicy="no-referrer" draggable="false" onerror="this.remove()">` : ''}</div>
     <div class="stamp y">ADD</div><div class="stamp n">PASS</div><div class="stamp s">SEEN</div></div>
     <div class="info">${discInfo(x)}</div></div>`;
 // a film search: TMDB's when there's a key (free), else Trakt's
@@ -2977,7 +2977,8 @@ function flyOff(c, tx, ty, v) { const t = getComputedStyle(c).transform, m = t &
 const flick = () => { const P = []; return { add: e => { P.push([e.timeStamp, e.clientX, e.clientY]); while (P.length > 2 && e.timeStamp - P[0][0] > 80) P.shift(); },
     v: (sx, sy) => { if (P.length < 2) return 0; const a = P[0], b = P[P.length - 1], dt = b[0] - a[0]; return dt > 0 ? Math.max(0, ((b[1] - a[1]) * sx + (b[2] - a[2]) * sy) / dt) : 0; } }; };
 // the deck's running tally, kept for good: every film gone through, and how many went each way (an undo takes one back off)
-const dLog = () => DB.settings.dlog || (DB.settings.dlog = { n: 0, s: 0, a: 0, p: 0 });
+const dLog = () => { const L = DB.settings.dlog || (DB.settings.dlog = { n: 0, s: 0, a: 0, p: 0 });
+    if (!L.seed) { const r = Object.keys(dRej()).length; if (r > L.p) { L.n += r - L.p; L.p = r; } L.seed = 1; save(); } return L; };
 const dLogText = () => { const L = dLog(); return `${L.n.toLocaleString()} gone through · ${L.s.toLocaleString()} played · ${L.a.toLocaleString()} watchlist · ${L.p.toLocaleString()} passed`; };
 const dTally = (k, d) => { const L = dLog(); L.n = Math.max(0, L.n + d); L[k] = Math.max(0, L[k] + d); const el = $('dlog'); if (el) el.textContent = dLogText(); };
 function discGo(how, v) { if (!DK || DK.go) return; const x = discCur(), c = $('ddeck') && $('ddeck').querySelector('.card'); if (!x || !c) return; DK.go = 1; const D = DK;
@@ -2986,11 +2987,14 @@ function discGo(how, v) { if (!DK || DK.go) return; const x = discCur(), c = $('
     const ms = how === 'seen' ? flyOff(c, 0, -innerHeight * 1.1, v) : flyOff(c, (how === 'add' ? 1 : -1) * innerWidth * 1.1, 0, v);
     const h = { id: dk(x), how, k: how === 'seen' ? 's' : how === 'add' ? 'a' : 'p' }; dTally(h.k, 1);
     const put = mv => { if (h.gone) return; const m = mAdd(mv); h.mid = m.id; if (how === 'seen' && mOut(m)) mWatch(m, true, true); else if (how === 'seen') { how = 'soon'; dTally('s', -1); dTally('a', 1); h.k = 'a'; } D.add(m); save(); };
-    if (how === 'pass') dRej()[dk(x)] = Date.now();
-    else if (x.ids.trakt) put({ ids: x.ids, title: x.title, year: x.year, released: x.released, runtime: x.runtime });
-    else { dRej()[dk(x)] = Date.now();      // kept out of the deck while Trakt is asked for its film
-        mTrakt(x).then(mv => { delete dRej()[dk(x)]; put(mv); }, e => { delete dRej()[dk(x)]; const i = D.dh.indexOf(h); if (i >= 0) D.dh.splice(i, 1); dTally(h.k, -1); save(); }); }
-    save(); D.dh.push(h); dFill(D.c());
+    // the saving and refilling wait till the card is already on its way: done at once, a big library's save held the card still where the finger let go
+    D.dh.push(h);
+    const work = () => { if (how === 'pass') dRej()[dk(x)] = Date.now();
+        else if (x.ids.trakt) put({ ids: x.ids, title: x.title, year: x.year, released: x.released, runtime: x.runtime });
+        else { dRej()[dk(x)] = Date.now();      // kept out of the deck while Trakt is asked for its film
+            mTrakt(x).then(mv => { delete dRej()[dk(x)]; put(mv); }, e => { delete dRej()[dk(x)]; const i = D.dh.indexOf(h); if (i >= 0) D.dh.splice(i, 1); dTally(h.k, -1); save(); }); }
+        save(); dFill(D.c()); };
+    requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(work, 0)));
     setTimeout(() => { D.go = 0; if (D.live()) discDraw(true); }, ms); }
 function discUndo() { if (!DK || DK.go) return; const h = DK.dh.pop(); if (!h) return; h.gone = 1; dTally(h.k, -1);
     if (h.how === 'pass') delete dRej()[h.id];
