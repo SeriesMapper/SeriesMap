@@ -2989,7 +2989,7 @@ function discGo(how, v) { if (!DK || DK.go) return; const x = discCur(), c = $('
     if (how === 'pass') dRej()[dk(x)] = Date.now();
     else if (x.ids.trakt) put({ ids: x.ids, title: x.title, year: x.year, released: x.released, runtime: x.runtime });
     else { dRej()[dk(x)] = Date.now();      // kept out of the deck while Trakt is asked for its film
-        mTrakt(x).then(mv => { delete dRej()[dk(x)]; put(mv); }, e => { delete dRej()[dk(x)]; const i = D.dh.indexOf(h); if (i >= 0) D.dh.splice(i, 1); dTally(h.k, -1); save(); toast(e.message); }); }
+        mTrakt(x).then(mv => { delete dRej()[dk(x)]; put(mv); }, e => { delete dRej()[dk(x)]; const i = D.dh.indexOf(h); if (i >= 0) D.dh.splice(i, 1); dTally(h.k, -1); save(); }); }
     save(); D.dh.push(h); dFill(D.c());
     setTimeout(() => { D.go = 0; if (D.live()) discDraw(true); }, ms); }
 function discUndo() { if (!DK || DK.go) return; const h = DK.dh.pop(); if (!h) return; h.gone = 1; dTally(h.k, -1);
@@ -2997,7 +2997,7 @@ function discUndo() { if (!DK || DK.go) return; const h = DK.dh.pop(); if (!h) r
     else { const m = DB.movies.find(z => z.id === h.mid);
         if (m) { if (m.w) { const q = T.queue.add, k = q.findIndex(e => e.movie === m.trakt); if (k >= 0) q.splice(k, 1); else T.sendMovie(m, false); }
             DB.movies = DB.movies.filter(z => z.id !== h.mid); DB.mgroups.forEach(g => { g.films = g.films.filter(f => f !== h.mid); }); } }
-    const c = DK.c(); (c.back = c.back || []).push(c.cur); c.cur = h.id; save(); toast('Back in the deck', 1400); discDraw(true); }      // the one showing comes straight back after it
+    const c = DK.c(); (c.back = c.back || []).push(c.cur); c.cur = h.id; save(); discDraw(true); }      // the one showing comes straight back after it
 function discHook(c) { let x0 = 0, y0 = 0, dx = 0, dy = 0, on = false, ax = '', F = flick();
     const st = k => c.querySelector('.stamp.' + k), cl = v => Math.max(0, Math.min(1, v));
     c.onpointerdown = e => { on = true; x0 = e.clientX; y0 = e.clientY; dx = dy = 0; ax = ''; F = flick(); F.add(e); c.classList.remove('home'); c.style.transition = ''; c.setPointerCapture(e.pointerId); };
