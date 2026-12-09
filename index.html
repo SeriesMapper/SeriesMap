@@ -108,16 +108,16 @@
     #nextbox .nb-eps .rail::-webkit-scrollbar { display: none; }
     #nextbox .nb-eps .sp { flex: none; width: calc(50% - 38px); }
     #nextbox .nb-eps .c { flex: none; width: 76px; height: 100%; display: flex; align-items: center; justify-content: center; scroll-snap-align: center; cursor: pointer; font: 800 15px/1 'Courier New', ui-monospace, monospace; letter-spacing: .5px; color: #a3a3a3; transition: color .15s, transform .15s; }
-    #nextbox .nb-eps .c.w { color: var(--gold); } #nextbox .nb-eps .c.nx { color: var(--done); } #nextbox .nb-eps .c.on { color: #fff; transform: scale(1.22); }
+    #nextbox .nb-eps .c.w { color: var(--gold); } #nextbox .nb-eps .c.nu { color: var(--done); } #nextbox .nb-eps .c.on { color: #fff; transform: scale(1.22); }
     #nextbox .nb-eps .c.ss { border-left: 2px solid rgba(255,255,255,.12); }
-    #nextbox .nb-eps .hair { position: absolute; left: 50%; top: 5px; bottom: 5px; width: 66px; margin-left: -33px; border: 2px solid rgba(255,255,255,.22); border-radius: 14px; pointer-events: none; }
     #nextbox .nb-info { margin-top: 4px; } #nextbox .nb-ep { padding: 0 14px; transition: transform .32s cubic-bezier(.3,.7,.3,1); }
     #nextbox .nb-bar { flex: none; margin: 8px 5px 5px; height: 50px; }
     #nextbox .nbb { position: relative; height: 50px; box-sizing: border-box; border: 3px solid #000; border-radius: 25px; background: #000; overflow: hidden; touch-action: none; transition: background-color .3s; }
     #nextbox .nbb .nb-fill { position: absolute; z-index: 1; left: 0; top: 0; bottom: 0; width: 44px; border-radius: 22px; background: var(--done); transition: width .35s cubic-bezier(.4,0,.2,1), opacity .3s; }
     #nextbox .nbb .nb-knob { position: absolute; z-index: 3; left: 2px; top: 2px; width: 40px; height: 40px; border-radius: 20px; background: var(--done); display: grid; place-items: center; justify-items: end; padding-right: 11px; box-sizing: border-box; cursor: grab; touch-action: none; transition: opacity .25s, transform .3s; }
     #nextbox .nbb .nb-knob svg { width: 18px; height: 18px; fill: none; stroke: #fff; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
-    #nextbox .nbb .nb-lab { position: absolute; inset: 0; z-index: 2; padding-left: 40px; display: flex; align-items: center; justify-content: flex-start; white-space: nowrap; font: 700 .8rem Georgia, 'Times New Roman', serif; letter-spacing: .14em; text-transform: uppercase; color: rgba(255,255,255,.55); pointer-events: none; transition: opacity .14s, color .3s, padding .3s cubic-bezier(.3,.7,.3,1); }
+    #nextbox .nbb .nb-lab { position: absolute; inset: 0; z-index: 2; padding-left: 40px; display: flex; align-items: center; justify-content: flex-start; white-space: nowrap; font: 700 .8rem Georgia, 'Times New Roman', serif; letter-spacing: .14em; text-transform: uppercase; color: rgba(255,255,255,.55); pointer-events: none; transition: opacity .14s, color .3s; }
+    #nextbox .nbb .nb-ring { position: absolute; inset: -3px; border-radius: 50%; border: 3px solid var(--done); pointer-events: none; opacity: 0; }
     #nextbox .nbb .nb-lab b { font: inherit; color: #fff; transition: color .3s; }
     #nextbox .nbb .rl { flex: none; display: inline-grid; align-items: center; justify-items: center; white-space: pre; } #nextbox .nbb .rl > * { grid-area: 1/1; display: block; padding: 0 .25em; } #nextbox .nbb .rl.num { min-width: 2.4em; }
     #nextbox .nbb.seen { background: var(--done); } #nextbox .nbb.seen .nb-fill { width: 100%; } #nextbox .nbb.seen .nb-knob { opacity: 0; pointer-events: none; } #nextbox .nbb.seen .nb-lab { color: rgba(0,0,0,.7); } #nextbox .nbb.seen .nb-lab b { color: #000; }
@@ -1398,10 +1398,10 @@ const nbP2 = n => String(n).padStart(2, '0');
 const nbLast = S => { for (let q = 0; q < S.seasons.length; q++) { const e = S.seasons[q].eps.findIndex(x => !x.w && !aired(x)); if (e >= 0) return [q, e]; }
     for (let q = S.seasons.length - 1; q >= 0; q--) if (S.seasons[q].eps.length) return [q, S.seasons[q].eps.length - 1]; return null; };
 function nbStripHtml(S) { const nx = nextEp(S); let h = '';
-    S.seasons.forEach((se, q) => se.eps.forEach((ep, e) => { h += `<div class="c${ep.w ? ' w' : ''}${nx && nx[0] === q && nx[1] === e ? ' nx' : ''}${e === 0 && q ? ' ss' : ''}" data-q="${q}" data-e="${e}">${nbP2(se.n || q + 1)}x${nbP2(ep.n || e + 1)}</div>`; }));
-    return `<div class="nb-eps"><div class="hair"></div><div class="rail"><div class="sp"></div>${h}<div class="sp"></div></div></div>`; }
+    S.seasons.forEach((se, q) => se.eps.forEach((ep, e) => { h += `<div class="c${ep.w ? ' w' : ''}${nx && nx[0] === q && nx[1] === e ? ' nu' : ''}${e === 0 && q ? ' ss' : ''}" data-q="${q}" data-e="${e}">${nbP2(se.n || q + 1)}x${nbP2(ep.n || e + 1)}</div>`; }));
+    return `<div class="nb-eps"><div class="rail"><div class="sp"></div>${h}<div class="sp"></div></div></div>`; }
 function nbStripColor(box, S) { const nx = nextEp(S); box.querySelectorAll('.nb-eps .c').forEach(c => { const q = +c.dataset.q, e = +c.dataset.e, ep = S.seasons[q] && S.seasons[q].eps[e];
-    c.classList.toggle('w', !!(ep && ep.w)); c.classList.toggle('nx', !!(nx && nx[0] === q && nx[1] === e)); }); }
+    c.classList.toggle('w', !!(ep && ep.w)); c.classList.toggle('nu', !!(nx && nx[0] === q && nx[1] === e)); }); }      // nu, as .nx is taken elsewhere
 const nbCell = (box, sel) => sel && box.querySelector(`.nb-eps .c[data-q="${sel[0]}"][data-e="${sel[1]}"]`);
 function nbLight(box, c) { const o = box.querySelector('.nb-eps .c.on'); if (o === c) return; if (o) o.classList.remove('on'); if (c) c.classList.add('on'); }
 function nbStripTo(box, S, sel, smooth) { const rail = box.querySelector('.nb-eps .rail'), c = nbCell(box, sel); if (!rail || !c) return;
@@ -1420,23 +1420,36 @@ function nbHook(box, S) { const rail = box.querySelector('.nb-eps .rail'); if (!
     rail.addEventListener('click', ev => { const c = ev.target.closest('.c'); if (!c || box.dataset.busy) return; user = false; nbStripTo(box, S, [+c.dataset.q, +c.dataset.e], true); nbPick(S, +c.dataset.q, +c.dataset.e); });
     // the slider: right across and the bar is the watched bar where it stands; then the strip moves on to what's next
     const BB = box.querySelector('.nbb'), BK = BB.querySelector('.nb-knob'), BF = BB.querySelector('.nb-fill'), BL = BB.querySelector('.nb-lab'); let x0 = 0, dx = 0, on = false;
-    const max = () => BB.clientWidth - 50;
+    const max = () => BB.clientWidth - 44;      // the knob right to the far end, the same 2px in as at the start
     BK.onpointerdown = e => { if (BB.className !== 'nbb' || box.dataset.busy) return; on = true; x0 = e.clientX; dx = 0; BK.setPointerCapture(e.pointerId); BK.style.transition = BF.style.transition = 'none'; };
     BK.onpointermove = e => { if (!on) return; dx = Math.max(0, Math.min(max(), e.clientX - x0)); BK.style.transform = `translateX(${dx}px)`; BF.style.width = 44 + dx + 'px'; BL.style.opacity = 1 - dx / max(); };
     BK.onpointerup = BK.onpointercancel = () => { if (!on) return; on = false; BK.style.transition = BF.style.transition = 'transform .3s cubic-bezier(.34,1.4,.64,1), width .3s cubic-bezier(.34,1.4,.64,1), opacity .25s';
         const nx = nbGetSel(S) || nextEp(S);
         if (dx < max() * .85 || !nx) { BK.style.transform = ''; BF.style.width = '44px'; BL.style.opacity = ''; dx = 0; return; }
-        dx = 0; box.dataset.busy = 1; BK.style.transform = `translateX(${max()}px)`; BF.style.width = '100%';
-        setTimeout(() => { try {
-            tick(S, nx[0], nx[1], true);
-            const g = app.querySelector(`.cl[data-open="${S.id}"]`), dd = drawShow(view(S), 0, true); CLCACHE.set(S.id, { key: clKey(S), g: dd.g });
-            if (g) g.innerHTML = svgOf(dd.g); FIELD.keys.set(S.id, clKey(S));
-            nbSetBar(box, ...nbParts(nbInfo(S, nx))); nbStripColor(box, S);
-        } catch (err) { console.error(err); } }, 230);
-        setTimeout(() => { delete box.dataset.busy; const up = nextEp(S); nbSel = null;
-            if (sOpen && sOpen.id === S.id) { sOpen.sel = up && up[0] === sOpen.q ? up : sOpen.sel; seasonDraw(S); }
-            nbSwap(1); }, 1000); };
+        dx = 0; nbFinish(box, S, nx); };
 }
+// marked: the bar closes up round the knob into a circle with the same tick (one green pill, the tick riding its right
+// end), a ring ripples out, the episode's marked, the strip and the details move on, and the circle opens out again into
+// the next episode's bar
+function nbFinish(box, S, nx) { const BB = box.querySelector('.nbb'), BK = BB.querySelector('.nb-knob'), BF = BB.querySelector('.nb-fill'), BL = BB.querySelector('.nb-lab'), W = BB.offsetWidth, EZ = 'cubic-bezier(.65,0,.35,1)';
+    box.dataset.busy = 1; box._held = { t: null };
+    BK.style.transform = `translateX(${BB.clientWidth - 44}px)`; BF.style.width = '100%'; BL.style.opacity = 0;
+    setTimeout(() => { BB.style.transition = `width .42s ${EZ}, margin-left .42s ${EZ}, background-color .3s`; BK.style.transition = BF.style.transition = `transform .42s ${EZ}, width .42s ${EZ}`;
+        BB.style.width = W + 'px'; BB.offsetWidth; BB.style.width = '50px'; BB.style.marginLeft = (W / 2 - 25) + 'px'; BK.style.transform = 'translateX(0)'; BF.style.width = '100%'; }, 250);
+    setTimeout(() => { const ring = document.createElement('div'); ring.className = 'nb-ring'; BK.appendChild(ring);
+        ring.animate([{ transform: 'scale(1)', opacity: .9 }, { transform: 'scale(1.8)', opacity: 0 }], { duration: 450, easing: 'ease-out' }).onfinish = () => ring.remove();
+        try { tick(S, nx[0], nx[1], true);
+            const g = app.querySelector(`.cl[data-open="${S.id}"]`), dd = drawShow(view(S), 0, true); CLCACHE.set(S.id, { key: clKey(S), g: dd.g });
+            if (g) g.innerHTML = svgOf(dd.g); FIELD.keys.set(S.id, clKey(S)); nbStripColor(box, S);
+            const up = nextEp(S); nbSel = null;
+            if (sOpen && sOpen.id === S.id) { sOpen.sel = up && up[0] === sOpen.q ? up : sOpen.sel; seasonDraw(S); }
+            nbSwap(1);
+        } catch (err) { console.error(err); } }, 700);
+    setTimeout(() => { const held = box._held; box._held = null;
+        [...BL.children].forEach(w => w.remove()); BB.dataset.sig = ''; BL.style.opacity = 0; BF.style.transition = 'none'; BF.style.width = '44px'; BF.offsetWidth;
+        BB.style.transition = 'width .48s cubic-bezier(.2,.8,.2,1), margin-left .48s cubic-bezier(.2,.8,.2,1), background-color .3s'; BB.style.width = W + 'px'; BB.style.marginLeft = '0px';
+        setTimeout(() => { BB.style.transition = BB.style.width = BB.style.marginLeft = ''; BK.style.transition = BF.style.transition = ''; BL.style.opacity = '';
+            const t = held && held.t || nbParts(nbInfo(S, nbGetSel(S))); nbSetBar(box, t[0], t[1]); delete box.dataset.busy; }, 480); }, 1500); }
 // the bar's words, from what the card says, as parts (1: the bold one)
 function nbParts(I) { let h, k;
     if (I.end) { h = I.end.w; k = I.end.gold ? 'gold' + (I.end.dim ? ' dim' : '') : 'wait'; }
@@ -1444,26 +1457,34 @@ function nbParts(I) { let h, k;
     else return ['', [['Slide to mark as watched']]];
     const out = []; h.split(/(<b>.*?<\/b>)/).forEach(t => { const b = /^<b>/.test(t), x = t.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').trim(); if (x) out.push(b ? [x, 1] : [x]); });
     return [k, out]; }
-const NB_ROLL = 'transform .3s cubic-bezier(.3,.7,.3,1)', NB_OUT = '32px';
-function nbRoll(w, txt, bold, now) { const old = w.lastElementChild;
-    if (old && old.textContent === txt && old.tagName === (bold ? 'B' : 'SPAN')) return;
-    const n = document.createElement(bold ? 'b' : 'span'); n.textContent = txt; if (!now) n.style.transform = `translateY(-${NB_OUT})`; w.appendChild(n);
-    w.style.width = n.offsetWidth + 'px'; if (now || !old) { if (old) old.remove(); if (now) return; }
-    n.offsetWidth; n.style.transition = NB_ROLL; n.style.transform = ''; if (old) { old.style.transition = NB_ROLL; old.style.transform = `translateY(${NB_OUT})`; }
-    clearTimeout(w.t); w.t = setTimeout(() => { [...w.children].forEach(c => { if (c !== w.lastElementChild) c.remove(); }); }, 320); }
-// the bar changes kind in place; the line is centred only when its kind changes, so a new date or count moves nothing else
+// the bar's words change in two steps so nothing ever overlaps: the words that change drop out the bottom first, then
+// (with them gone) the line takes its new spacing at once and the new words come straight down from the top. Words that
+// stay the same don't move; the line is centred only when the bar changes kind.
+const NB_OUT = '32px', NB_ROUT = 'transform .17s cubic-bezier(.5,0,.9,.6)', NB_RIN = 'transform .26s cubic-bezier(.2,.7,.3,1)';
+const nbShown = w => { const o = w.lastElementChild; return o ? [o.textContent, o.tagName === 'B' ? 1 : 0] : null; };
+const nbDiff = (w, p) => { const v = nbShown(w); return !p || !v || v[0] !== p[0] || v[1] !== (p[1] ? 1 : 0); };
+function nbCentre(BB, k) { const BL = BB.querySelector('.nb-lab'), base = k ? 0 : 40, tot = [...BL.children].reduce((a, w) => a + w.offsetWidth, 0);
+    BL.style.paddingLeft = Math.max(base, base + (BL.clientWidth - base - tot) / 2) + 'px'; }
+const nbSig = (k, parts) => k + ':' + parts.map(p => p[1] ? '#' : p[0]).join('|');
+function nbWord(BL, j, p, hide) { let w = BL.children[j]; if (!w) { w = document.createElement('span'); w.className = 'rl'; BL.appendChild(w); }
+    w.innerHTML = ''; const n = document.createElement(p[1] ? 'b' : 'span'); n.textContent = p[0]; if (hide) n.style.transform = `translateY(-${NB_OUT})`; w.appendChild(n);
+    w.classList.toggle('num', !!p[1] && /^\d+$/.test(p[0])); return n; }
 function nbSetBar(box, k, parts, now) { const BB = box.querySelector('.nbb'); if (!BB) return; const BL = BB.querySelector('.nb-lab'), BK = BB.querySelector('.nb-knob'), BF = BB.querySelector('.nb-fill');
-    if (now) BB.classList.add('still'); BB.className = 'nbb' + (k ? ' ' + k : '') + (now ? ' still' : ''); BK.style.transform = ''; BF.style.width = ''; BF.style.transition = BK.style.transition = ''; BL.style.opacity = '';
-    const sig = k + ':' + parts.map(p => p[1] ? '#' : p[0]).join('|'), changed = sig !== BB.dataset.sig; BB.dataset.sig = sig;
-    const ws = [...BL.children];
-    parts.forEach((p, j) => { let w = ws[j]; if (!w) { w = document.createElement('span'); w.className = 'rl'; BL.appendChild(w); }
-        if (w.dataset.gone) { delete w.dataset.gone; clearTimeout(w.g); }
-        w.classList.toggle('num', !!p[1] && /^\d+$/.test(p[0])); nbRoll(w, p[0], p[1], now); });
-    ws.slice(parts.length).forEach(w => { if (w.dataset.gone) return; w.dataset.gone = 1; const o = w.lastElementChild; if (now) return w.remove();
-        if (o) { o.style.transition = NB_ROLL; o.style.transform = `translateY(${NB_OUT})`; } w.g = setTimeout(() => w.remove(), 320); });
-    if (changed) { const base = k ? 0 : 40, tot = [...BL.children].filter(w => !w.dataset.gone).reduce((a, w) => a + w.offsetWidth, 0);
-        BL.style.paddingLeft = Math.max(base, base + (BL.clientWidth - base - tot) / 2) + 'px'; }
-    if (now) requestAnimationFrame(() => requestAnimationFrame(() => BB.classList.remove('still'))); }
+    if (box._held && !now) { box._held.t = [k, parts]; return; }      // closed into a circle: it opens out to this
+    BB.className = 'nbb' + (k ? ' ' + k : '') + (now ? ' still' : ''); BK.style.transform = ''; BF.style.width = ''; BF.style.transition = BK.style.transition = ''; BL.style.opacity = '';
+    BB._t = [k, parts];
+    if (now) { BL.innerHTML = ''; parts.forEach((p, j) => nbWord(BL, j, p)); nbCentre(BB, k); BB.dataset.sig = nbSig(k, parts); requestAnimationFrame(() => requestAnimationFrame(() => BB.classList.remove('still'))); return; }
+    if (!BB._busy) nbBarStep(BB); }
+function nbBarStep(BB) { const BL = BB.querySelector('.nb-lab'), [, parts] = BB._t, ws = [...BL.children];
+    const going = ws.filter((w, j) => nbDiff(w, parts[j])), more = parts.length > ws.length; if (!going.length && !more) return;
+    BB._busy = true;
+    going.forEach(w => { const o = w.lastElementChild; if (o) { o.style.transition = NB_ROUT; o.style.transform = `translateY(${NB_OUT})`; } });
+    setTimeout(() => { const [k2, p2] = BB._t; [...BL.children].slice(p2.length).forEach(w => w.remove());
+        const fresh = []; p2.forEach((p, j) => { const w = BL.children[j]; if (w && !nbDiff(w, p) && !going.includes(w)) return; fresh.push(nbWord(BL, j, p, true)); });
+        const sig = nbSig(k2, p2); if (sig !== BB.dataset.sig) { BB.dataset.sig = sig; BL.style.transition = 'none'; nbCentre(BB, k2); BL.offsetWidth; BL.style.transition = ''; }
+        BL.offsetWidth; fresh.forEach(n => { n.style.transition = NB_RIN; n.style.transform = ''; });
+        setTimeout(() => { BB._busy = false; nbBarStep(BB); }, 270);      // caught up with anything chosen meanwhile
+    }, going.length ? 175 : 0); }
 // the card swaps to whatever is chosen: the details slide fully across, the old off one side as the new comes in from the other
 function nbSwap(dir) {
     const box = $('nextbox'), S = DB.shows.find(x => x.id === big); if (!S || !box.querySelector('.nb-info')) return;
