@@ -494,7 +494,8 @@
     .dsc-bar .un { width: 44px; height: 44px; font-size: 19px; background: var(--bg-3); color: rgba(255,255,255,.7); }
     .dsc-bar button:disabled { opacity: .35; }
     .dsc-bar .ldl { font: 900 13px Arial, sans-serif; color: #000; }
-    .dsc-bar.dsc-coins { gap: 12px; }
+    .dsc-bar.dsc-coins { gap: 12px; padding-bottom: 6px; }
+    .dsc-log { flex: none; padding: 0 8px 10px; text-align: center; font: 700 10px Arial, sans-serif; letter-spacing: .6px; text-transform: uppercase; color: rgba(255,255,255,.55); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .dsc-bar.dsc-coins button { width: 72px; height: 72px; border: 0; background: none; box-shadow: none; filter: drop-shadow(0 4px 0 rgba(0,0,0,.35)); }
     .dsc-bar.dsc-coins button svg { width: 100%; height: 100%; stroke: none; } .dsc-bar.dsc-coins text { font-family: Arial, Helvetica, sans-serif; }
     .dsc-bar.dsc-coins .ic path { fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; } .dsc-bar.dsc-coins .ic path.f { fill: #fff; stroke-width: 1.2; }
@@ -2792,7 +2793,7 @@ const dCoin = (x, word, icon, bg, lab) => { const fs = 12.5, Rt = 37.5 - fs * .3
     return `<button data-dx="${x}" aria-label="${lab}"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="47" fill="#1c1c1c" stroke="#000" stroke-width="5"/><circle cx="50" cy="50" r="29" fill="${bg}" stroke="#000" stroke-width="3"/>`
         + `<path id="${id}" d="M ${50 - Rt} 50 A ${Rt} ${Rt} 0 0 1 ${50 + Rt} 50" fill="none"/><text font-size="${fs}" font-weight="800" letter-spacing="1.2" fill="#fff"><textPath href="#${id}" startOffset="50%" text-anchor="middle">${word}</textPath></text>`
         + `<g class="ic" transform="translate(50 50) scale(1.75) translate(-12 -12)">${icon.replace(/^<svg[^>]*>|<\/svg>$/g, '')}</g></svg></button>`; };
-const deckHtml = () => `<div class="dsc-deck" id="ddeck"></div><div class="dsc-bar dsc-coins">${dCoin('pass', 'PASS', DI.no, '#C85A5A', 'Pass')}${dCoin('undo', 'UNDO', DI.un, '#4a4a4a', 'Undo the last one')}${dCoin('seen', 'PLAYED', DI.up, 'var(--gold)', 'Played, date unknown')}${dCoin('add', 'ADD', DI.yes, 'var(--done)', 'Add')}</div>`;
+const deckHtml = () => `<div class="dsc-deck" id="ddeck"></div><div class="dsc-bar dsc-coins">${dCoin('pass', 'PASS', DI.no, '#C85A5A', 'Pass')}${dCoin('undo', 'UNDO', DI.un, '#4a4a4a', 'Undo the last one')}${dCoin('seen', 'PLAYED', DI.up, 'var(--gold)', 'Played, date unknown')}${dCoin('add', 'ADD', DI.yes, 'var(--done)', 'Add')}</div><div class="dsc-log" id="dlog">${dLogText()}</div>`;
 setInterval(() => { const el = $('drl'); if (el) el.textContent = T.rateText(); }, 1000);
 function deckClick(d) { if (d.dx === 'undo') discUndo(); else if (d.dx === 'more') discStart(true); else discGo(d.dx); }      // Find more: a fresh stream
 function dRej() { const r = DB.settings.mrej || (DB.settings.mrej = {}), now = Date.now(); for (const k in r) if (now - r[k] > DREJ) delete r[k]; return r; }
@@ -2803,7 +2804,8 @@ const dHave = () => { const h = new Set(); DB.movies.forEach(m => { h.add(m.trak
 const dFree = (x, have, rej) => !have.has(dk(x)) && !(x.ids.tmdb && have.has('t' + x.ids.tmdb)) && !have.has(dNk(x.title, x.year || '')) && !rej[dk(x)];
 function discList() { const c = DK && DK.c(); if (!c || !c.pool) return []; const have = dHave(), rej = dRej(); return c.list.filter(x => dFree(x, have, rej)); }
 function discCur() { const c = DK && DK.c(), L = discList(); if (!L.length) return null;      // the card showing: a random one of the loaded
-    let x = L.find(z => dk(z) === c.cur); if (!x) { x = L[Math.floor(Math.random() * L.length)]; c.cur = dk(x); save(); } return x; }
+    let x = L.find(z => dk(z) === c.cur); while (!x && c.back && c.back.length) { const b = c.back.pop(); x = L.find(z => dk(z) === b); }
+    if (!x) x = L[Math.floor(Math.random() * L.length)]; if (c.cur !== dk(x)) { c.cur = dk(x); save(); } return x; }
 const dGenre = g => String(g).split('-').map(w => w ? w[0].toUpperCase() + w.slice(1) : w).join(' ');
 // signed in: the deck's calls count against your own 500, not the app's shared one; spaced wider than other calls
 const dAuth = retry => ({ auth: T.on(), space: 600, retry });
@@ -2967,34 +2969,44 @@ function discDraw(anim) { const deck = $('ddeck'); if (!deck) return; const L = 
     if (wait) { deck.innerHTML = `<div class="done"><div><b>Finding films</b><span>Looking on Trakt for films like ${esc(DK.like)}…</span></div></div>`; return; }
     if (!L.length) { deck.innerHTML = `<div class="done"><div><b>${DK.msg ? 'No suggestions' : "That's all for now"}</b><span>${esc(DK.msg || 'Trakt has no more films like ' + DK.like + ' right now. Passed films come back after 30 days.')}</span><div class="btn" data-dx="more">Find more</div></div></div>`; return; }
     deck.innerHTML = discCard(cur); const c = deck.firstElementChild; if (anim) c.classList.add('in'); discFit(c.querySelector('.info')); discHook(c); discEnrich(); }
-function discGo(how) { if (!DK || DK.go) return; const x = discCur(), c = $('ddeck') && $('ddeck').querySelector('.card'); if (!x || !c) return; DK.go = 1; const D = DK;
+// a let-go card glides on at the speed it was thrown: the curve starts at that speed and eases out, so there's no pause where the finger lifts
+function flyOff(c, tx, ty, v) { const t = getComputedStyle(c).transform, m = t && t !== 'none' ? new DOMMatrix(t) : new DOMMatrix(), rem = Math.hypot(tx - m.m41, ty - m.m42);
+    const ms = Math.round(Math.max(140, Math.min(420, v > .05 ? 3 * rem / v : 300)));
+    c.classList.remove('in', 'home'); c.classList.add('fly'); c.style.transition = `transform ${ms}ms cubic-bezier(.25,.75,.5,1)`; c.style.transform = `translate(${tx}px,${ty}px)`; return ms; }
+// how fast the finger was moving as it let go (px a ms, along the throw), from its last ~80ms
+const flick = () => { const P = []; return { add: e => { P.push([e.timeStamp, e.clientX, e.clientY]); while (P.length > 2 && e.timeStamp - P[0][0] > 80) P.shift(); },
+    v: (sx, sy) => { if (P.length < 2) return 0; const a = P[0], b = P[P.length - 1], dt = b[0] - a[0]; return dt > 0 ? Math.max(0, ((b[1] - a[1]) * sx + (b[2] - a[2]) * sy) / dt) : 0; } }; };
+// the deck's running tally, kept for good: every film gone through, and how many went each way (an undo takes one back off)
+const dLog = () => DB.settings.dlog || (DB.settings.dlog = { n: 0, s: 0, a: 0, p: 0 });
+const dLogText = () => { const L = dLog(); return `${L.n.toLocaleString()} gone through · ${L.s.toLocaleString()} played · ${L.a.toLocaleString()} watchlist · ${L.p.toLocaleString()} passed`; };
+const dTally = (k, d) => { const L = dLog(); L.n = Math.max(0, L.n + d); L[k] = Math.max(0, L[k] + d); const el = $('dlog'); if (el) el.textContent = dLogText(); };
+function discGo(how, v) { if (!DK || DK.go) return; const x = discCur(), c = $('ddeck') && $('ddeck').querySelector('.card'); if (!x || !c) return; DK.go = 1; const D = DK;
     c.querySelector('.stamp.' + (how === 'add' ? 'y' : how === 'pass' ? 'n' : 's')).style.opacity = 1;
-    c.classList.remove('in', 'home'); c.classList.add('fly');      // straight off: right, left, or up; the next waits till it's gone
-    c.style.transform = how === 'seen' ? `translateY(${-innerHeight * 1.1}px)` : `translateX(${(how === 'add' ? 1 : -1) * innerWidth * 1.1}px)`;
-    const h = { id: dk(x), how };
-    const put = mv => { if (h.gone) return; const m = mAdd(mv); h.mid = m.id; if (how === 'seen' && mOut(m)) mWatch(m, true, true); else if (how === 'seen') how = 'soon'; D.add(m); save();
-        toast(how === 'soon' ? 'Not out yet, so added unplayed' : how === 'add' ? D.added : 'Added as played, date unknown', 1400); };
-    if (how === 'pass') { dRej()[dk(x)] = Date.now(); toast('Passed for 30 days', 1400); }
+    // straight off: right, left, or up; the next waits till it's gone
+    const ms = how === 'seen' ? flyOff(c, 0, -innerHeight * 1.1, v) : flyOff(c, (how === 'add' ? 1 : -1) * innerWidth * 1.1, 0, v);
+    const h = { id: dk(x), how, k: how === 'seen' ? 's' : how === 'add' ? 'a' : 'p' }; dTally(h.k, 1);
+    const put = mv => { if (h.gone) return; const m = mAdd(mv); h.mid = m.id; if (how === 'seen' && mOut(m)) mWatch(m, true, true); else if (how === 'seen') { how = 'soon'; dTally('s', -1); dTally('a', 1); h.k = 'a'; } D.add(m); save(); };
+    if (how === 'pass') dRej()[dk(x)] = Date.now();
     else if (x.ids.trakt) put({ ids: x.ids, title: x.title, year: x.year, released: x.released, runtime: x.runtime });
     else { dRej()[dk(x)] = Date.now();      // kept out of the deck while Trakt is asked for its film
-        mTrakt(x).then(mv => { delete dRej()[dk(x)]; put(mv); }, e => { delete dRej()[dk(x)]; const i = D.dh.indexOf(h); if (i >= 0) D.dh.splice(i, 1); save(); toast(e.message); }); }
+        mTrakt(x).then(mv => { delete dRej()[dk(x)]; put(mv); }, e => { delete dRej()[dk(x)]; const i = D.dh.indexOf(h); if (i >= 0) D.dh.splice(i, 1); dTally(h.k, -1); save(); toast(e.message); }); }
     save(); D.dh.push(h); dFill(D.c());
-    setTimeout(() => { D.go = 0; if (D.live()) discDraw(true); }, 300); }
-function discUndo() { if (!DK || DK.go) return; const h = DK.dh.pop(); if (!h) return; h.gone = 1;
+    setTimeout(() => { D.go = 0; if (D.live()) discDraw(true); }, ms); }
+function discUndo() { if (!DK || DK.go) return; const h = DK.dh.pop(); if (!h) return; h.gone = 1; dTally(h.k, -1);
     if (h.how === 'pass') delete dRej()[h.id];
     else { const m = DB.movies.find(z => z.id === h.mid);
         if (m) { if (m.w) { const q = T.queue.add, k = q.findIndex(e => e.movie === m.trakt); if (k >= 0) q.splice(k, 1); else T.sendMovie(m, false); }
             DB.movies = DB.movies.filter(z => z.id !== h.mid); DB.mgroups.forEach(g => { g.films = g.films.filter(f => f !== h.mid); }); } }
-    DK.c().cur = h.id; save(); toast('Back in the deck', 1400); discDraw(true); }
-function discHook(c) { let x0 = 0, y0 = 0, dx = 0, dy = 0, on = false, ax = '';
+    const c = DK.c(); (c.back = c.back || []).push(c.cur); c.cur = h.id; save(); toast('Back in the deck', 1400); discDraw(true); }      // the one showing comes straight back after it
+function discHook(c) { let x0 = 0, y0 = 0, dx = 0, dy = 0, on = false, ax = '', F = flick();
     const st = k => c.querySelector('.stamp.' + k), cl = v => Math.max(0, Math.min(1, v));
-    c.onpointerdown = e => { on = true; x0 = e.clientX; y0 = e.clientY; dx = dy = 0; ax = ''; c.classList.remove('home'); c.setPointerCapture(e.pointerId); };
-    c.onpointermove = e => { if (!on) return; dx = e.clientX - x0; dy = e.clientY - y0;
+    c.onpointerdown = e => { on = true; x0 = e.clientX; y0 = e.clientY; dx = dy = 0; ax = ''; F = flick(); F.add(e); c.classList.remove('home'); c.style.transition = ''; c.setPointerCapture(e.pointerId); };
+    c.onpointermove = e => { if (!on) return; F.add(e); dx = e.clientX - x0; dy = e.clientY - y0;
         if (!ax && Math.hypot(dx, dy) > 10) ax = Math.abs(dx) >= Math.abs(dy) || dy > 0 ? 'x' : 'y';      // sideways, or straight up
         if (ax === 'y') { dy = Math.min(dy, 0); c.style.transform = `translateY(${dy}px)`; } else if (ax === 'x') c.style.transform = `translateX(${dx}px)`;
         st('y').style.opacity = ax === 'x' ? cl(dx / 90) : 0; st('n').style.opacity = ax === 'x' ? cl(-dx / 90) : 0; st('s').style.opacity = ax === 'y' ? cl(-dy / 90) : 0; };
     const up = () => { if (!on) return; on = false;
-        if (ax === 'x' && Math.abs(dx) > 100) return discGo(dx > 0 ? 'add' : 'pass'); if (ax === 'y' && dy < -100) return discGo('seen');
+        if (ax === 'x' && Math.abs(dx) > 100) return discGo(dx > 0 ? 'add' : 'pass', F.v(Math.sign(dx), 0)); if (ax === 'y' && dy < -100) return discGo('seen', F.v(0, -1));
         c.classList.add('home'); c.style.transform = ''; c.querySelectorAll('.stamp').forEach(s => { s.style.opacity = 0; }); };
     c.onpointerup = up; c.onpointercancel = up; }
 addEventListener('keydown', e => { if (!DK || !DK.live()) return;
@@ -3754,18 +3766,18 @@ function ldDraw(anim) { if (!LD || !win.classList.contains('on') || win.onclick 
         : `<div class="done"><div><b>No playlists</b><span>${esc(LD.msg || 'Nothing more just now.')}</span><div class="btn" data-lx="more">Find more</div></div></div>`; LD.shown = null; return; }
     if (LD.shown === x.k && deck.querySelector('.card') && !anim) return;
     LD.shown = x.k; deck.innerHTML = ldCard(x); const c = deck.firstElementChild; if (anim) c.classList.add('in'); ldHook(c); }
-function ldHook(c) { let x0 = 0, dx = 0, on = false; const st = k => c.querySelector('.stamp.' + k), cl = v => Math.max(0, Math.min(1, v));
-    c.onpointerdown = e => { on = true; x0 = e.clientX; dx = 0; c.classList.remove('home', 'in'); c.setPointerCapture(e.pointerId); };
-    c.onpointermove = e => { if (!on) return; dx = e.clientX - x0; c.style.transform = `translateX(${dx}px)`; st('y').style.opacity = cl(dx / 90); st('n').style.opacity = cl(-dx / 90); };      // sideways only
-    const up = () => { if (!on) return; on = false; if (Math.abs(dx) > 100) return ldGo(dx > 0 ? 'add' : 'pass'); if (Math.abs(dx) < 6) return ldPeek(true);
+function ldHook(c) { let x0 = 0, dx = 0, on = false, F = flick(); const st = k => c.querySelector('.stamp.' + k), cl = v => Math.max(0, Math.min(1, v));
+    c.onpointerdown = e => { on = true; x0 = e.clientX; dx = 0; F = flick(); F.add(e); c.classList.remove('home', 'in'); c.style.transition = ''; c.setPointerCapture(e.pointerId); };
+    c.onpointermove = e => { if (!on) return; F.add(e); dx = e.clientX - x0; c.style.transform = `translateX(${dx}px)`; st('y').style.opacity = cl(dx / 90); st('n').style.opacity = cl(-dx / 90); };      // sideways only
+    const up = () => { if (!on) return; on = false; if (Math.abs(dx) > 100) return ldGo(dx > 0 ? 'add' : 'pass', F.v(Math.sign(dx), 0)); if (Math.abs(dx) < 6) return ldPeek(true);
         c.classList.add('home'); c.style.transform = ''; c.querySelectorAll('.stamp').forEach(s => { s.style.opacity = 0; }); };
     c.onpointerup = up; c.onpointercancel = up; }
-function ldGo(how) { const x = ldCur(), c = $('ldeck') && $('ldeck').querySelector('.card'); if (!x || !c || LD.go) return; LD.go = 1;
-    c.querySelector('.stamp.' + (how === 'add' ? 'y' : 'n')).style.opacity = 1; c.classList.remove('in', 'home'); c.classList.add('fly'); c.style.transform = `translateX(${(how === 'add' ? 1 : -1) * innerWidth * 1.1}px)`;
+function ldGo(how, v) { const x = ldCur(), c = $('ldeck') && $('ldeck').querySelector('.card'); if (!x || !c || LD.go) return; LD.go = 1;
+    c.querySelector('.stamp.' + (how === 'add' ? 'y' : 'n')).style.opacity = 1; const ms = flyOff(c, (how === 'add' ? 1 : -1) * innerWidth * 1.1, 0, v);
     const h = { x, how }; LD.hist.push(h); LD.pool = LD.pool.filter(z => z !== x);
     if (how === 'pass') { ldRej()[x.k] = Date.now(); toast('Passed for 30 days', 1400); }
     else ldAdd(x, h);
-    save(); setTimeout(() => { LD.go = 0; ldDraw(true); ldFill(); }, 300); }
+    save(); setTimeout(() => { LD.go = 0; ldDraw(true); ldFill(); }, ms); }
 // adding: the playlist at once with the films already yours; the rest join as Trakt finds them (one call each, kept)
 // a list's film as one of yours: yours already, or added (unplayed) once Trakt finds it (a TMDB film: one call, kept)
 async function ldRes(z, h) { const mine = ldMine(z); if (mine) return mine;
