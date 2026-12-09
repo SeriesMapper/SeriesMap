@@ -131,7 +131,22 @@
     .setc svg { flex: none; width: 20px; height: 20px; fill: none; stroke: rgba(255,255,255,.7); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
     #setcard { position: fixed; z-index: 15; height: 60px; opacity: 0; transform: translateY(10px); pointer-events: none; transition: opacity .12s, transform .12s; }
     #setcard.on { opacity: 1; transform: none; pointer-events: auto; } #setcard.on.delay { transition: opacity .25s .6s, transform .3s .6s cubic-bezier(.2,.8,.3,1); }
-    .fcard + .setc, .setc.pl { height: 60px; margin: 0 auto 8px; border-width: 6px; }      /* the film card's own edge */
+    .fcard + .setc, .fcard + .setc + .setc, .setc.pl { height: 60px; margin: 0 auto 8px; border-width: 6px; }
+    .fcard { height: clamp(196px, calc(100dvh - var(--ring) - 196px), 250px) !important; }      /* gives up room so Settings and Cast & crew both fit */
+    .pl-sum { margin: 10px 0 10px; font: 700 11px Arial, sans-serif; letter-spacing: .6px; text-transform: uppercase; color: rgba(255,255,255,.55); text-align: center; }
+    .pr { display: flex; align-items: stretch; gap: 12px; padding: 6px; margin-bottom: 8px; background: var(--bg-3); border: 3px solid #000; border-radius: 14px; }
+    .pr .pic { position: relative; flex: none; width: 64px; aspect-ratio: 2 / 3; border-radius: 8px; overflow: hidden; background: #3a3a3a; }
+    .pr .pic svg, .pr .pic img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
+    .pr .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: flex-start; padding-top: 2px; }
+    .pr .nm { align-self: flex-start; font-size: 17px; font-weight: 800; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+    .pr .nm[data-mx] { cursor: pointer; } .pr .nm[data-mx]:active { color: var(--done); }
+    .pr .yr { font: 700 12px Arial, sans-serif; letter-spacing: .6px; color: rgba(255,255,255,.55); margin-top: 3px; }
+    .pr .ch { margin-top: 4px; font-size: 13.5px; line-height: 1.3; color: rgba(255,255,255,.72); overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; } .pr .ch i { font-style: normal; color: rgba(255,255,255,.45); }
+    .pr .st { flex: none; width: 64px; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; background: rgba(255,255,255,.05); font: 800 9.5px Arial, sans-serif; letter-spacing: .5px; text-transform: uppercase; color: rgba(255,255,255,.55); }
+    .pr .st b { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; box-sizing: border-box; } .pr .st b svg { width: 16px; height: 16px; fill: none; stroke: #000; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
+    .pr .st.w { background: rgba(200,145,15,.16); color: #f0cf6e; } .pr .st.w b { background: var(--gold); }
+    .pr .st.l { background: rgba(72,169,113,.14); color: #8fdcb0; } .pr .st.l b { background: var(--done); } .pr .st.l b svg { stroke: #fff; }
+    .pr .st.n b { border: 3px solid #5e5e5e; } .pr.this { border-color: var(--gold); }      /* the film card's own edge */
     @keyframes cardIn { from { opacity: 0; transform: translateY(10px); } }
     .win.grew .fcard, .win.grew .fcard + .setc, .win.grew .body > :not(.big) { animation: cardIn .3s cubic-bezier(.2,.8,.3,1) both; }      /* after a coin grows: its cards come in as a series' do */
     :where(#nextbox, .fcard) .nb-info { position: relative; flex: 1; min-height: 0; overflow: hidden; }
@@ -2437,6 +2452,43 @@ function filmCard(m) {
         ${out ? `<div class="nb-tr ${m.w ? 'rew' : ''}"><div class="nb-fill"></div><div class="nb-lab">${m.w ? 'Slide to mark as rewatched' : 'Slide to mark as watched'}</div><div class="nb-knob">${NB_CK}<div class="nb-ring"></div></div></div>`
             : `<div class="nb-wait">${days === null ? 'Release date <b>TBA</b>' : days <= 1 ? 'Out <b>' + (days ? 'tomorrow' : 'today') + '</b>' : 'Out in <b>' + days + '</b> days'}</div>`}</div>`;
 }
+// ----- a film's cast & crew, and a person's films in your library (TMDB, with a key) -----
+// The card under Settings names the first few; it opens the cast (photo left, name at its top, character under it) and
+// crew (directors, writers, composer, cinematographer). A name opens that person: their films that are in your library,
+// poster left, title and year at its top, the part under, and on the right a panel as wide as the poster saying
+// watched, on the Watchlist, or not seen. Each film's list and each person's films are one free TMDB call, kept.
+const TMI = (p, w) => p ? `<img src="https://image.tmdb.org/t/p/${w}${p}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : '';
+const CREW_JOBS = ['Director', 'Screenplay', 'Writer', 'Novel', 'Original Music Composer', 'Director of Photography'];
+const castKey = m => m.tmdb ? 'cc:' + m.tmdb : null;
+function castLine(m) { if (!TM.ok()) return 'Add a TMDB key in Settings'; const h = castKey(m) && TKC.get(castKey(m)); return h ? h.v.cast.slice(0, 4).map(x => x.n).join(' · ') || 'No cast listed' : 'Cast, directors and writers'; }
+async function castLoad(m) { const id = await mTmdb(m).catch(() => null); if (!id) throw new Error('TMDB doesn\'t know this film');
+    return tkGet('cc:' + id, 30, async () => { const r = await TM.get('/movie/' + id + '/credits');
+        const crew = []; (r.crew || []).filter(x => CREW_JOBS.includes(x.job)).sort((a, b) => CREW_JOBS.indexOf(a.job) - CREW_JOBS.indexOf(b.job)).forEach(x => { const o = crew.find(c => c.id === x.id); if (o) o.c += ', ' + x.job; else crew.push({ id: x.id, n: x.name, c: x.job, p: x.profile_path || null }); });
+        return { cast: (r.cast || []).sort((a, b) => a.order - b.order).slice(0, 40).map(x => ({ id: x.id, n: x.name, c: x.character || '', p: x.profile_path || null })), crew: crew.slice(0, 12) }; }); }
+const castFace = n => { const h = [...n].reduce((a, c) => a + c.charCodeAt(0), 0) % 360, ini = n.split(' ').map(w => w[0]).slice(0, 2).join('');
+    return `<svg viewBox="0 0 64 96"><rect width="64" height="96" style="fill:hsl(${h},18%,30%)"/><circle cx="32" cy="38" r="15" style="fill:hsl(${h},14%,44%)"/><path d="M6 96c2-22 13-32 26-32s24 10 26 32z" style="fill:hsl(${h},14%,44%)"/><text x="32" y="43" text-anchor="middle" font-family="Arial" font-weight="800" font-size="13" style="fill:rgba(255,255,255,.75)">${esc(ini)}</text></svg>`; };
+const castPoster = (t, y) => { const h = [...t].reduce((a, c) => a + c.charCodeAt(0), 0) % 360;
+    return `<svg viewBox="0 0 64 96"><rect width="64" height="96" style="fill:hsl(${h},35%,24%)"/>${t.replace(/^The /, '').split(' ').slice(0, 3).map((w, i) => `<text x="32" y="${30 + i * 11}" text-anchor="middle" font-family="Arial" font-weight="800" font-size="8.5" style="fill:rgba(255,255,255,.85)">${esc(w.toUpperCase().slice(0, 11))}</text>`).join('')}<text x="32" y="86" text-anchor="middle" font-family="Arial" font-weight="700" font-size="7.5" style="fill:rgba(255,255,255,.55)">${y || ''}</text></svg>`; };
+function castList(m) {
+    if (!TM.ok()) return '<div class="note">Cast and crew come from TMDB. Add a TMDB API key in Settings to see them.</div>';
+    const h = m.tmdb && TKC.get('cc:' + m.tmdb);
+    if (!h) { if (!mo.castBusy) { mo.castBusy = 1; castLoad(m).then(() => { mo.castBusy = 0; mo.castErr = ''; if (mo.cast && mo.key === 's:' + m.id) drawMo(true); }, e => { mo.castBusy = 0; mo.castErr = e.message; if (mo.cast) drawMo(true); }); }
+        return `<div class="note">${mo.castErr ? esc(mo.castErr) : 'Getting the cast from TMDB…'}</div>`; }
+    const row = x => `<div class="pr"><div class="pic">${castFace(x.n)}${TMI(x.p, 'w185')}</div><div class="tx"><div class="nm" data-mx="pp:${x.id}:${esc(x.n)}">${esc(x.n)}</div><div class="ch">${esc(x.c)}</div></div></div>`;
+    return `<div class="dv">Cast</div>${h.v.cast.map(row).join('') || '<div class="note">No cast listed.</div>'}${h.v.crew.length ? '<div class="dv">Crew</div>' + h.v.crew.map(row).join('') : ''}`; }
+function castPerson(m, P) {
+    const h = TKC.get('pc:' + P.id);
+    if (!h || Date.now() - h.at > 14 * 864e5) { if (!mo.pBusy) { mo.pBusy = 1; tkGet('pc:' + P.id, 14, async () => { const r = await TM.get('/person/' + P.id + '/movie_credits');
+            const all = []; (r.cast || []).forEach(x => all.push({ id: x.id, t: x.title || '', y: +(x.release_date || '').slice(0, 4) || null, c: x.character || '', p: x.poster_path || null }));
+            (r.crew || []).filter(x => CREW_JOBS.includes(x.job)).forEach(x => { const o = all.find(a => a.id === x.id); if (o) o.c += (o.c ? ', ' : '') + x.job; else all.push({ id: x.id, t: x.title || '', y: +(x.release_date || '').slice(0, 4) || null, c: x.job, p: x.poster_path || null, job: 1 }); });
+            return all; }).then(() => { mo.pBusy = 0; if (mo.person && mo.person.id === P.id) drawMo(true); }, e => { mo.pBusy = 0; mo.pErr = e.message; if (mo.person) drawMo(true); }); }
+        if (!h) return `<div class="note">${mo.pErr ? esc(mo.pErr) : 'Getting ' + esc(P.n) + '\'s films from TMDB…'}</div>`; }
+    // theirs that are yours: by TMDB id, or by title and year
+    const WL = DB.mgroups.find(g => g.tl === 'watchlist'), mine = h.v.map(x => ({ x, m: DB.movies.find(q => q.tmdb === x.id) || ldMine({ t: x.t, y: x.y, tmdb: x.id }) })).filter(r => r.m)
+        .sort((a, b) => (a.m.y || a.x.y || 0) - (b.m.y || b.x.y || 0));
+    const seen = mine.filter(r => r.m.w).length;
+    const ind = mm => mm.w ? `<div class="st w"><b>${NB_CK}</b>Watched</div>` : WL && WL.films.includes(mm.id) ? `<div class="st l"><b><svg viewBox="0 0 24 24"><path d="M7 4h10v16l-5-4-5 4z"/></svg></b>Watchlist</div>` : '<div class="st n"><b></b>Not seen</div>';
+    return `<div class="pl-sum">${mine.length} film${mine.length === 1 ? '' : 's'} in your library · ${seen} watched</div>` + (mine.map(({ x, m: mm }) => `<div class="pr${mm.id === m.id ? ' this' : ''}"><div class="pic">${castPoster(mm.t, mm.y || x.y)}${TMI(x.p, 'w154')}</div><div class="tx"><div class="nm">${esc(mm.t)}</div><div class="yr">${mm.y || x.y || ''}</div>${x.c ? `<div class="ch">${x.job ? '' : '<i>as</i> '}${esc(x.c)}</div>` : ''}</div>${ind(mm)}</div>`).join('') || '<div class="note">None of their films are in your library yet.</div>'); }
 // the summary from Trakt (and its certificate), fetched once and kept with the film
 async function filmSummary(m) { if (!m.trakt || m.dq) return; m.dq = 1;
     try { const r = await T.req('/movies/' + m.trakt + '?extended=full'); m.d = ((r && r.overview) || '').trim(); if (r && r.certification) m.cert = r.certification; save(); } catch (e) { delete m.dq; return; }
@@ -2511,9 +2563,12 @@ function drawMo(keepScroll) {
         const out = mOut(m), groups = DB.mgroups.filter(G => G.films.includes(m.id));
         const parts = [m.w ? mLog(m).length + (mLog(m).length === 1 ? ' play' : ' plays') : '', groups.length ? groups.length + (groups.length === 1 ? ' franchise or playlist' : ' franchises and playlists') : 'Franchises', 'Film'].filter(Boolean);
         // the film's view: its coin, its watch card, and a Settings card that opens everything else
-        if (!mo.set) body = `<div class="big">${bigSvg(drawFilm(m, true, 0, true))}</div>
+        if (mo.person) { const P = mo.person; head = P.n; body = castPerson(m, P); }
+        else if (mo.cast) { head = 'Cast & crew · ' + m.t; body = castList(m); }
+        else if (!mo.set) body = `<div class="big">${bigSvg(drawFilm(m, true, 0, true))}</div>
               ${filmCard(m)}
-              <div class="setc" data-mx="set" role="button"><div class="sl"><b>Settings</b><i>${esc(parts.join(' · '))}</i></div>${SET_SVG}</div>`;
+              <div class="setc" data-mx="set" role="button"><div class="sl"><b>Settings</b><i>${esc(parts.join(' · '))}</i></div>${SET_SVG}</div>
+              <div class="setc" data-mx="cast" role="button"><div class="sl"><b>Cast &amp; crew</b><i>${esc(castLine(m))}</i></div>${SET_SVG}</div>`;
         else { head = 'Settings · ' + m.t; body = `
             <div class="dv">Collection</div>${mOut(m) ? `<div class="tr3"><div class="btn ${m.o ? 'on' : ''}" data-mx="own:1">Owned</div><div class="btn ${m.o ? '' : 'on'}" data-mx="own:0">Not owned</div></div>` : '<div class="note">Not out yet: it can be marked owned once it\'s released.</div>'}
             ${m.w ? `<div class="btn" data-mx="log">Watch log · ${mLog(m).length} play${mLog(m).length === 1 ? '' : 's'}</div>` : ''}
@@ -2578,7 +2633,7 @@ function drawMo(keepScroll) {
             <div class="brow"><div class="btn" data-x="back">Done</div></div>`; }
     // a film's own window: its head slides up off the screen as it opens (Back is the tab on the coin); drawn again, it stays gone
     const GL = k === 'g' && DB.mgroups.find(x => x.id === id);      // a playlist's own window goes the same way
-    const film = (k === 's' && !mo.pick && !mo.set) || (GL && GL.kind === 'list' && !mo.edit && !mo.det && !mo.sug), gone = film && mo.gone === mo.key;
+    const film = (k === 's' && !mo.pick && !mo.set && !mo.cast && !mo.person) || (GL && GL.kind === 'list' && !mo.edit && !mo.det && !mo.sug), gone = film && mo.gone === mo.key;
     win.innerHTML = `<div class="sh-head${gone ? ' away' : ''}"><div class="bk" data-x="back">Back</div><h2><span>${esc(head)}</span></h2></div><div class="body${mo.sug && T.ok() ? ' dbody' : ''}">${body}</div>`;
     if (mo.sug) discDraw();
     if (film && !gone) { mo.gone = mo.key; const h = win.querySelector('.sh-head'); requestAnimationFrame(() => requestAnimationFrame(() => h.classList.add('away'))); }
@@ -2600,11 +2655,13 @@ function moClick(ev) {
     const el = ev.target.closest('[data-x],[data-dx],[data-mw],[data-mx],[data-mown],[data-min],[data-mgo],[data-mnew],[data-mser],[data-mrms],[data-madds],.pn,[data-mcol],[data-mup],[data-mdn],[data-mrm],[data-madd],[data-mtadd]'); if (!el) return;
     const d = el.dataset, [k, id] = mo.key.split(':'), G = k === 'g' ? DB.mgroups.find(x => x.id === id) : null;
     if (!(d.mx === 'delfilm' || d.mx === 'delgroup')) sure = null;
-    if (d.x === 'back') { if (mo.edit) { mo.edit = false; return drawMo(); } if (mo.pick) { mo.pick = false; return drawMo(); } if (mo.set) { mo.set = false; return drawMo(); }
+    if (d.x === 'back') { if (mo.person) { mo.person = null; return drawMo(); } if (mo.cast) { mo.cast = false; return drawMo(); } if (mo.edit) { mo.edit = false; return drawMo(); } if (mo.pick) { mo.pick = false; return drawMo(); } if (mo.set) { mo.set = false; return drawMo(); }
         if (mo.det || mo.sug) { mo.det = mo.sug = false; return drawMo(); }
         if (mo.prev) { const p = mo.prev; mo = p; return drawMo(); } if (mGrown && mGrown.key === mo.key) return mShrink(); closeWin(); mo = null; mGrown = null; return render(); }
     if (d.mx === 'pick') { mo.pick = true; mo.pq = ''; return drawMo(); }
     if (d.mx === 'set') { mo.set = true; return drawMo(); }
+    if (d.mx === 'cast') { mo.cast = true; return drawMo(); }
+    if (d.mx && d.mx.startsWith('pp:')) { const [, id, ...n] = d.mx.split(':'); mo.person = { id: +id, n: n.join(':') }; return drawMo(); }
     if (d.mx === 'det') { mo.det = true; return drawMo(); }
     if (d.mx === 'sug' && G) { mo.sug = true; DK = deckFor(G); drawMo(); return discStart(); }
     if (d.dx) return deckClick(d);
