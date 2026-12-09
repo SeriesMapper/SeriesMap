@@ -432,24 +432,24 @@
     @keyframes dscIn { from { transform: translateY(110vh); } }
     .dsc-deck .card.in { animation: dscIn .5s cubic-bezier(.34,1.25,.64,1) both; }
     .dsc-deck .card.home { transition: transform .3s cubic-bezier(.34,1.4,.64,1); }
-    .dsc-deck .cov { flex: 1 1 0; position: relative; min-height: 150px; display: flex; justify-content: center; align-items: center; padding: 6px 0 18px; }
+    .dsc-deck .cov { flex: 1 1 0; position: relative; min-height: 150px; display: flex; justify-content: center; align-items: center; padding: 6px 0 0; }
     .dsc-deck .pos { position: relative; height: 100%; aspect-ratio: 2/3; max-width: 72%; border-radius: 8px; overflow: hidden; background: linear-gradient(160deg, #3a3a3a, #1e1e1e); box-shadow: 0 14px 28px rgba(0,0,0,.6), 0 4px 8px rgba(0,0,0,.45); outline: 1px solid rgba(255,255,255,.08); }
     .dsc-deck .pos .ph { position: absolute; inset: 0; display: grid; place-items: center; padding: 12px; text-align: center; font: 700 15px Georgia, serif; color: rgba(255,255,255,.75); }
     .dsc-deck .pos img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
     .dsc-deck .stamp { position: absolute; top: 30px; z-index: 2; padding: 4px 12px; border: 4px solid; border-radius: 10px; font: 900 30px Arial, sans-serif; letter-spacing: 2px; opacity: 0; pointer-events: none; background: rgba(0,0,0,.35); }
     .dsc-deck .stamp.y { left: 8px; color: var(--done); transform: rotate(-14deg); } .dsc-deck .stamp.n { right: 8px; color: #C85A5A; transform: rotate(14deg); }
     .dsc-deck .stamp.s { top: auto; bottom: 28px; left: 50%; color: var(--gold); transform: translateX(-50%); }
-    .dsc-deck .info { flex: 0 1 auto; background: var(--bg-3); border: 4px solid rgba(255,255,255,.16); border-radius: 26px; display: flex; flex-direction: column; gap: 7px; padding: 12px 14px; min-height: 0; overflow: hidden; }
-    .dsc-deck .tt { font: 800 22px/1.1 var(--font-family, sans-serif); text-wrap: balance; }
-    .dsc-deck .why, .dsc-deck .facts, .dsc-deck .row { display: flex; gap: 6px; flex-wrap: wrap; }
+    .dsc-deck .info { position: relative; z-index: 1; flex: none; height: min(250px, 46%); margin-top: -14px; background: #2e2e2e; border: 4px solid #464646; border-radius: 26px; display: flex; flex-direction: column; gap: 7px; padding: 12px 14px; min-height: 0; overflow: hidden; box-sizing: border-box; }      /* solid, a little over the poster; always the same height */
+    .dsc-deck .tt { flex: none; font: 800 22px/1.1 var(--font-family, sans-serif); text-wrap: balance; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+    .dsc-deck .why, .dsc-deck .facts, .dsc-deck .row { display: flex; gap: 6px; flex-wrap: wrap; } .dsc-deck .why, .dsc-deck .facts { flex: none; flex-wrap: nowrap; overflow: hidden; } .dsc-deck .why span, .dsc-deck .facts span { flex: none; white-space: nowrap; }
+    .dsc-deck .facts span.g { background: none; border: 2px solid rgba(255,255,255,.2); padding: 1px 8px; }
     .dsc-deck .why span { padding: 3px 9px; border-radius: 10px; background: rgba(200,145,15,.18); font: 700 10.5px Arial, sans-serif; letter-spacing: .4px; text-transform: uppercase; color: #f0cf6e; }
     .dsc-deck .facts span { padding: 3px 9px; border-radius: 10px; background: rgba(255,255,255,.08); font: 700 11.5px Arial, sans-serif; color: rgba(255,255,255,.8); white-space: nowrap; }
     .dsc-deck .facts span.r { background: rgba(200,145,15,.2); color: #f0cf6e; }
     .dsc-deck .lab { font: 700 10px Arial, sans-serif; letter-spacing: .8px; text-transform: uppercase; color: rgba(255,255,255,.5); }
     .dsc-deck .row b { padding: 3px 10px; border-radius: 12px; border: 2px solid rgba(255,255,255,.2); font-size: 12.5px; white-space: nowrap; }
-    .dsc-deck .row i { font-style: normal; font-size: 13.5px; }
-    .dsc-deck .desc { min-height: 0; overflow: hidden; font-size: 13.5px; color: rgba(255,255,255,.75); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; }
-    @media (max-height: 700px) { .dsc-deck .desc { -webkit-line-clamp: 2; } }
+    .dsc-deck .row i { font-style: normal; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; } .dsc-deck .row:has(> i) { flex-wrap: nowrap; }
+    .dsc-deck .desc { flex: 1 1 0; min-height: 0; overflow: hidden; font-size: 13.5px; line-height: 1.35; color: rgba(255,255,255,.75); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--dl, 5); }
     .dsc-deck .done { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 20px; background: var(--bg-3); border: 4px solid rgba(255,255,255,.16); border-radius: 26px; }
     .dsc-deck .done b { display: block; font-size: 22px; margin-bottom: 6px; } .dsc-deck .done span { display: block; color: rgba(255,255,255,.6); font-size: 14px; margin-bottom: 14px; }
     .win.dview { display: none; } .win.dview.on { display: flex; }
@@ -486,7 +486,9 @@
     .api .api-l em { font-style: normal; min-width: 0; overflow-wrap: anywhere; } .api .api-l i { grid-column: 2 / -1; font-style: normal; font-size: 11px; color: rgba(255,255,255,.45); }
     .dsc-rl { flex: none; text-align: center; font: 700 10.5px Arial, sans-serif; letter-spacing: .6px; text-transform: uppercase; color: rgba(255,255,255,.45); padding: 0 0 6px; }
     .dsc-bar { flex: none; display: flex; justify-content: center; align-items: center; gap: 16px; padding: 2px 0 12px; }
-    .dsc-bar button { width: 62px; height: 62px; border-radius: 50%; border: 4px solid #000; font: 800 26px sans-serif; color: #fff; cursor: pointer; display: grid; place-items: center; padding: 0; }
+    .dsc-bar button { width: 62px; height: 62px; border-radius: 50%; border: 4px solid #000; font: 800 26px sans-serif; color: #fff; cursor: pointer; display: grid; place-items: center; padding: 0; box-shadow: 0 4px 0 rgba(0,0,0,.35); }
+    .dsc-bar button svg { width: 50%; height: 50%; fill: none; stroke: #fff; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; } .dsc-bar button svg .f { fill: #fff; stroke-width: 2; }
+    .dsc-bar .un svg { stroke: rgba(255,255,255,.8); } .dsc-bar button:active { transform: translateY(2px); box-shadow: 0 2px 0 rgba(0,0,0,.35); }
     .dsc-bar .no { background: #C85A5A; } .dsc-bar .yes { background: var(--done); } .dsc-bar .up { width: 52px; height: 52px; font-size: 22px; background: var(--gold); }
     .dsc-bar .un { width: 44px; height: 44px; font-size: 19px; background: var(--bg-3); color: rgba(255,255,255,.7); }
     .dsc-bar button:disabled { opacity: .35; }
@@ -1232,9 +1234,14 @@ const PICS = (() => {
             cv.toBlob(b => { if (b) kept.set(id, { key, px, pad: PAD, blob: b }); done(!!b); }, 'image/webp', .92); } catch (e) { done(false); } };
         im.onerror = () => done(false); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); });
     // made one at a time, when the page is quiet; when one is ready, any coin still showing that drawing takes it
+    // made one at a time, and only when the page is quiet: no window open (typing in one never waits on a picture), nothing
+    // touched in the last second and a half, and the browser idle
+    let touched = 0; ['pointerdown', 'keydown', 'touchstart', 'input'].forEach(e => addEventListener(e, () => { touched = Date.now(); }, { capture: true, passive: true }));
+    const quiet = async () => { for (;;) { const w = document.getElementById('win'); if (!document.hidden && !(w && w.classList.contains('on')) && Date.now() - touched > 1500) break; await new Promise(r => setTimeout(r, 500)); }
+        await new Promise(r => (self.requestIdleCallback || setTimeout)(r, { timeout: 1500 })); };
     const run = async () => { if (busy) return; busy = true;
         while (queue.length) { const id = queue.shift(), w = wanted.get(id); wanted.delete(id); if (!w || url(id, w.key, w.px)) { swap(id); continue; }
-            await new Promise(r => (self.requestIdleCallback || setTimeout)(r, { timeout: 200 })); await make(id, w.key, w.g, w.px); swap(id); }
+            await quiet(); await make(id, w.key, w.g, w.px); swap(id); }
         busy = false; };
     const swap = id => document.querySelectorAll(`svg[data-pid="${CSS.escape(id)}"]`).forEach(sv => { const el = sv.parentNode; if (sv.closest('.cover')) return; if (!el || el.classList.contains('big') || el.querySelector(':scope > .coin')) return;
         const u = url(id, sv.dataset.pkey, +sv.dataset.ppx); if (u) coverSet(el, picTag(id, sv.dataset.pkey, +sv.dataset.ppx, u)); });
@@ -2695,16 +2702,19 @@ function moClick(ev) {
 // ----- Add New for films: Trakt search, a new franchise or playlist, or bring films in from Trakt -----
 let madd = null;
 function openMovieAdd() { madd = { tab: T.ok() ? 'trakt' : 'franchise', term: '', found: [], pick: new Set(), msg: '', name: '', color: COLORS[DB.mgroups.length % COLORS.length] }; win.className = 'win on'; win.onclick = maddClick; drawMovieAdd(); }
+// the films found, drawn on their own so the search field above keeps its focus (emptied too) while they change
+function maddResults() { const wl = DB.mgroups.find(g => g.tl === 'watchlist');
+    return '<div class="dv">Films</div>' + (madd.found.length ? madd.found.map((x, k) => { const m = mFind(x.movie), onWl = !!(m && wl && wl.films.includes(m.id));
+                const st = m ? (m.w ? (m.wu ? 'Played · unknown date' : 'Played') : onWl ? 'On your watchlist' : 'In your films') : '';
+                return `<div class="mres"><div class="mres-h"><b>${esc(x.movie.title)}</b><small>${x.movie.year || 'Year unknown'}${x.movie.runtime ? ' · ' + x.movie.runtime + ' min' : ''}${st ? ' · ' + st.toUpperCase() : ''}</small></div>
+                    <div class="mres-d"><div class="${onWl ? 'on' : ''}" data-ma="wl:${k}">+ Watchlist</div><div class="${m && m.w && !m.wu ? 'on' : ''}" data-ma="now:${k}">Played today</div><div class="${m && m.w && m.wu ? 'on' : ''}" data-ma="unk:${k}">Played · unknown</div></div></div>`; }).join('')
+                : `<div class="note">${esc(madd.msg || 'Type a title and search. Then put each film on your watchlist, or mark it played today or on an unknown date.')}</div>`); }
 function drawMovieAdd() {
     const t = madd.tab; let body = '', ok = false, label = 'Add';
     if (t === 'trakt') {      // each film found: on the watchlist, played today, or played on an unknown date
         const wl = DB.mgroups.find(g => g.tl === 'watchlist');
         body = T.ok() ? `<div class="dv">Search Trakt</div><input class="fld" id="mts" placeholder="Film title..." value="${esc(madd.term)}" autocomplete="off">
-            <div class="dv">Films</div>${madd.found.length ? madd.found.map((x, k) => { const m = mFind(x.movie), onWl = !!(m && wl && wl.films.includes(m.id));
-                const st = m ? (m.w ? (m.wu ? 'Played · unknown date' : 'Played') : onWl ? 'On your watchlist' : 'In your films') : '';
-                return `<div class="mres"><div class="mres-h"><b>${esc(x.movie.title)}</b><small>${x.movie.year || 'Year unknown'}${x.movie.runtime ? ' · ' + x.movie.runtime + ' min' : ''}${st ? ' · ' + st.toUpperCase() : ''}</small></div>
-                    <div class="mres-d"><div class="${onWl ? 'on' : ''}" data-ma="wl:${k}">+ Watchlist</div><div class="${m && m.w && !m.wu ? 'on' : ''}" data-ma="now:${k}">Played today</div><div class="${m && m.w && m.wu ? 'on' : ''}" data-ma="unk:${k}">Played · unknown</div></div></div>`; }).join('')
-                : `<div class="note">${esc(madd.msg || 'Type a title and search. Then put each film on your watchlist, or mark it played today or on an unknown date.')}</div>`}`
+            <div id="mresl">${maddResults()}</div>`
             : `<div class="note" style="margin-top:14px">To look films up on Trakt, add your Trakt Client ID in <b>Settings</b>.</div>`; }
     else if (t === 'franchise' || t === 'playlist') { ok = !!madd.name.trim(); label = 'Create';
         body = `<div class="dv">${t === 'franchise' ? 'Franchise name' : 'Playlist name'}</div><input class="fld" id="mgn0" placeholder="${t === 'franchise' ? 'Star Trek, Alien, ...' : 'Halloween marathon, ...'}" value="${esc(madd.name)}">
@@ -2742,7 +2752,10 @@ function deckFor(G) { const D = { dh: [], den: 0, msg: '', go: 0, filling: 0,
         empty: G ? 'Add some films from Trakt to this playlist first. Suggestions come from its films.' : 'Add a few films first. Suggestions come from the films in your app.' };
     return D; }
 // the deck's body: the card, the line on Trakt's limit, and the buttons
-const deckHtml = () => `<div class="dsc-deck" id="ddeck"></div><div class="dsc-rl" id="drl">${esc(T.rateText())}</div><div class="dsc-bar"><button class="no" data-dx="pass" aria-label="Pass">✕</button><button class="un" data-dx="undo" aria-label="Undo">↺</button><button class="up" data-dx="seen" aria-label="Seen it">↑</button><button class="yes" data-dx="add" aria-label="Add">✓</button></div>`;
+// the deck's four: pass, undo, played (date unknown), add. Drawn with round ends and corners.
+const DI = { no: '<svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg>', un: '<svg viewBox="0 0 24 24"><path d="M9 6L5 10l4 4"/><path d="M5 10h9.5a4.5 4.5 0 0 1 0 9H11"/></svg>',
+    up: '<svg viewBox="0 0 24 24"><path class="f" d="M8.5 6.8v10.4a1 1 0 0 0 1.5.9l8.3-5.2a1 1 0 0 0 0-1.7L10 6a1 1 0 0 0-1.5.8z"/></svg>', yes: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' };
+const deckHtml = () => `<div class="dsc-deck" id="ddeck"></div><div class="dsc-bar"><button class="no" data-dx="pass" aria-label="Pass">${DI.no}</button><button class="un" data-dx="undo" aria-label="Undo the last one">${DI.un}</button><button class="up" data-dx="seen" aria-label="Played, date unknown">${DI.up}</button><button class="yes" data-dx="add" aria-label="Add">${DI.yes}</button></div>`;
 setInterval(() => { const el = $('drl'); if (el) el.textContent = T.rateText(); }, 1000);
 function deckClick(d) { if (d.dx === 'undo') discUndo(); else if (d.dx === 'more') discStart(true); else discGo(d.dx); }      // Find more: a fresh stream
 function dRej() { const r = DB.settings.mrej || (DB.settings.mrej = {}), now = Date.now(); for (const k in r) if (now - r[k] > DREJ) delete r[k]; return r; }
@@ -2885,7 +2898,8 @@ async function discEnrich() { const D = DK; if (!D) return; const c = D.c(); if 
             c.sp = sp; c.list.concat(c.pool).forEach(z => discWhy(z, sp)); save(); if (live()) discPatch(); continue; }
         await dPeople(x, c.sp); save(); if (live() && discCur() === x) discPatch(); } }
     finally { D.den = 0; } }
-function discPatch() { const x = discCur(), el = $('ddeck') && $('ddeck').querySelector('.card .info'); if (x && el) el.innerHTML = discInfo(x); }
+function discPatch() { const x = discCur(), el = $('ddeck') && $('ddeck').querySelector('.card .info'); if (x && el) { el.innerHTML = discInfo(x); discFit(el); } }
+function discFit(el) { const d = el && el.querySelector('.desc'); if (!d) return; d.style.setProperty('--dl', 99); const lh = parseFloat(getComputedStyle(d).lineHeight) || 18; d.style.setProperty('--dl', Math.max(1, Math.floor(d.clientHeight / lh))); }
 // your films' TMDB ids from your Trakt watched, watchlist and collection (a few calls in all), once a day when some lack one
 let tmFillAt = 0;
 async function mTmdbFill() { if (!TM.ok() || !T.on() || Date.now() - tmFillAt < 864e5 || !DB.movies.some(m => !m.tmdb)) return; tmFillAt = Date.now();
@@ -2907,8 +2921,7 @@ async function mSearch(term) { if (TM.ok()) try { const r = await TM.get('/searc
     return (await T.req('/search/movie?extended=full&limit=20&query=' + encodeURIComponent(term))) || []; }
 const mFind = mv => DB.movies.find(m => (mv.ids.trakt && m.trakt === mv.ids.trakt) || (mv.ids.tmdb && m.tmdb === mv.ids.tmdb));
 const discInfo = x => `<div class="tt">${esc(x.title)}</div><div class="why">${x.why.map(w => `<span>${esc(w)}</span>`).join('')}</div>
-    <div class="facts"><span>${x.year || 'TBA'}</span>${x.runtime ? `<span>${dHm(x.runtime)}</span>` : ''}${x.rating ? `<span class="r">★ ${x.rating.toFixed(1)}</span>` : ''}</div>
-    ${x.genres.length ? `<div><div class="lab">Genres</div><div class="row">${x.genres.map(g => `<b>${esc(g)}</b>`).join('')}</div></div>` : ''}
+    <div class="facts"><span>${x.year || 'TBA'}</span>${x.rating ? `<span class="r">★ ${x.rating.toFixed(1)}</span>` : ''}${x.runtime ? `<span>${dHm(x.runtime)}</span>` : ''}${x.genres.slice(0, 2).map(g => `<span class="g">${esc(g)}</span>`).join('')}</div>
     ${!x.cast || x.cast.length ? `<div><div class="lab">Starring</div><div class="row"><i>${x.cast ? x.cast.map(esc).join(' · ') : '…'}</i></div></div>` : ''}
     ${x.overview ? `<div class="desc">${esc(x.overview)}</div>` : ''}`;
 function discDraw(anim) { const deck = $('ddeck'); if (!deck) return; const L = discList(), wait = !L.length && DK.filling;
@@ -2916,7 +2929,7 @@ function discDraw(anim) { const deck = $('ddeck'); if (!deck) return; const L = 
     const cur = discCur();
     if (wait) { deck.innerHTML = `<div class="done"><div><b>Finding films</b><span>Looking on Trakt for films like ${esc(DK.like)}…</span></div></div>`; return; }
     if (!L.length) { deck.innerHTML = `<div class="done"><div><b>${DK.msg ? 'No suggestions' : "That's all for now"}</b><span>${esc(DK.msg || 'Trakt has no more films like ' + DK.like + ' right now. Passed films come back after 30 days.')}</span><div class="btn" data-dx="more">Find more</div></div></div>`; return; }
-    deck.innerHTML = discCard(cur); const c = deck.firstElementChild; if (anim) c.classList.add('in'); discHook(c); discEnrich(); }
+    deck.innerHTML = discCard(cur); const c = deck.firstElementChild; if (anim) c.classList.add('in'); discFit(c.querySelector('.info')); discHook(c); discEnrich(); }
 function discGo(how) { if (!DK || DK.go) return; const x = discCur(), c = $('ddeck') && $('ddeck').querySelector('.card'); if (!x || !c) return; DK.go = 1; const D = DK;
     c.querySelector('.stamp.' + (how === 'add' ? 'y' : how === 'pass' ? 'n' : 's')).style.opacity = 1;
     c.classList.remove('in', 'home'); c.classList.add('fly');      // straight off: right, left, or up; the next waits till it's gone
@@ -2949,11 +2962,12 @@ function discHook(c) { let x0 = 0, y0 = 0, dx = 0, dy = 0, on = false, ax = '';
     c.onpointerup = up; c.onpointercancel = up; }
 addEventListener('keydown', e => { if (!DK || !DK.live()) return;
     const k = { ArrowRight: 'add', ArrowLeft: 'pass', ArrowUp: 'seen' }[e.key]; if (k) { e.preventDefault(); e.stopImmediatePropagation(); discGo(k); } }, true);      // first, so the arrows don't also switch the page's tabs
-async function maddSearch() { const term = madd.term.trim(); if (!term) { madd.found = []; madd.pick.clear(); return drawMovieAdd(); }
+const maddRes = () => { const c = $('mresl'); if (c) c.innerHTML = maddResults(); else drawMovieAdd(); };
+async function maddSearch() { const term = madd.term.trim(); if (!term) { madd.found = []; madd.pick.clear(); madd.msg = ''; return maddRes(); }
     try { const r = await mSearch(term); if (!win.classList.contains('on') || madd.tab !== 'trakt' || madd.term.trim() !== term) return;
         madd.found = r || []; madd.pick.clear(); madd.msg = madd.found.length ? '' : 'Nothing found for that.'; }
     catch (e) { madd.msg = e.message; }
-    const s = $('mts'), p = s ? s.selectionStart : 0, f = document.activeElement === s; drawMovieAdd(); if (f) { const x = $('mts'); x.focus(); x.setSelectionRange(p, p); } }
+    maddRes(); }
 async function maddClick(ev) {
     const el = ev.target.closest('[data-tab],[data-x],[data-mpick],[data-ma],[data-col],[data-mi],[data-dx]'); if (!el) return; const d = el.dataset;
     if (d.dx) return deckClick(d);
@@ -2961,7 +2975,7 @@ async function maddClick(ev) {
         if (how === 'wl') { mWatchlist(m); }
         else if (m.w) toast('Already played. Open the film to unwatch it first.');
         else { mWatch(m, true, how === 'unk'); }
-        save(); const b = win.querySelector('.body'), sc = b ? b.scrollTop : 0; drawMovieAdd(); const nb = win.querySelector('.body'); if (nb) nb.scrollTop = sc; return; }
+        save(); maddRes(); return; }      // just the results: the field and the scroll stay
     if (d.tab) { madd.tab = d.tab; madd.msg = ''; if (d.tab === 'discover') { DK = deckFor(null); discStart(); } return drawMovieAdd(); }
     if (d.x === 'cancel') { closeWin(); return render(); }
     if (d.mpick !== undefined) { const k = +d.mpick; madd.pick.has(k) ? madd.pick.delete(k) : madd.pick.add(k); return drawMovieAdd(); }
@@ -3703,7 +3717,7 @@ async function ldTake(how, i) { const x = ldCur(); if (!x || LD.busy !== null &&
     if (how === 'wl' || !mOut(m)) { if (m.w) mWatch(m, false); mWatchlist(m); toast(how === 'wl' ? `${m.t} on your Watchlist${m.w ? '' : ''}` : 'Not out yet, so onto your Watchlist', 1500); }
     else { mWatch(m, true, how === 'unk'); offWl(m); toast(how === 'unk' ? `${m.t} played, date unknown` : `${m.t} played today`, 1400); }
     save(); ldList(); }
-const ldBody = () => `<div class="ldr">${LDR.map(r => `<div data-lx="r:${r[0]}" class="${r === ldR() ? 'on' : ''}">${r[0]}</div>`).join('')}</div><div class="dsc-deck" id="ldeck"></div><div class="dsc-rl">${TM.ok() ? 'Lists from TMDB' : 'Lists from Trakt · ' + esc(T.rateText())} · gold: films you've played</div><div class="dsc-bar"><button class="no" data-lx="pass" aria-label="Pass">✕</button><button class="un" data-lx="undo" aria-label="Undo">↺</button><button class="up ldl" data-lx="peek" aria-label="See the list">LIST</button><button class="yes" data-lx="add" aria-label="Add as playlist">✓</button></div>`;
+const ldBody = () => `<div class="ldr">${LDR.map(r => `<div data-lx="r:${r[0]}" class="${r === ldR() ? 'on' : ''}">${r[0]}</div>`).join('')}</div><div class="dsc-deck" id="ldeck"></div><div class="dsc-rl">${TM.ok() ? 'Lists from TMDB' : 'Lists from Trakt'} · gold: films you've played</div><div class="dsc-bar"><button class="no" data-lx="pass" aria-label="Pass">✕</button><button class="un" data-lx="undo" aria-label="Undo">↺</button><button class="up ldl" data-lx="peek" aria-label="See the list">LIST</button><button class="yes" data-lx="add" aria-label="Add as playlist">✓</button></div>`;
 function ldClick(ev) { const b = ev.target.closest('[data-lx]'); if (!b || b.disabled) return; const x = b.dataset.lx;
     if (x === 'back') { if (LD && LD.peek) return ldPeek(false); LD = null; closeWin(); return render(); }
     if (x === 'unpeek') return ldPeek(false);
