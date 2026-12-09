@@ -437,8 +437,8 @@
     .dsc-deck .pos { position: relative; height: 100%; aspect-ratio: 2/3; max-width: 72%; border-radius: 8px; overflow: hidden; background: linear-gradient(160deg, #3a3a3a, #1e1e1e); box-shadow: 0 14px 28px rgba(0,0,0,.6), 0 4px 8px rgba(0,0,0,.45); outline: 1px solid rgba(255,255,255,.08); }
     .dsc-deck .pos .ph { position: absolute; inset: 0; display: grid; place-items: center; padding: 12px; text-align: center; font: 700 15px Georgia, serif; color: rgba(255,255,255,.75); }
     .dsc-deck .pos img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
-    .dsc-deck .stamp { position: absolute; top: 30px; z-index: 2; padding: 4px 12px; border: 4px solid; border-radius: 10px; font: 900 30px Arial, sans-serif; letter-spacing: 2px; opacity: 0; pointer-events: none; background: rgba(0,0,0,.35); }
-    .dsc-deck .stamp.y { left: 8px; color: var(--done); transform: rotate(-14deg); } .dsc-deck .stamp.n { right: 8px; color: #C85A5A; transform: rotate(14deg); }
+    .dsc-deck .stamp { position: absolute; top: 30px; z-index: 2; padding: 4px 12px; border: 4px solid; border-radius: 10px; font: 900 30px Arial, sans-serif; letter-spacing: 2px; opacity: 0; pointer-events: none; background: #fff; }
+    .dsc-deck .stamp.y { top: 50%; left: 8px; color: var(--done); transform: translateY(-50%) rotate(-14deg); } .dsc-deck .stamp.n { top: 50%; right: 8px; color: #C85A5A; transform: translateY(-50%) rotate(14deg); }
     .dsc-deck .stamp.s { top: auto; bottom: 28px; left: 50%; color: var(--gold); transform: translateX(-50%); }
     .dsc-deck .info { position: relative; z-index: 1; flex: none; height: min(250px, 46%); margin-top: -14px; background: #2e2e2e; border: 4px solid #464646; border-radius: 26px; display: flex; flex-direction: column; gap: 7px; padding: 12px 14px; min-height: 0; overflow: hidden; box-sizing: border-box; }      /* solid, a little over the poster; always the same height */
     .dsc-deck .tt { flex: none; font: 800 22px/1.1 var(--font-family, sans-serif); text-wrap: balance; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
@@ -494,6 +494,11 @@
     .dsc-bar .un { width: 44px; height: 44px; font-size: 19px; background: var(--bg-3); color: rgba(255,255,255,.7); }
     .dsc-bar button:disabled { opacity: .35; }
     .dsc-bar .ldl { font: 900 13px Arial, sans-serif; color: #000; }
+    .dsc-bar.dsc-coins { gap: 12px; }
+    .dsc-bar.dsc-coins button { width: 72px; height: 72px; border: 0; background: none; box-shadow: none; filter: drop-shadow(0 4px 0 rgba(0,0,0,.35)); }
+    .dsc-bar.dsc-coins button svg { width: 100%; height: 100%; stroke: none; } .dsc-bar.dsc-coins text { font-family: Arial, Helvetica, sans-serif; }
+    .dsc-bar.dsc-coins .ic path { fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; } .dsc-bar.dsc-coins .ic path.f { fill: #fff; stroke-width: 1.2; }
+    .dsc-bar.dsc-coins button:active { transform: translateY(2px); box-shadow: none; filter: drop-shadow(0 2px 0 rgba(0,0,0,.35)); }
     .ldr { flex: none; display: flex; gap: 5px; width: 100%; max-width: 480px; margin: 6px auto 0; }
     .ldr div { flex: 1; text-align: center; padding: 7px 2px; border-radius: 14px; border: 3px solid #000; background: #fff; color: #000; font: 800 11px Arial, sans-serif; cursor: pointer; white-space: nowrap; } .ldr div.on { background: var(--done); color: #fff; }
     .ldlist { overflow: auto; min-height: 0; flex: 1; width: 100%; max-width: 560px; margin: 0 auto; } .ldlist .lr { display: flex; align-items: center; gap: 10px; padding: 9px 4px; border-top: 1px solid rgba(255,255,255,.07); font-size: 14px; }
@@ -2782,7 +2787,12 @@ function deckFor(G) { const D = { dh: [], den: 0, msg: '', go: 0, filling: 0,
 // the deck's four: pass, undo, played (date unknown), add. Drawn with round ends and corners.
 const DI = { no: '<svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg>', un: '<svg viewBox="0 0 24 24"><path d="M9 6L5 10l4 4"/><path d="M5 10h9.5a4.5 4.5 0 0 1 0 9H11"/></svg>',
     up: '<svg viewBox="0 0 24 24"><path class="f" d="M8.5 6.8v10.4a1 1 0 0 0 1.5.9l8.3-5.2a1 1 0 0 0 0-1.7L10 6a1 1 0 0 0-1.5.8z"/></svg>', yes: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' };
-const deckHtml = () => `<div class="dsc-deck" id="ddeck"></div><div class="dsc-bar"><button class="no" data-dx="pass" aria-label="Pass">${DI.no}</button><button class="un" data-dx="undo" aria-label="Undo the last one">${DI.un}</button><button class="up" data-dx="seen" aria-label="Played, date unknown">${DI.up}</button><button class="yes" data-dx="add" aria-label="Add">${DI.yes}</button></div>`;
+// each button a coin, all one size: the word round the top of the outer ring, the symbol in the middle on its colour
+const dCoin = (x, word, icon, bg, lab) => { const fs = 12.5, Rt = 37.5 - fs * .36, id = 'dkc-' + x;
+    return `<button data-dx="${x}" aria-label="${lab}"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="47" fill="#1c1c1c" stroke="#000" stroke-width="5"/><circle cx="50" cy="50" r="29" fill="${bg}" stroke="#000" stroke-width="3"/>`
+        + `<path id="${id}" d="M ${50 - Rt} 50 A ${Rt} ${Rt} 0 0 1 ${50 + Rt} 50" fill="none"/><text font-size="${fs}" font-weight="800" letter-spacing="1.2" fill="#fff"><textPath href="#${id}" startOffset="50%" text-anchor="middle">${word}</textPath></text>`
+        + `<g class="ic" transform="translate(50 50) scale(1.75) translate(-12 -12)">${icon.replace(/^<svg[^>]*>|<\/svg>$/g, '')}</g></svg></button>`; };
+const deckHtml = () => `<div class="dsc-deck" id="ddeck"></div><div class="dsc-bar dsc-coins">${dCoin('pass', 'PASS', DI.no, '#C85A5A', 'Pass')}${dCoin('undo', 'UNDO', DI.un, '#4a4a4a', 'Undo the last one')}${dCoin('seen', 'PLAYED', DI.up, 'var(--gold)', 'Played, date unknown')}${dCoin('add', 'ADD', DI.yes, 'var(--done)', 'Add')}</div>`;
 setInterval(() => { const el = $('drl'); if (el) el.textContent = T.rateText(); }, 1000);
 function deckClick(d) { if (d.dx === 'undo') discUndo(); else if (d.dx === 'more') discStart(true); else discGo(d.dx); }      // Find more: a fresh stream
 function dRej() { const r = DB.settings.mrej || (DB.settings.mrej = {}), now = Date.now(); for (const k in r) if (now - r[k] > DREJ) delete r[k]; return r; }
