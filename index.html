@@ -3296,10 +3296,10 @@ function tsData(film) {
         S.seasons.forEach(s => s.eps.forEach(e => { if (!e.w) return; const r = epLen(S, e) || 0; n++; min += r; g.forEach(x => add(G, x, 1));
             const a = e.a ? Date.parse(e.a) : NaN, y = isNaN(a) ? S.year : new Date(a).getFullYear(); if (y) add(D, Math.floor(y / 10) * 10, 1);
             const t = e.wa ? Date.parse(e.wa) : NaN; if (!isNaN(t)) day(t, r); })); });
-    let dec = [...D].sort((a, b) => b[0] - a[0]).map(([k, v]) => [k + 's', v]); if (dec.length > 8) dec = [...dec.slice(0, 7), ['Older', dec.slice(7).reduce((a, x) => a + x[1], 0)]];
+    const dec = [...D].sort((a, b) => b[0] - a[0]).map(([k, v]) => [k + 's', v]);
     // three shades of gold: the busiest third of days brightest
     const c = [...days.values()].map(x => x.n).sort((a, b) => a - b), t1 = c[Math.floor(c.length * .34)] || 1; let t2 = c[Math.floor(c.length * .67)] || t1; if (t2 <= t1) t2 = t1 + 1;
-    return { n, min, days, genres: [...G].sort((a, b) => b[1] - a[1]).slice(0, 8), dec, lv: k => !k ? 0 : k <= t1 ? 1 : k <= t2 ? 2 : 3 }; }
+    return { n, min, days, genres: [...G].sort((a, b) => b[1] - a[1]).slice(0, 30), dec, lv: k => !k ? 0 : k <= t1 ? 1 : k <= t2 ? 2 : 3 }; }
 function tsYear(T, Y) {
     const L = [...T.days.values()].filter(x => x.d.getFullYear() === Y).sort((a, b) => a.d - b.d), mon = TSMON.map(() => 0); let run = 0, best = 0, prev = null;
     L.forEach(x => { mon[x.d.getMonth()] += x.n; run = prev && Math.round((x.d - prev) / 864e5) === 1 ? run + 1 : 1; best = Math.max(best, run); prev = x.d; });
@@ -3332,7 +3332,7 @@ function tsPage(film) {
         <div class="ts-c" style="flex:none"><div class="ts-hd"><div class="ts-lab">${Y}</div><div class="ts-lab">${YS.best}-day best streak</div></div>${tsGrid(T, Y)}
             <div class="ts-yrs">${yrs.map(y => `<div data-tsy="${y}" class="${y === Y ? 'on' : ''}">${yrs.length > 8 ? "'" + String(y).slice(2) : y}</div>`).join('')}</div></div>
         <div class="ts-row ts-4">${tile(tsN(YS.n), unit, 1)}${tile(tsN(YS.min / 60), 'Hours')}${tile(tsN(YS.days), 'Days')}${tile(YS.top, 'Top month')}</div></div>`; }
-// fit the screen: long names and numbers shrink, and genre and decade rows come off the bottom until the rest fits (three always stay)
+// fit the screen: long names and numbers shrink; every genre and decade is drawn, and rows come off the bottom until the rest fits (three always stay)
 function tsFit() {
     document.querySelectorAll('.ts .tsfit').forEach(el => { let fs = parseFloat(getComputedStyle(el).fontSize); const lo = el.closest('.ts-cb') ? 9 : 11;
         while (el.scrollWidth > el.clientWidth + 1 && fs > lo) el.style.fontSize = --fs + 'px'; });
