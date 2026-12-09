@@ -537,6 +537,27 @@
     .st-row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; font-size: 14px; color: #fff; border-top: 1px solid rgba(255,255,255,.08); }
     .st-h + .st-row { border-top: 0; }
     /* stats */
+    /* the stats screen: one for Movies, one for Television, the same layout, fitted to the screen so it never scrolls */
+    .ts { height: calc(100dvh - env(safe-area-inset-top) - 99px - env(safe-area-inset-bottom) - 8px); display: flex; flex-direction: column; gap: 6px; padding-top: 4px; text-transform: uppercase; }
+    .ts, .ts * { font-family: Arial, Helvetica, sans-serif; }
+    .ts-row { display: grid; gap: 6px; flex: none; } .ts-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .ts-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .ts-t { min-width: 0; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 8px 4px; background: var(--bg-3); border: 3px solid rgba(255,255,255,.16); border-radius: 20px; }
+    .ts-t b { max-width: 100%; overflow: hidden; white-space: nowrap; font: 800 24px/1.1 Arial, sans-serif; color: #fff; }
+    .ts-t span { margin-top: 2px; white-space: nowrap; font: 700 10px Arial, sans-serif; letter-spacing: .8px; color: rgba(255,255,255,.55); }
+    .ts-t.g b { color: #f0cf6e; }
+    .ts-4 .ts-t { padding: 7px 4px; border-radius: 16px; } .ts-4 .ts-t b { font-size: 18px; } .ts-4 .ts-t span { font-size: 9px; letter-spacing: .2px; }
+    .ts-c { min-height: 0; padding: 10px 12px; background: var(--bg-3); border: 3px solid rgba(255,255,255,.16); border-radius: 22px; }
+    .ts-taste { flex: 1; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 14px; }
+    .ts-col { min-width: 0; display: flex; flex-direction: column; justify-content: space-evenly; }
+    .ts-lab { font: 700 10px Arial, sans-serif; letter-spacing: .8px; color: rgba(255,255,255,.55); }
+    .ts-cb { display: flex; flex-direction: column; gap: 4px; } .ts-cb div { display: flex; justify-content: space-between; gap: 6px; font-size: 13px; color: #fff; }
+    .ts-cb span { white-space: nowrap; overflow: hidden; } .ts-cb em { font: 800 12px Arial, sans-serif; font-style: normal; white-space: nowrap; color: rgba(255,255,255,.55); }
+    .ts-cb i { display: block; height: 8px; border-radius: 4px; }
+    .ts-note { font-size: 11px; line-height: 1.4; color: rgba(255,255,255,.55); }
+    .ts-hd { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; }
+    .ts-yrs { display: flex; gap: 5px; margin-top: 9px; }
+    .ts-yrs div { flex: 1; min-width: 0; height: 28px; display: flex; align-items: center; justify-content: center; border: 3px solid #000; border-radius: 10px; background: #fff; color: #000; font: 800 11px Arial, sans-serif; cursor: pointer; }
+    .ts-yrs div.on { background: var(--done); color: #fff; }
     .sx { padding-bottom: 24px; }
     .sxrow { padding: 0; } .sxrow .gt-top { border-bottom: 0; } .sxrow .gt-tab { height: 34px; padding: 0 1px; font-size: min(.62rem, 2.4vw); } .sxrow .gt-tab::before { inset: 3px 2px; }
     .sx-heat { display: grid; grid-template-rows: repeat(7, 1fr); grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px; padding-top: 6px; }
@@ -1572,10 +1593,10 @@ const fanartOf = S => { const pk = S.pick && S.pick.f; if (pk) return pk === 'no
 const fanartAuto = S => (S.tvm && S.tvm.art) || (S.trakt && !S.fax ? `https://media.trakt.tv/shows/${S.trakt}/thumb/fanart.webp` : '');
 // TVmaze (free, no key): the show's run of years (its status says if it's still going), and fanart when Trakt has none
 async function tvmazeInfo(S) {
-    if (S.tvm && 'st' in S.tvm && Date.now() - S.tvm.at < 30 * 86400e3) return;
+    if (S.tvm && 'st' in S.tvm && 'g' in S.tvm && Date.now() - S.tvm.at < 30 * 86400e3) return;
     try { const sh = await (await fetch('https://api.tvmaze.com/singlesearch/shows?q=' + encodeURIComponent(S.name))).json();
         const y0 = (sh.premiered || '').slice(0, 4), y1 = (sh.ended || '').slice(0, 4), on = ['Running', 'To Be Determined', 'In Development'].includes(sh.status);
-        const ok = y0 && (!S.year || Math.abs(+y0 - S.year) <= 1), tvm = { at: Date.now(), id: ok ? sh.id : null, st: ok ? sh.status || '' : '' };
+        const ok = y0 && (!S.year || Math.abs(+y0 - S.year) <= 1), tvm = { at: Date.now(), id: ok ? sh.id : null, st: ok ? sh.status || '' : '', g: ok ? sh.genres || [] : [] };
         if (ok) { tvm.rt = sh.averageRuntime || sh.runtime || 0; tvm.years = y0 + (on ? '–PRESENT' : y1 && y1 !== y0 ? '–' + y1 : '');
             const im = await (await fetch('https://api.tvmaze.com/shows/' + sh.id + '/images')).json(), bgs = (im || []).filter(x => x.type === 'background'), bg = bgs.find(x => x.main) || bgs[0];
             if (bg) tvm.art = (bg.resolutions.medium || bg.resolutions.original).url; }
@@ -1762,28 +1783,26 @@ function renderMain() {
                 const one = l => L.view === 'simple' ? simpleCards(l) : L.view === 'rings' ? `<div class="ringgrid">${l.map(tile).join('')}</div>` : `<div class="${L.view === 'compact' ? 'compact' : ''}">${l.map(card).join('')}</div>`;
                 return parts.map((l, i) => (i ? '<div class="dv donedv">Completed</div>' : '') + one(l)).join(''); })();
     } else if (tab === 'soon') body = upcomingPage();
-    else if (tab === 'stats') body = statsPage(DB.settings.stab || 'over');
+    else if (tab === 'stats') body = tsPage(false);
     else if (tab === 'data') body = dataPage();
     else body = settingsPage();
-    if (film && tab !== 'data' && tab !== 'settings') body = tab === 'main' ? moviesPage() : tab === 'soon' ? moviesSoon() : moviesStats();
+    if (film && tab !== 'data' && tab !== 'settings') body = tab === 'main' ? moviesPage() : tab === 'soon' ? moviesSoon() : tsPage(true);
     // top row: Movies, Television, and Data and Settings (shared by both); the second row only for Movies and Television
     const shared = tab === 'data' || tab === 'settings', topAct = shared ? tab : film ? 'movies' : 'tv';
     const kindRow = `<div class="gt-top kind-row">${[['movies', 'Movies', 'var(--color-7)', 'kind'], ['tv', 'Television', 'var(--color-11)', 'kind'], ['data', 'Data', 'var(--color-2)', 'tab'], ['settings', 'Settings', 'var(--color-5)', 'tab']].map(([id, label, color, at]) => `<div class="gt-tab ${id === topAct ? 'active' : ''}" data-${at}="${id}" style="--tab-color:${color}"><span>${label}</span></div>`).join('')}</div>`;
-    const third = tab === 'main' || tab === 'stats';      // a third row of header under the tabs
+    const third = tab === 'main';      // a third row of header under the tabs
     const rows = shared ? 1 : third ? 3 : 2;
     const srt = SORTS.find(x => x[0] === L.sort) || SORTS[0];      // the sort's way round, as Stack Tracker shows it: ▲ or ▼
     const dirMark = srt[3] ? `<i class="dir"><svg viewBox="0 0 40 40"><polygon points="${L.desc ? '10.4,11 29.6,11 20,27.6' : '10.4,29 29.6,29 20,12.4'}" fill="var(--ink)" stroke="var(--ink)" stroke-width="5" stroke-linejoin="round"/></svg></i>` : '';
     app.innerHTML = `<div class="fix-top${big && tab === 'main' ? ' away' : ''}">${kindRow}${shared ? '' : topTabs(tab, [['main', 'Main', 'var(--color-1)'], ['soon', 'Upcoming', 'var(--color-6)'], ['stats', 'Stats', 'var(--color-3)']])}
-        ${film && tab === 'stats' ? `<div class="gt-row2 sxrow"><div class="gt-top">${MSTABS.map(([id, label, color]) => `<div class="gt-tab ${id === (DB.settings.mstab || 'over') ? 'active' : ''}" data-mstab="${id}" style="--tab-color:${color}"><span>${label}</span></div>`).join('')}</div></div>` : ''}
         ${film && tab === 'main' ? `<div class="gt-row2 sxrow"><div class="gt-top">${MSECS.map(([id, label, color]) => `<div class="gt-tab ${id === (DB.settings.msec || 'all') ? 'active' : ''}" data-msec="${id}" style="--tab-color:${color}"><span>${label}</span></div>`).join('')}</div></div>` : ''}
-        ${!film && tab === 'stats' ? `<div class="gt-row2 sxrow"><div class="gt-top">${STABS.map(([id, label, color]) => `<div class="gt-tab ${id === (DB.settings.stab || 'over') ? 'active' : ''}" data-stab="${id}" style="--tab-color:${color}"><span>${label}</span></div>`).join('')}</div></div>` : ''}
         ${!film && tab === 'main' ? `<div class="gt-row2"><div id="sort-card" class="${searching ? 'searching' : ''}" data-a="sortwin"><span id="sort-search" data-a="search">${ic('mag', 12)}</span><input id="sort-q" value="${esc(q)}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Search series"><span id="sort-close" data-a="unsearch">${ic('x', 12)}</span>
             <span class="sk">Filter:</span><span class="sv">${SHORT[L.filter] || 'All'}</span><span class="sk">• Sort:</span><span class="sv">${dirMark}${SHORT[srt[0]]}</span><span class="sk">• View:</span><span class="sv">${esc((VIEWS.find(x => x[0] === L.view) || VIEWS[0])[1])}</span></div></div>` : ''}</div>
-        <div class="page" style="padding-top:calc(env(safe-area-inset-top) + ${[54, 99, 131][rows - 1]}px)">${body}</div>
+        <div class="page" style="${tab === 'stats' ? 'padding-bottom:0;' : ''}padding-top:calc(env(safe-area-inset-top) + ${[54, 99, 131][rows - 1]}px)">${body}</div>
         ${tab === 'main' ? '<div class="fix-foot' + (big && screen.name === 'main' ? ' away' : '') + '"><div class="gt-foot">' + (film && (DB.settings.msec || 'all') === 'lists' ? '<div class="gt-add" data-a="pldisc">Discover New Playlists</div>' : '<div class="gt-add" data-a="add">+ Add New</div>') + '</div></div>' : ''}`;
     const qi = $('sort-q'); if (qi) { qi.oninput = () => { clearTimeout(qi.t); qi.t = setTimeout(() => { q = qi.value; const p = qi.selectionStart; renderMain(); const n = $('sort-q'); n.focus(); n.setSelectionRange(p, p); }, 200); };
         qi.onkeydown = e => { if (e.key === 'Enter') qi.blur(); }; }
-    if (tab === 'settings') wireSettings(); if (tab === 'data') wireData();
+    if (tab === 'settings') wireSettings(); if (tab === 'data') wireData(); if (tab === 'stats') tsFit();
     if (film) { const ms = $('mpslot'); if (ms) mountMPage(ms); mFill(); }
     const slot = $('fieldslot'); if (slot) mountField(slot, libList(), pageW() - 8);
     drawZoom(big && DB.shows.find(x => x.id === big)); drawNextBox(false);
@@ -3034,7 +3053,7 @@ async function mImport(what) {
 // ===== TAPS =====
 document.addEventListener('click', ev => {
     if (ev.target.closest('#win')) return;
-    const el = ev.target.closest('#sort-search,#sort-close') || ev.target.closest('[data-a],[data-kind],[data-msec],[data-mstab],[data-mo],[data-tab],[data-stab],[data-open],[data-mv],[data-season],[data-ep],[data-sall],[data-smv],[data-sdel],[data-emv],[data-edel],[data-eadd],.sz,.ep[data-s]'); if (!el) return;
+    const el = ev.target.closest('#sort-search,#sort-close') || ev.target.closest('[data-a],[data-kind],[data-msec],[data-mstab],[data-mo],[data-tab],[data-stab],[data-tsy],[data-open],[data-mv],[data-season],[data-ep],[data-sall],[data-smv],[data-sdel],[data-emv],[data-edel],[data-eadd],.sz,.ep[data-s]'); if (!el) return;
     const d = el.dataset, a = d.a, S = DB.shows.find(x => x.id === (screen.name === 'series' ? screen.id : big));
     if (!(d.sdel !== undefined || d.edel !== undefined || a === 'del')) sure = null;
     // main window
@@ -3042,6 +3061,7 @@ document.addEventListener('click', ev => {
     if (d.msec) { DB.settings.msec = d.msec; save(); window.scrollTo(0, 0); return render(); }
     if (d.mstab) { DB.settings.mstab = d.mstab; save(); window.scrollTo(0, 0); return render(); }
     if (d.mo) return el.classList.contains('mcl') && el.closest('.mfield') ? mGrow(el, d.mo) : openMo(d.mo);
+    if (d.tsy) { TSY[DB.settings.kind === 'movies' ? 'm' : 't'] = +d.tsy; return render(); }
     if (d.stab) { DB.settings.stab = d.stab; save(); window.scrollTo(0, 0); return render(); }
     if (d.tab) { if (screen.name === 'main') { screen.tab = d.tab; acting = null; window.scrollTo(0, 0); } else { mode = d.tab; zoom = null; } return render(); }
     if (d.open) { if (acting) { acting = null; return render(); } if (screen.name === 'main' && LIB().view === 'clusters' && el.classList.contains('cl')) return growCluster(d.open); return go({ name: 'series', id: d.open }); }
@@ -3196,7 +3216,7 @@ async function fillRuntimes() {
     RT.busy = false; save(); rtLive();
 }
 let rtT = 0;
-const rtLive = () => { if (rtT) return; rtT = setTimeout(() => { rtT = 0; if (screen.name === 'main' && screen.tab === 'stats' && (DB.settings.stab || 'over') === 'time') { const y = scrollY; render(); scrollTo(0, y); } }, 800); };
+const rtLive = () => { if (rtT) return; rtT = setTimeout(() => { rtT = 0; if (screen.name === 'main' && screen.tab === 'stats' && DB.settings.kind !== 'movies' && !win.classList.contains('on')) render(); }, 800); };
 function fmtT(min, long) {
     min = Math.round(min); if (!min) return '0m'; const d = Math.floor(min / 1440), h = Math.floor(min % 1440 / 60), m = min % 60;
     return d ? d + 'd ' + h + 'h' + (long && m ? ' ' + m + 'm' : '') : h ? h + 'h' + (m ? ' ' + m + 'm' : '') : m + 'm';
@@ -3257,6 +3277,76 @@ function timeStats(E, dated, P, h) {
     if (fs.length) h += card('Coming up', row('Next 7 days', fmtT(sum(fs.filter(x => x.at < now + 7 * DAY)))) + row('Next 30 days', fmtT(sum(fs))));
     return h;
 }
+
+// ===== STATS: one screen each for Movies and Television, the same layout, fitted to the screen so it never scrolls:
+// three totals; top genres beside decades; a year as a grid of days (a block of squares a month) with cards to pick the year; that year's figures
+const TSY = {};      // the year each grid shows (Movies' and Television's apart; none: this year)
+const TSLV = ['#4a4a4a', '#7d5c12', '#b4830f', '#f2b31c'], TSMON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+// big numbers stay whole up to 9,999; past that they shorten (12.3k, 1.2m) so any library fits
+const tsN = n => { n = Math.round(n); return n < 1e4 ? n.toLocaleString() : n < 1e6 ? (n / 1e3).toFixed(n < 1e5 ? 1 : 0).replace(/\.0$/, '') + 'k' : (n / 1e6).toFixed(1).replace(/\.0$/, '') + 'm'; };
+function tsData(film) {
+    const days = new Map(), G = new Map(), D = new Map(), add = (m, k, v) => m.set(k, (m.get(k) || 0) + v); let n = 0, min = 0;
+    const day = (t, r) => { const d = new Date(t), k = d.getFullYear() * 1e4 + d.getMonth() * 100 + d.getDate(); let x = days.get(k);
+        if (!x) days.set(k, x = { d: new Date(d.getFullYear(), d.getMonth(), d.getDate()), n: 0, min: 0 }); x.n++; x.min += r; };
+    if (film) DB.movies.forEach(m => { if (!m.w) return; const p = Math.max(1, m.plays || 1), r = m.rt || 0; n += p; min += r * p;
+        (m.g || []).forEach(g => add(G, g, p)); if (m.y) add(D, Math.floor(m.y / 10) * 10, p);
+        const t = m.wa ? Date.parse(m.wa) : NaN; if (!isNaN(t)) day(t, r); });
+    else DB.shows.forEach(S => { const g = (S.tvm && S.tvm.g) || [];
+        S.seasons.forEach(s => s.eps.forEach(e => { if (!e.w) return; const r = epLen(S, e) || 0; n++; min += r; g.forEach(x => add(G, x, 1));
+            const a = e.a ? Date.parse(e.a) : NaN, y = isNaN(a) ? S.year : new Date(a).getFullYear(); if (y) add(D, Math.floor(y / 10) * 10, 1);
+            const t = e.wa ? Date.parse(e.wa) : NaN; if (!isNaN(t)) day(t, r); })); });
+    let dec = [...D].sort((a, b) => b[0] - a[0]).map(([k, v]) => [k + 's', v]); if (dec.length > 8) dec = [...dec.slice(0, 7), ['Older', dec.slice(7).reduce((a, x) => a + x[1], 0)]];
+    // three shades of gold: the busiest third of days brightest
+    const c = [...days.values()].map(x => x.n).sort((a, b) => a - b), t1 = c[Math.floor(c.length * .34)] || 1; let t2 = c[Math.floor(c.length * .67)] || t1; if (t2 <= t1) t2 = t1 + 1;
+    return { n, min, days, genres: [...G].sort((a, b) => b[1] - a[1]).slice(0, 8), dec, lv: k => !k ? 0 : k <= t1 ? 1 : k <= t2 ? 2 : 3 }; }
+function tsYear(T, Y) {
+    const L = [...T.days.values()].filter(x => x.d.getFullYear() === Y).sort((a, b) => a.d - b.d), mon = TSMON.map(() => 0); let run = 0, best = 0, prev = null;
+    L.forEach(x => { mon[x.d.getMonth()] += x.n; run = prev && Math.round((x.d - prev) / 864e5) === 1 ? run + 1 : 1; best = Math.max(best, run); prev = x.d; });
+    return { n: L.reduce((a, x) => a + x.n, 0), min: L.reduce((a, x) => a + x.min, 0), days: L.length, best, top: L.length ? TSMON[mon.indexOf(Math.max(...mon))] : '—' }; }
+// the year as squares: rows are Monday to Sunday, a block of columns a month (the week a month starts in splits in two); days still to come are outlines
+function tsGrid(T, Y) {
+    const now = new Date(), dow = d => (d.getDay() + 6) % 7, cells = []; let col = -1, gaps = 0, prevM = -1;
+    for (let d = new Date(Y, 0, 1); d.getFullYear() === Y; d = new Date(Y, d.getMonth(), d.getDate() + 1)) { const r = dow(d), m = d.getMonth(), i = cells.length;
+        if (m !== prevM && i) { gaps++; col++; } else if (r === 0 || !i) col++;
+        const x = T.days.get(Y * 1e4 + m * 100 + d.getDate()); cells.push({ r, col, gaps, m, lv: d > now ? -1 : T.lv(x ? x.n : 0) }); prevM = m; }
+    const GAP = .75, cw = 100 / (col + 1 + gaps * GAP), top = 5, labs = []; let s = '';
+    cells.forEach(c => { const X = (c.col + c.gaps * GAP) * cw, sw = c.lv < 0 ? cw * .17 : 0, o = cw * .08 + sw / 2, sz = cw * .84 - sw;
+        s += `<rect x="${X + o}" y="${top + c.r * cw + o}" width="${sz}" height="${sz}" rx="${cw * .18 - sw / 2}" style="${c.lv < 0 ? 'fill:none;stroke:rgba(255,255,255,.45);stroke-width:' + sw : 'fill:' + TSLV[c.lv]}"/>`;
+        const l = labs[c.m] || (labs[c.m] = [X, X]); l[0] = Math.min(l[0], X); l[1] = Math.max(l[1], X); });
+    labs.forEach((l, m) => s += `<text x="${(l[0] + l[1]) / 2 + cw / 2}" y="3.6" text-anchor="middle" font-size="3" font-weight="700" font-family="Arial" fill="rgba(255,255,255,.5)">${TSMON[m].toUpperCase()}</text>`);
+    ['M', 'T', 'W', 'T', 'F', 'S', 'S'].forEach((d, r) => s += `<text x="-2.1" y="${top + r * cw + cw / 2 + cw * .36}" text-anchor="middle" font-size="${cw * 1.02}" font-weight="800" font-family="Arial" fill="rgba(255,255,255,.5)">${d}</text>`);
+    return `<svg viewBox="0 0 100 ${top + 7 * cw}" style="width:100%;display:block;overflow:visible">${s}</svg>`; }
+function tsPage(film) {
+    if (film ? !DB.movies.length : !DB.shows.length) return `<div class="empty">${film ? 'NO FILMS YET' : 'NO SERIES YET'} — ADD SOME TO SEE STATS</div>`;
+    if (!film) fillRuntimes(); tsFill(film);
+    const T = tsData(film), cur = new Date().getFullYear(), ys = [...T.days.values()].map(x => x.d.getFullYear()), y0 = ys.length ? Math.min(...ys) : cur, yrs = [];
+    for (let y = y0; y <= cur; y++) yrs.push(y); const Y = yrs.includes(TSY[film ? 'm' : 't']) ? TSY[film ? 'm' : 't'] : cur, YS = tsYear(T, Y), unit = film ? 'Films' : 'Episodes';
+    const tile = (v, l, g) => `<div class="ts-t${g ? ' g' : ''}"><b class="tsfit">${v}</b><span>${l}</span></div>`;
+    const wait = film ? (TM.ok() ? 'Getting genres from TMDB…' : 'Add a TMDB key in Settings to see genres') : 'Getting genres from TVmaze…';
+    const rows = Math.max(T.genres.length, T.dec.length), col = (t, L, c, none) => { const mx = Math.max(1, ...L.map(x => x[1]));
+        return `<div class="ts-col"><div class="ts-lab">${t}</div>${L.length ? L.map(([g, v]) => `<div class="ts-cb"><div><span class="tsfit">${esc(g)}</span><em>${tsN(v)}</em></div><i style="width:${Math.max(3, 100 * v / mx)}%;background:${c};opacity:${.45 + .55 * v / mx}"></i></div>`).join('') + '<div class="ts-cb" style="visibility:hidden"><div><span>.</span></div><i></i></div>'.repeat(rows - L.length) : `<div class="ts-note">${none}</div>`}</div>`; };
+    return `<div class="ts">
+        <div class="ts-row ts-3">${tile(tsN(T.n), unit)}${tile(tsN(T.min / 60), 'Hours')}${tile(tsN(tsYear(T, cur).n), 'This year', 1)}</div>
+        <div class="ts-c ts-taste" id="tstaste">${col('Top genres', T.genres, 'var(--gold)', wait)}${col('By decade', T.dec, '#7fa7d9', 'Nothing watched yet')}</div>
+        <div class="ts-c" style="flex:none"><div class="ts-hd"><div class="ts-lab">${Y}</div><div class="ts-lab">${YS.best}-day best streak</div></div>${tsGrid(T, Y)}
+            <div class="ts-yrs">${yrs.map(y => `<div data-tsy="${y}" class="${y === Y ? 'on' : ''}">${yrs.length > 8 ? "'" + String(y).slice(2) : y}</div>`).join('')}</div></div>
+        <div class="ts-row ts-4">${tile(tsN(YS.n), unit, 1)}${tile(tsN(YS.min / 60), 'Hours')}${tile(tsN(YS.days), 'Days')}${tile(YS.top, 'Top month')}</div></div>`; }
+// fit the screen: long names and numbers shrink, and genre and decade rows come off the bottom until the rest fits (three always stay)
+function tsFit() {
+    document.querySelectorAll('.ts .tsfit').forEach(el => { let fs = parseFloat(getComputedStyle(el).fontSize); const lo = el.closest('.ts-cb') ? 9 : 11;
+        while (el.scrollWidth > el.clientWidth + 1 && fs > lo) el.style.fontSize = --fs + 'px'; });
+    const t = $('tstaste'); if (!t || !t.clientHeight) return; const cols = [...t.children];
+    while (t.scrollHeight > t.clientHeight + 1 && Math.max(...cols.map(c => c.querySelectorAll('.ts-cb').length)) > 3) cols.forEach(c => { const L = c.querySelectorAll('.ts-cb'); if (L.length > 3) L[L.length - 1].remove(); }); }
+// genres aren't kept with films or series till now: fetched once each in the background while the stats screen is open (TMDB for films, TVmaze for series)
+const TSF = { busy: 0, t: 0 };
+const tsLive = () => { if (TSF.t) return; TSF.t = setTimeout(() => { TSF.t = 0; if (screen.name === 'main' && screen.tab === 'stats' && !win.classList.contains('on')) render(); }, 1500); };
+async function tsFill(film) {
+    if (TSF.busy) return; TSF.busy = 1; let k = 0;
+    try { if (film) { for (const m of DB.movies.filter(m => m.tmdb && !m.g)) { if (!TM.ok() || screen.tab !== 'stats' || DB.settings.kind !== 'movies') break;
+                let r; try { r = await TM.get('/movie/' + m.tmdb); } catch (e) { if (/ 404$/.test(e.message)) { m.g = []; continue; } break; } m.g = (r.genres || []).map(g => g.name); if (!m.rt && r.runtime) m.rt = r.runtime; if (++k % 20 === 0) save(); tsLive(); } }
+        else for (const S of DB.shows.filter(S => !(S.tvm && S.tvm.g))) { if (screen.tab !== 'stats' || DB.settings.kind === 'movies') break;
+            await tvmazeInfo(S); k++; tsLive(); await new Promise(r => setTimeout(r, 700)); }
+    } catch (e) {} finally { TSF.busy = 0; if (k) save(); } }
 
 // ===== STATS (its own top tab, with its own row of tabs): everything the library and its watch dates can tell =====
 const STABS = [['over', 'Overview', 'var(--color-3)'], ['time', 'Time', 'var(--color-7)'], ['act', 'Activity', 'var(--color-5)'], ['habits', 'Habits', 'var(--color-6)'], ['lib', 'Library', 'var(--color-4)'], ['soon', 'Ahead', 'var(--color-2)']];
