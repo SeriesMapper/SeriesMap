@@ -551,7 +551,8 @@
     .ts-col { min-width: 0; display: flex; flex-direction: column; justify-content: space-evenly; }
     .ts-lab { font: 700 10px Arial, sans-serif; letter-spacing: .8px; color: rgba(255,255,255,.55); }
     .ts-cb { display: flex; flex-direction: column; gap: 4px; } .ts-cb div { display: flex; justify-content: space-between; gap: 6px; font-size: 13px; color: #fff; }
-    .ts-cb span { white-space: nowrap; overflow: hidden; } .ts-cb em { font: 800 12px Arial, sans-serif; font-style: normal; white-space: nowrap; color: rgba(255,255,255,.55); }
+    .ts-cb span { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; } .ts-s { text-transform: none; }
+    .ts-dot { flex: 1 1 0; min-width: 8px; align-self: flex-end; margin-bottom: 4px; border-bottom: 2px dotted rgba(255,255,255,.28); } .ts-cb em { font: 800 12px Arial, sans-serif; font-style: normal; white-space: nowrap; color: rgba(255,255,255,.55); }
     .ts-cb i { display: block; height: 8px; border-radius: 4px; }
     .ts-note { font-size: 11px; line-height: 1.4; color: rgba(255,255,255,.55); }
     .ts-hd { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; }
@@ -3324,7 +3325,7 @@ function tsPage(film) {
     const tile = (v, l, g) => `<div class="ts-t${g ? ' g' : ''}"><b class="tsfit">${v}</b><span>${l}</span></div>`;
     const wait = film ? (TM.ok() ? 'Getting genres from TMDB…' : 'Add a TMDB key in Settings to see genres') : 'Getting genres from TVmaze…';
     const rows = Math.max(T.genres.length, T.dec.length), col = (t, L, c, none) => { const mx = Math.max(1, ...L.map(x => x[1]));
-        return `<div class="ts-col"><div class="ts-lab">${t}</div>${L.length ? L.map(([g, v]) => `<div class="ts-cb"><div><span class="tsfit">${esc(g)}</span><em>${tsN(v)}</em></div><i style="width:${Math.max(3, 100 * v / mx)}%;background:${c};opacity:${.45 + .55 * v / mx}"></i></div>`).join('') + '<div class="ts-cb" style="visibility:hidden"><div><span>.</span></div><i></i></div>'.repeat(rows - L.length) : `<div class="ts-note">${none}</div>`}</div>`; };
+        return `<div class="ts-col"><div class="ts-lab">${t}</div>${L.length ? L.map(([g, v]) => `<div class="ts-cb"><div><span class="tsfit">${esc(g).replace(/^(\d{4})s$/, '$1<small class="ts-s">s</small>')}</span><b class="ts-dot"></b><em>${tsN(v)}</em></div><i style="width:${Math.max(3, 100 * v / mx)}%;background:${c};opacity:${.45 + .55 * v / mx}"></i></div>`).join('') + '<div class="ts-cb" style="visibility:hidden"><div><span>.</span></div><i></i></div>'.repeat(rows - L.length) : `<div class="ts-note">${none}</div>`}</div>`; };
     return `<div class="ts">
         <div class="ts-row ts-3">${tile(tsN(T.n), unit)}${tile(tsN(T.min / 60), 'Hours')}${tile(tsN(tsYear(T, cur).n), 'This year', 1)}</div>
         <div class="ts-c ts-taste" id="tstaste">${col('Top genres', T.genres, 'var(--gold)', wait)}${col('By decade', T.dec, '#7fa7d9', 'Nothing watched yet')}</div>
