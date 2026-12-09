@@ -2968,11 +2968,15 @@ function discDraw(anim) { const deck = $('ddeck'); if (!deck) return; const L = 
     const cur = discCur();
     if (wait) { deck.innerHTML = `<div class="done"><div><b>Finding films</b><span>Looking on Trakt for films like ${esc(DK.like)}…</span></div></div>`; return; }
     if (!L.length) { deck.innerHTML = `<div class="done"><div><b>${DK.msg ? 'No suggestions' : "That's all for now"}</b><span>${esc(DK.msg || 'Trakt has no more films like ' + DK.like + ' right now. Passed films come back after 30 days.')}</span><div class="btn" data-dx="more">Find more</div></div></div>`; return; }
-    deck.innerHTML = discCard(cur); const c = deck.firstElementChild; if (anim) c.classList.add('in'); discFit(c.querySelector('.info')); discHook(c); discEnrich(); }
+    deck.innerHTML = discCard(cur); const c = deck.firstElementChild; if (anim) { c.classList.add('in'); c.addEventListener('animationend', () => c.classList.remove('in'), { once: true }); } discFit(c.querySelector('.info')); discHook(c); discEnrich(); }
 // a let-go card glides on at the speed it was thrown: the curve starts at that speed and eases out, so there's no pause where the finger lifts
-function flyOff(c, tx, ty, v) { const t = getComputedStyle(c).transform, m = t && t !== 'none' ? new DOMMatrix(t) : new DOMMatrix(), rem = Math.hypot(tx - m.m41, ty - m.m42);
+// the card's slide-in animation is taken off first, on a frame of its own: still on when the flight starts, it stopped the slide altogether and the card jumped off
+function flyOff(c, tx, ty, v) { if (c.classList.contains('in')) { c.classList.remove('in'); void c.offsetWidth; } const t = getComputedStyle(c).transform, m = t && t !== 'none' ? new DOMMatrix(t) : new DOMMatrix(), rem = Math.hypot(tx - m.m41, ty - m.m42);
     const ms = Math.round(Math.max(140, Math.min(420, v > .05 ? 3 * rem / v : 300)));
-    c.classList.remove('in', 'home'); c.classList.add('fly'); c.style.transition = `transform ${ms}ms cubic-bezier(.25,.75,.5,1)`; c.style.transform = `translate(${tx}px,${ty}px)`; return ms; }
+    c.classList.remove('home'); c.classList.add('fly'); c.style.transition = `transform ${ms}ms cubic-bezier(.25,.75,.5,1)`; c.style.transform = `translate(${tx}px,${ty}px)`; return ms; }
+// what comes next waits for the card to have actually left: when the phone is busy the flight starts late, and a plain timer cut it off part way
+function whenOff(c, ms, fn) { let done = false; const go = () => { if (done) return; done = true; fn(); };
+    c.addEventListener('transitionend', e => { if (e.target === c && e.propertyName === 'transform') go(); }); setTimeout(go, ms + 600); }
 // how fast the finger was moving as it let go (px a ms, along the throw), from its last ~80ms
 const flick = () => { const P = []; return { add: e => { P.push([e.timeStamp, e.clientX, e.clientY]); while (P.length > 2 && e.timeStamp - P[0][0] > 80) P.shift(); },
     v: (sx, sy) => { if (P.length < 2) return 0; const a = P[0], b = P[P.length - 1], dt = b[0] - a[0]; return dt > 0 ? Math.max(0, ((b[1] - a[1]) * sx + (b[2] - a[2]) * sy) / dt) : 0; } }; };
@@ -3002,7 +3006,7 @@ function discGo(how, v) { if (!DK || DK.go) return; const x = discCur(), c = $('
             mTrakt(x).then(mv => { delete dRej()[dk(x)]; put(mv); }, e => { delete dRej()[dk(x)]; const i = D.dh.indexOf(h); if (i >= 0) D.dh.splice(i, 1); dTally(h.k, -1); save(); }); }
         save(); dFill(D.c()); };
     requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(work, 0)));
-    setTimeout(() => { D.go = 0; if (D.live()) discDraw(true); }, ms); }
+    whenOff(c, ms, () => { D.go = 0; if (D.live()) discDraw(true); }); }
 function discUndo() { if (!DK || DK.go) return; const h = DK.dh.pop(); if (!h) return; h.gone = 1; dTally(h.k, -1);
     if (h.how === 'pass') delete dRej()[h.id];
     else { const m = DB.movies.find(z => z.id === h.mid);
@@ -3011,7 +3015,7 @@ function discUndo() { if (!DK || DK.go) return; const h = DK.dh.pop(); if (!h) r
     const c = DK.c(); (c.back = c.back || []).push(c.cur); c.cur = h.id; save(); discDraw(true); }      // the one showing comes straight back after it
 function discHook(c) { let x0 = 0, y0 = 0, dx = 0, dy = 0, on = false, ax = '', F = flick();
     const st = k => c.querySelector('.stamp.' + k), cl = v => Math.max(0, Math.min(1, v));
-    c.onpointerdown = e => { on = true; x0 = e.clientX; y0 = e.clientY; dx = dy = 0; ax = ''; F = flick(); F.add(e); c.classList.remove('home'); c.style.transition = ''; c.setPointerCapture(e.pointerId); };
+    c.onpointerdown = e => { on = true; x0 = e.clientX; y0 = e.clientY; dx = dy = 0; ax = ''; F = flick(); F.add(e); c.classList.remove('home', 'in'); c.style.transition = ''; c.setPointerCapture(e.pointerId); };
     c.onpointermove = e => { if (!on) return; F.add(e); dx = e.clientX - x0; dy = e.clientY - y0;
         if (!ax && Math.hypot(dx, dy) > 10) ax = Math.abs(dx) >= Math.abs(dy) || dy > 0 ? 'x' : 'y';      // sideways, or straight up
         if (ax === 'y') { dy = Math.min(dy, 0); c.style.transform = `translateY(${dy}px)`; } else if (ax === 'x') c.style.transform = `translateX(${dx}px)`;
@@ -3788,7 +3792,7 @@ function ldGo(how, v) { const x = ldCur(), c = $('ldeck') && $('ldeck').querySel
     const h = { x, how }; LD.hist.push(h); LD.pool = LD.pool.filter(z => z !== x);
     if (how === 'pass') { ldRej()[x.k] = Date.now(); toast('Passed for 30 days', 1400); }
     else ldAdd(x, h);
-    save(); setTimeout(() => { LD.go = 0; ldDraw(true); ldFill(); }, ms); }
+    save(); whenOff(c, ms, () => { LD.go = 0; ldDraw(true); ldFill(); }); }
 // adding: the playlist at once with the films already yours; the rest join as Trakt finds them (one call each, kept)
 // a list's film as one of yours: yours already, or added (unplayed) once Trakt finds it (a TMDB film: one call, kept)
 async function ldRes(z, h) { const mine = ldMine(z); if (mine) return mine;
