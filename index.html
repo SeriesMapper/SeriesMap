@@ -3544,7 +3544,9 @@ function ldListHtml(x) { const mine = x.full.films.map(z => ldMine(z)), wl = min
             const ask = LD.ask === i ? `<div class="lask">${m && !mOut(m) ? '' : `<div class="btn" data-lx="la:today:${i}">Played today</div><div class="btn" data-lx="la:unk:${i}">Played, date unknown</div>`}<div class="btn" data-lx="la:wl:${i}">Watchlist</div></div>` : '';
             return `<div class="lr${LD.ask === i ? ' on' : ''}" ${st === 'w' || st === 'l' || busy ? '' : `data-lx="lask:${i}"`}><i style="background:${m && m.w ? 'var(--gold)' : '#5e5e5e'}"></i><span>${esc(z.t)}</span><em>${z.y || ''}</em>${box}</div>${ask}`; }).join('')}
         <div class="btn" data-lx="unpeek" style="margin:12px 0">Back to the deck</div></div>`; }
-function ldList() { const x = ldCur(), b = win.querySelector('.body'); if (!x || !LD.peek || !b) return; const y = b.scrollTop; b.innerHTML = ldListHtml(x); b.scrollTop = y; }
+// redrawn in place: the list scrolls inside itself, so its own scroll (and the page's) is kept
+function ldList() { const x = ldCur(), b = win.querySelector('.body'); if (!x || !LD.peek || !b) return; const L = b.querySelector('.ldlist'), y = b.scrollTop, ly = L ? L.scrollTop : 0;
+    b.innerHTML = ldListHtml(x); b.scrollTop = y; const N = b.querySelector('.ldlist'); if (N) N.scrollTop = ly; }
 async function ldTake(how, i) { const x = ldCur(); if (!x || LD.busy !== null && LD.busy !== undefined) return; const z = x.full.films[i]; if (!z) return;
     LD.ask = null; LD.busy = i; ldList(); let m;
     try { m = await ldRes(z); } catch (e) { LD.busy = null; ldList(); return toast(e.message); }
