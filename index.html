@@ -1029,7 +1029,8 @@ const T = {
         const wait = ms => new Promise(ok => setTimeout(ok, ms));
         for (let tries = 0; ; tries++) {
             // calls go out spaced apart (Trakt allows about 500 every 5 minutes), so a big import doesn't hit the limit
-            const gap = T.next - Date.now(); T.next = Math.max(Date.now(), T.next) + (opts.space || T.space); if (gap > 0) await wait(gap);
+            // a search you're typing goes straight out, ahead of any calls waiting their turn in the background
+            if (!opts.now) { const gap = T.next - Date.now(); T.next = Math.max(Date.now(), T.next) + (opts.space || T.space); if (gap > 0) await wait(gap); }
             let r;
             // when Trakt is over its limit its reply can't be read by the browser and shows up as "Failed to fetch":
             // treat that as "slow down" too, waiting longer each time
@@ -1102,7 +1103,7 @@ const T = {
             } catch (e) { toast(e.message); }
         render();
     },
-    search: q => T.req('/search/show?limit=15&query=' + encodeURIComponent(q)),
+    search: q => T.req('/search/show?limit=15&query=' + encodeURIComponent(q), { now: true, retry: 1 }),
     async seasons(id) {
         // with each episode's first air date (a; null when Trakt has none yet) and its length in minutes (r)
         const all = await T.req('/shows/' + id + '/seasons?extended=full,episodes');
@@ -2713,7 +2714,7 @@ function drawMovieAdd() {
     const t = madd.tab; let body = '', ok = false, label = 'Add';
     if (t === 'trakt') {      // each film found: on the watchlist, played today, or played on an unknown date
         const wl = DB.mgroups.find(g => g.tl === 'watchlist');
-        body = T.ok() ? `<div class="dv">Search Trakt</div><input class="fld" id="mts" placeholder="Film title..." value="${esc(madd.term)}" autocomplete="off">
+        body = T.ok() ? `<div class="dv">${TM.ok() ? 'Search TMDB' : 'Search Trakt'}</div><input class="fld" id="mts" placeholder="Film title..." value="${esc(madd.term)}" autocomplete="off">
             <div id="mresl">${maddResults()}</div>`
             : `<div class="note" style="margin-top:14px">To look films up on Trakt, add your Trakt Client ID in <b>Settings</b>.</div>`; }
     else if (t === 'franchise' || t === 'playlist') { ok = !!madd.name.trim(); label = 'Create';
@@ -2918,7 +2919,7 @@ const discCard = x => `<div class="card"><div class="cov"><div class="pos" style
     <div class="info">${discInfo(x)}</div></div>`;
 // a film search: TMDB's when there's a key (free), else Trakt's
 async function mSearch(term) { if (TM.ok()) try { const r = await TM.get('/search/movie?include_adult=false&query=' + encodeURIComponent(term)); return (r.results || []).slice(0, 20).map(x => ({ movie: tmMv(x) })); } catch (e) {}
-    return (await T.req('/search/movie?extended=full&limit=20&query=' + encodeURIComponent(term))) || []; }
+    return (await T.req('/search/movie?extended=full&limit=20&query=' + encodeURIComponent(term), { now: true, retry: 1 })) || []; }
 const mFind = mv => DB.movies.find(m => (mv.ids.trakt && m.trakt === mv.ids.trakt) || (mv.ids.tmdb && m.tmdb === mv.ids.tmdb));
 const discInfo = x => `<div class="tt">${esc(x.title)}</div><div class="why">${x.why.map(w => `<span>${esc(w)}</span>`).join('')}</div>
     <div class="facts"><span>${x.year || 'TBA'}</span>${x.rating ? `<span class="r">★ ${x.rating.toFixed(1)}</span>` : ''}${x.runtime ? `<span>${dHm(x.runtime)}</span>` : ''}${x.genres.slice(0, 2).map(g => `<span class="g">${esc(g)}</span>`).join('')}</div>
@@ -3083,6 +3084,9 @@ const win = $('win');
 const closeWin = () => { win.className = 'win'; win.innerHTML = ''; win.onclick = null; };
 let add = {};
 function openAdd(tab) { add = { tab: tab || 'manual', color: COLORS[DB.shows.length % COLORS.length], pick: null, how: 'build', found: [], term: '', name: '', eps: '10', seasons: 1 }; win.onclick = addClick; drawAdd(); win.classList.add('on'); }
+// the series found, drawn on their own so the search field keeps its focus (emptied too) while they change
+function addResults() { return add.found.length ? add.found.map((x, k) => `<div class="tpl ${add.pick === k ? 'on' : ''}" data-pick="${k}"><b>${esc(x.show.title)}</b><small>${x.show.year || 'Year unknown'}</small></div>`).join('') : `<div class="note">${esc(add.msg || 'Type a name to search.')}</div>`; }
+const addRes = () => { const c = $('tr'); if (c) c.innerHTML = addResults(); else drawAdd(); };
 function drawAdd() {
     const t = add.tab, ok = t === 'manual' ? !!add.name.trim() : t === 'trakt' ? add.pick !== null : false;
     const colors = `<div class="dv">Colors</div><div class="cols">${COLORS.map(c => `<div class="${c === add.color ? 'on' : ''}" data-col="${c}" style="${cv(c)}"><i></i></div>`).join('')}</div>`;
@@ -3093,7 +3097,7 @@ function drawAdd() {
             <div class="dv">Episodes per season</div><input class="fld mono" id="ae" inputmode="numeric" value="${esc(add.eps)}" placeholder="10  or  8, 10, 13">
             <div class="note">One number for every season, or one per season separated by commas.</div>` : '<div class="note">Create opens the series in BUILD, where you add its seasons and episodes.</div>'}`;
     else if (t === 'trakt') body = T.ok() ? `<div class="dv">Search Trakt</div><input class="fld" id="ts" placeholder="Show name..." value="${esc(add.term)}" autocomplete="off">${colors}
-            <div class="dv">Select Series</div><div id="tr">${add.found.length ? add.found.map((x, k) => `<div class="tpl ${add.pick === k ? 'on' : ''}" data-pick="${k}"><b>${esc(x.show.title)}</b><small>${x.show.year || 'Year unknown'}</small></div>`).join('') : `<div class="note">${esc(add.msg || 'Type a name to search.')}</div>`}</div>`
+            <div class="dv">Select Series</div><div id="tr">${addResults()}</div>`
         : `<div class="note" style="margin-top:14px">To look series up on Trakt, add your Trakt Client ID in <b>Settings</b> on the main window.</div>`;
     else body = `<div class="dv">Load a backup</div><div class="note">Load a Series Map backup file. It replaces the ${DB.shows.length} series here.</div>
         <div class="btn" data-x="loadb">Choose file</div><input type="file" id="bf" accept=".json,application/json" style="display:none">`;
@@ -3103,11 +3107,11 @@ function drawAdd() {
     const an = $('an'); if (an) an.oninput = () => { add.name = an.value; win.querySelector('[data-x=create]').classList.toggle('off', !add.name.trim()); };
     const ae = $('ae'); if (ae) ae.oninput = () => add.eps = ae.value;
     if ($('wheel')) makeWheel($('wheel'), 60, add.seasons, n => add.seasons = n);
-    const ts = $('ts'); if (ts) { ts.oninput = () => { add.term = ts.value; clearTimeout(add.tt); const v = ts.value.trim(); if (v.length < 2) return;
+    const ts = $('ts'); if (ts) { ts.oninput = () => { add.term = ts.value; clearTimeout(add.tt); const v = ts.value.trim(); if (v.length < 2) { if (add.found.length || add.msg) { add.found = []; add.pick = null; add.msg = ''; addRes(); } return; }
         add.tt = setTimeout(async () => { try { const r = await T.search(v); if (add.term.trim() !== v) return; add.found = r; add.pick = null; add.msg = r.length ? '' : 'Nothing found.'; }
             catch (e) { add.found = []; add.msg = e.message + (e.message.includes('fetch') ? ' — Trakt could not be reached.' : ''); }
             if (!win.classList.contains('on') || add.tab !== 'trakt') return;
-            drawAdd(); const n = $('ts'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 450); }; }
+            addRes(); }, 450); }; }
     const bf = $('bf'); if (bf) bf.onchange = () => loadBackup(bf.files[0]);
 }
 async function addClick(ev) {
@@ -3116,7 +3120,7 @@ async function addClick(ev) {
     if (d.tab) { add.tab = d.tab; return drawAdd(); }
     if (d.col) { add.color = d.col; return drawAdd(); }
     if (d.how) { add.how = d.how; return drawAdd(); }
-    if (d.pick !== undefined) { add.pick = +d.pick; return drawAdd(); }
+    if (d.pick !== undefined) { add.pick = +d.pick; addRes(); return win.querySelector('[data-x=create]').classList.remove('off'); }
     if (d.x === 'cancel') return closeWin();
     if (d.x === 'loadb') return $('bf').click();
     if (d.x !== 'create') return;
