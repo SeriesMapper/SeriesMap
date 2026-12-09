@@ -102,6 +102,28 @@
     #nextbox.on { opacity: 1; transform: none; pointer-events: auto; }
     #nextbox.on.delay { transition: opacity .25s .5s, transform .3s .5s cubic-bezier(.2,.8,.3,1); }
     #nextbox.gold { border-color: var(--gold); } #nextbox.gold.dim { border-color: rgba(200,145,15,.6); }
+    #nextbox { padding: 0; }
+    #nextbox .nb-eps { flex: none; position: relative; height: 50px; border-bottom: 3px solid rgba(255,255,255,.1); background: rgba(0,0,0,.18); }
+    #nextbox .nb-eps .rail { height: 100%; display: flex; align-items: center; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; touch-action: pan-x; -webkit-mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent); mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent); }
+    #nextbox .nb-eps .rail::-webkit-scrollbar { display: none; }
+    #nextbox .nb-eps .sp { flex: none; width: calc(50% - 38px); }
+    #nextbox .nb-eps .c { flex: none; width: 76px; height: 100%; display: flex; align-items: center; justify-content: center; scroll-snap-align: center; cursor: pointer; font: 800 15px/1 'Courier New', ui-monospace, monospace; letter-spacing: .5px; color: #a3a3a3; transition: color .15s, transform .15s; }
+    #nextbox .nb-eps .c.w { color: var(--gold); } #nextbox .nb-eps .c.nx { color: var(--done); } #nextbox .nb-eps .c.on { color: #fff; transform: scale(1.22); }
+    #nextbox .nb-eps .c.ss { border-left: 2px solid rgba(255,255,255,.12); }
+    #nextbox .nb-eps .hair { position: absolute; left: 50%; top: 5px; bottom: 5px; width: 66px; margin-left: -33px; border: 2px solid rgba(255,255,255,.22); border-radius: 14px; pointer-events: none; }
+    #nextbox .nb-info { margin-top: 4px; } #nextbox .nb-ep { padding: 0 14px; transition: transform .32s cubic-bezier(.3,.7,.3,1); }
+    #nextbox .nb-bar { flex: none; margin: 8px 5px 5px; height: 50px; }
+    #nextbox .nbb { position: relative; height: 50px; box-sizing: border-box; border: 3px solid #000; border-radius: 25px; background: #000; overflow: hidden; touch-action: none; transition: background-color .3s; }
+    #nextbox .nbb .nb-fill { position: absolute; z-index: 1; left: 0; top: 0; bottom: 0; width: 44px; border-radius: 22px; background: var(--done); transition: width .35s cubic-bezier(.4,0,.2,1), opacity .3s; }
+    #nextbox .nbb .nb-knob { position: absolute; z-index: 3; left: 2px; top: 2px; width: 40px; height: 40px; border-radius: 20px; background: var(--done); display: grid; place-items: center; justify-items: end; padding-right: 11px; box-sizing: border-box; cursor: grab; touch-action: none; transition: opacity .25s, transform .3s; }
+    #nextbox .nbb .nb-knob svg { width: 18px; height: 18px; fill: none; stroke: #fff; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+    #nextbox .nbb .nb-lab { position: absolute; inset: 0; z-index: 2; padding-left: 40px; display: flex; align-items: center; justify-content: flex-start; white-space: nowrap; font: 700 .8rem Georgia, 'Times New Roman', serif; letter-spacing: .14em; text-transform: uppercase; color: rgba(255,255,255,.55); pointer-events: none; transition: opacity .14s, color .3s, padding .3s cubic-bezier(.3,.7,.3,1); }
+    #nextbox .nbb .nb-lab b { font: inherit; color: #fff; transition: color .3s; }
+    #nextbox .nbb .rl { flex: none; display: inline-grid; align-items: center; justify-items: center; white-space: pre; } #nextbox .nbb .rl > * { grid-area: 1/1; display: block; padding: 0 .25em; } #nextbox .nbb .rl.num { min-width: 2.4em; }
+    #nextbox .nbb.seen { background: var(--done); } #nextbox .nbb.seen .nb-fill { width: 100%; } #nextbox .nbb.seen .nb-knob { opacity: 0; pointer-events: none; } #nextbox .nbb.seen .nb-lab { color: rgba(0,0,0,.7); } #nextbox .nbb.seen .nb-lab b { color: #000; }
+    #nextbox .nbb.wait { background: var(--bg-3); } #nextbox .nbb.wait .nb-fill { width: 0; opacity: 0; } #nextbox .nbb.wait .nb-knob { opacity: 0; pointer-events: none; } #nextbox .nbb.wait .nb-lab { color: rgba(255,255,255,.6); }
+    #nextbox .nbb.gold { background: var(--gold); } #nextbox .nbb.gold.dim { background: rgba(200,145,15,.62); } #nextbox .nbb.gold .nb-fill { width: 0; opacity: 0; } #nextbox .nbb.gold .nb-knob { opacity: 0; pointer-events: none; } #nextbox .nbb.gold .nb-lab { color: rgba(0,0,0,.7); } #nextbox .nbb.gold .nb-lab b { color: #000; }
+    #nextbox .nbb.still, #nextbox .nbb.still * { transition: none !important; }
     /* Settings: a card like the watch card, under it; everything in the view that isn't the coin or the watch card lives behind it */
     .setc { display: flex; align-items: center; gap: 10px; padding: 0 18px; background: var(--bg-2); border: 3px solid rgba(255,255,255,.16); border-radius: 30px; cursor: pointer; -webkit-user-select: none; user-select: none; }
     .setc .sl { flex: 1; min-width: 0; display: flex; flex-direction: column; text-align: left; }
@@ -590,7 +612,11 @@ const realAt = t => t && Date.parse(t) > Date.UTC(1971, 0, 1) ? t : null;
 const pageW = () => document.documentElement.clientWidth || innerWidth || 360;
 const mapFit = () => Math.max(240, Math.min(pageW() - 8, (innerHeight || 800) - 130));
 const aired = e => e.a === undefined || (!!e.a && Date.parse(e.a) <= Date.now());
-const nextEp = S => { for (let q = 0; q < S.seasons.length; q++) { const e = S.seasons[q].eps.findIndex(x => !x.w && aired(x)); if (e >= 0) return [q, e]; } return null; };
+// up next: the episode after the latest one watched, so skipping one earlier doesn't pull it back (nothing watched: the first out)
+const nextEp = S => { let lq = -1, le = -1; S.seasons.forEach((se, q) => se.eps.forEach((x, e) => { if (x.w) { lq = q; le = e; } }));
+    if (lq < 0) { for (let q = 0; q < S.seasons.length; q++) { const e = S.seasons[q].eps.findIndex(x => !x.w && aired(x)); if (e >= 0) return [q, e]; } return null; }
+    let q = lq, e = le + 1; while (q < S.seasons.length && e >= S.seasons[q].eps.length) { q++; e = 0; }
+    if (q >= S.seasons.length) return null; const x = S.seasons[q].eps[e]; return x && !x.w && aired(x) ? [q, e] : null; };
 const nextAir = S => { let t = null; S.seasons.forEach(s => s.eps.forEach(e => { if (!e.w && !aired(e) && e.a && (!t || e.a < t)) t = e.a; })); return t; };   // the soonest coming air date
 const airDay = a => { if (!a) return 'TBA'; const d = new Date(a), y = d.getFullYear() !== new Date().getFullYear(); return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: y ? 'numeric' : undefined }).toUpperCase(); };
 const sName = (s, q) => s.title || 'Season ' + (s.n || q + 1);
@@ -1264,7 +1290,7 @@ function mountField(slot, list, width) {
 // under the grown series: the Up next card. The episode, its length, air date, whether you own it, a finale tag and its
 // summary (up to four lines, centred, so the card never changes size), and a bar you slide across to mark it watched.
 // When there's nothing left to watch it says what's coming: a countdown, renewed, renewal unknown, ended or canceled.
-const NB_H = 262, SET_H = 60 + 8,      // the watch card's height; the Settings card under it and its gap
+const NB_H = 300, SET_H = 60 + 8,      // the watch card's height; the Settings card under it and its gap
     SET_SVG = '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>', NB_CK = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 // what a show is doing now: 'ended', 'canceled', 'renewed' (coming back, no date), or 'unknown'
 function showState(S) {
@@ -1299,10 +1325,9 @@ function nbInfo(S, sel) {
         if (ep.w) bar = `<div class="nb-wait seen">Watched${ep.wa ? ' · <b>' + airDay(ep.wa) + '</b>' : ''}</div>`;
         else if (!aired(ep)) { const dd = ep.a ? Math.max(0, Math.ceil((Date.parse(ep.a) - Date.now()) / 86400e3)) : null; bar = `<div class="nb-wait">${dd === null ? 'Air date <b>TBA</b>' : dd <= 1 ? 'Out <b>' + (dd ? 'tomorrow' : 'today') + '</b>' : 'Airs in <b>' + dd + '</b> days'}</div>`; }
         const lead = isNext ? 'Up next' : ep.w ? 'Watched' : !aired(ep) ? 'Coming' : 'Not watched';
-        const fin = lastEp ? (q === lastQ && (st === 'ended' || st === 'canceled') ? 'Series finale' : 'Season finale') : '';
-        const m = [ep.r ? ep.r + ' min' : '', ep.a ? airDay(ep.a) : ''].filter(Boolean).map(x => `<span>${x}</span>`).join('') + (ep.o ? '<span><i></i>Owned</span>' : '') + (fin ? `<span class="fin">${fin}</span>` : '');
+        const m = [ep.r ? ep.r + ' min' : '', ep.a ? airDay(ep.a) : 'Date TBA'].filter(Boolean).map(x => `<span>${x}</span>`).join('') + (ep.o ? '<span><i></i>Owned</span>' : '');
         if (ep.d === undefined) epSummary(S, q, e);
-        return { key: S.id + ':' + q + ':' + e + (ep.w ? 'w' : ''), bar, html: `<div class="nb-k">${lead} · S${pad(se.n || q + 1, 10)} · E${pad(e + 1, 10)}</div><div class="nb-t">${esc(ep.t || 'Episode ' + (e + 1))}</div><div class="nb-m">${m}</div><div class="nb-d" data-k="${S.id}:${q}:${e}"><span>${esc(ep.d || '')}</span></div>` }; }
+        return { key: S.id + ':' + q + ':' + e + (ep.w ? 'w' : ''), bar, html: `<div class="nb-t">${esc(ep.t || 'Episode ' + (e + 1))}</div><div class="nb-m">${m}</div><div class="nb-d" data-k="${S.id}:${q}:${e}"><span>${esc(ep.d || '')}</span></div>` }; }
     const left = S.seasons.some(x => x.eps.some(e => !e.w)), na = nextAir(S), st = showState(S), last = S.seasons[lastQ];
     const k = 'Caught up · Season ' + (last ? last.n || lastQ + 1 : 1), done = S.seasons.reduce((a, x) => a + x.eps.length, 0);
     let E;
@@ -1336,60 +1361,16 @@ function drawNextBox(fresh, quiet) {
     const inG = DB.mgroups.filter(G => (G.shows || []).includes(S.id)).length;
     sc.innerHTML = `<div class="sl"><b>Settings</b><i>${['Color', S.trakt ? 'Trakt' : '', inG ? inG + (inG === 1 ? ' franchise' : ' franchises') : '', 'Progress', 'Series'].filter(Boolean).join(' · ')}</i></div>${SET_SVG}`;
     if (fresh) { sc.classList.remove('on', 'delay'); requestAnimationFrame(() => requestAnimationFrame(() => sc.classList.add('on', 'delay'))); } else sc.classList.add('on');
-    const sel = sOpen && sOpen.id === S.id ? sOpen.sel : null, I = nbInfo(S, sel); if (quiet && box.dataset.k === I.key + (I.end ? I.end.w : '')) return;
+    if (nbSel && nbSel.id !== S.id) nbSel = null;
+    const sel = nbGetSel(S), I = nbInfo(S, sel); if (quiet && box.dataset.k === I.key + (I.end ? I.end.w : '')) return;
+    if (quiet && box.dataset.id === S.id && box.querySelector('.nb-eps')) return nbSwap(0);      // the same series: the new news slides in
     box.dataset.k = I.key + (I.end ? I.end.w : ''); box.dataset.id = S.id; box.dataset.sel = sel ? sel.join(',') : '';
-    box.innerHTML = `<div class="nb-info"><div class="nb-ep">${I.html}</div></div>${nbBar(I)}`; nbLines(box);
+    box.innerHTML = nbStripHtml(S) + `<div class="nb-info"><div class="nb-ep">${I.html}</div></div><div class="nb-bar"><div class="nbb"><div class="nb-fill"></div><div class="nb-lab"></div><div class="nb-knob">${NB_CK}</div></div></div>`;
+    nbLines(box); nbHook(box, S); nbSetBar(box, ...nbParts(I), true); requestAnimationFrame(() => nbStripTo(box, S, sel || nextEp(S) || nbLast(S), false));
     box.classList.toggle('gold', !!(I.end && I.end.gold)); box.classList.toggle('dim', !!(I.end && I.end.dim));
     if (I.end) { tvmazeInfo(S).then(() => { if (big === S.id) drawNextBox(false, true); }); showStatus(S); }
     if (fresh) { box.classList.remove('on', 'delay'); requestAnimationFrame(() => requestAnimationFrame(() => box.classList.add('on', 'delay'))); } else { box.classList.add('on'); box.classList.remove('delay'); }
 }
-// the slider: drag the knob; short of the end it springs back. At the end the bar closes round the knob into a circle,
-// a ring ripples out, the episode is marked, the titles push across to the next one, and the bar opens out again.
-(() => {
-    let x0 = null, max = 0, d = 0, ext = 0, vel = 0, lastX = 0, lastT = 0, K = null;
-    const anim = (el, kf, o) => { const a = el.animate(kf, Object.assign({ fill: 'forwards' }, o)); return Promise.race([a.finished.catch(() => {}), new Promise(r => setTimeout(r, (o.duration || 0) + (o.delay || 0) + 80))]); },
-        stop = (...els) => els.forEach(el => el && el.getAnimations().forEach(a => a.cancel()));
-    const parts = () => { const box = $('nextbox'); return { box, tr: box.querySelector('.nb-tr'), k: box.querySelector('.nb-knob'), fill: box.querySelector('.nb-fill'), lab: box.querySelector('.nb-lab') }; };
-    const set = x => { const { k, fill } = K; d = x; ext += (Math.min(x, Math.min(22, Math.abs(vel) * 18)) - ext) * .2; k.style.width = (40 + ext) + 'px'; k.style.transform = `translateX(${x - ext}px)`; fill.style.width = (x + 44) + 'px'; };
-    addEventListener('pointerdown', e => { const k = e.target.closest('#nextbox .nb-knob'); if (!k || $('nextbox').dataset.busy) return; K = parts(); d = 0; ext = 0; vel = 0;
-        x0 = e.clientX; max = K.tr.clientWidth - 44; lastX = e.clientX; lastT = performance.now(); k.setPointerCapture(e.pointerId); k.style.cursor = 'grabbing'; });
-    addEventListener('pointermove', e => { if (x0 === null) return; const now = performance.now(); vel = vel * .7 + .3 * (e.clientX - lastX) / Math.max(8, now - lastT); lastX = e.clientX; lastT = now; set(Math.max(0, Math.min(max, e.clientX - x0))); });
-    const up = async () => { if (x0 === null) return; x0 = null; const { box, tr, k, fill, lab } = K; k.style.cursor = ''; vel = 0;
-        if (ext > .5) { const e0 = ext; ext = 0; anim(k, [{ width: (40 + e0) + 'px', transform: `translateX(${d - e0}px)` }, { width: '40px', transform: `translateX(${d}px)` }], { duration: 180, easing: 'ease-out' }).then(() => { stop(k); k.style.width = '40px'; k.style.transform = `translateX(${d}px)`; }); }
-        if (d < max * .9) { const from = d; d = 0;
-            await Promise.all([anim(k, [{ transform: `translateX(${from}px)` }, { transform: 'translateX(0)' }], { duration: 450, easing: 'cubic-bezier(.34,1.56,.64,1)' }), anim(fill, [{ width: (from + 44) + 'px' }, { width: '44px' }], { duration: 450, easing: 'cubic-bezier(.34,1.56,.64,1)' })]);
-            stop(k, fill); k.style.transform = 'translateX(0)'; fill.style.width = '44px'; return; }
-        const S = DB.shows.find(x => x.id === box.dataset.id), nx = S && (box.dataset.sel ? box.dataset.sel.split(',').map(Number) : nextEp(S)); if (!nx) return;
-        box.dataset.busy = 1; await new Promise(r => setTimeout(r, 200));
-        try {
-        const W = tr.offsetWidth, ez = 'cubic-bezier(.65,0,.35,1)', ring = k.querySelector('.nb-ring'); lab.style.opacity = 0;
-        await Promise.all([anim(tr, [{ width: W + 'px', marginLeft: '0px' }, { width: '50px', marginLeft: (W / 2 - 25) + 'px' }], { duration: 420, easing: ez }),
-            anim(k, [{ width: '40px', transform: `translateX(${max}px)` }, { width: '40px', transform: 'translateX(0px)' }], { duration: 420, easing: ez }), anim(fill, [{ width: (max + 44) + 'px' }, { width: '44px' }], { duration: 420, easing: ez })]);
-        stop(k, fill); k.style.transform = 'translateX(0px)'; fill.style.width = '44px';
-        await anim(ring, [{ transform: 'scale(1)', opacity: .9 }, { transform: 'scale(1.8)', opacity: 0 }], { duration: 450, easing: 'ease-out' });
-        // mark it, and redraw the series behind
-        tick(S, nx[0], nx[1], true);
-        const g = app.querySelector(`.cl[data-open="${S.id}"]`), dd = drawShow(view(S), 0, true); CLCACHE.set(S.id, { key: clKey(S), g: dd.g });
-        if (g) g.innerHTML = svgOf(dd.g); FIELD.keys.set(S.id, clKey(S));
-        // in an open season, the choice moves on to the episode after it, and the season redraws (the series under it stays faded)
-        if (sOpen && sOpen.id === S.id) { const se = S.seasons[nx[0]]; sOpen.sel = nx[1] + 1 < se.eps.length ? [nx[0], nx[1] + 1] : nx; seasonDraw(S); }
-        // the titles push across together: the old one leaves as the new one arrives
-        const info = box.querySelector('.nb-info'), old = info.firstElementChild, I = nbInfo(S, sOpen && sOpen.id === S.id ? sOpen.sel : null); box.dataset.sel = sOpen && sOpen.id === S.id ? sOpen.sel.join(',') : '';
-        info.insertAdjacentHTML('beforeend', `<div class="nb-ep">${I.html}</div>`); const nw = info.lastElementChild; nbLines(nw); info.classList.add('moving');
-        anim(old, [{ transform: 'translateX(0)' }, { transform: 'translateX(-100%)' }], { duration: 520, easing: ez });
-        await anim(nw, [{ transform: 'translateX(100%)' }, { transform: 'translateX(0)' }], { duration: 520, easing: ez });
-        old.remove(); stop(nw); info.classList.remove('moving'); box.dataset.k = I.key + (I.end ? I.end.w : '');
-        if (I.end || I.bar) { await anim(tr, [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.6)' }], { duration: 200 });
-            tr.outerHTML = nbBar(I); box.classList.toggle('gold', !!(I.end && I.end.gold)); box.classList.toggle('dim', !!(I.end && I.end.dim));
-            const w = box.querySelector('.nb-wait'); await anim(w, [{ opacity: 0, transform: 'scale(.96)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 300, easing: 'ease-out' }); stop(w);
-            if (I.end) { tvmazeInfo(S).then(() => { if (big === S.id) drawNextBox(false, true); }); showStatus(S); } }
-        else { await anim(tr, [{ width: '50px', marginLeft: (W / 2 - 25) + 'px' }, { width: W + 'px', marginLeft: '0px' }], { duration: 480, easing: 'cubic-bezier(.2,.8,.2,1)' }); stop(tr, ring);
-            await anim(lab, [{ opacity: 0 }, { opacity: 1 }], { duration: 300 }); stop(lab); lab.style.opacity = 1; }
-        } catch (err) { console.error(err); }
-        delete box.dataset.busy; const t2 = box.querySelector('.nb-tr'); if (t2 && t2.offsetWidth < 60) { stop(t2); drawNextBox(false); }      // still closed up: start the card afresh
-    };
-    addEventListener('pointerup', up); addEventListener('pointercancel', up);
-})();
 // ===== a season grown out of its series =====
 // Tap a season on an open series: the series is swapped for the season, full size, in its place.
 // Its episodes don't tick when tapped; each one tap shows in the card below (watched, coming, or the slider to mark it).
@@ -1405,22 +1386,98 @@ function seasonDraw(S) {
     if (h) { const cx = h.getAttribute('cx'), cy = h.getAttribute('cy'), er = +hs[0].getAttribute('r');
         h.insertAdjacentHTML('beforebegin', `<circle cx="${cx}" cy="${cy}" r="${(er - er * .06).toFixed(1)}" fill="#000" stroke="#fff" stroke-width="${(er * .12).toFixed(1)}" pointer-events="none"/><text x="${cx}" y="${cy}" dy=".36em" text-anchor="middle" font-size="${(er * .8).toFixed(1)}" font-weight="900" fill="#fff" pointer-events="none">${sOpen.sel[1] + 1}</text>`); }
 }
-// the card below swaps to whatever is chosen, the titles pushing across (dir 1 forward, -1 back)
-async function nbSwap(dir) {
-    const box = $('nextbox'), S = DB.shows.find(x => x.id === big); if (!S) return; if (box.dataset.busy) { box.dataset.again = dir; return; } box.dataset.busy = 1;
-    const sel = sOpen && sOpen.id === S.id ? sOpen.sel : null, I = nbInfo(S, sel), ez = 'cubic-bezier(.65,0,.35,1)', anim = (el, kf, o) => { const a = el.animate(kf, Object.assign({ fill: 'forwards' }, o)); return Promise.race([a.finished.catch(() => {}), new Promise(r => setTimeout(r, (o.duration || 0) + (o.delay || 0) + 80))]); };
-    const info = box.querySelector('.nb-info'), old = info.firstElementChild, oldBar = info.nextElementSibling;
-    info.insertAdjacentHTML('beforeend', `<div class="nb-ep">${I.html}</div>`); const nw = info.lastElementChild; nbLines(nw); info.classList.add('moving');
-    const nb = document.createElement('div'); nb.innerHTML = nbBar(I); const bar = nb.firstElementChild;
-    const same = oldBar && oldBar.outerHTML === bar.outerHTML;
-    anim(old, [{ transform: 'translateX(0)' }, { transform: `translateX(${-100 * dir}%)` }], { duration: 420, easing: ez });
-    if (!same && oldBar) anim(oldBar, [{ opacity: 1 }, { opacity: 0 }], { duration: 160 }).then(() => { oldBar.replaceWith(bar); anim(bar, [{ opacity: 0 }, { opacity: 1 }], { duration: 220 }).then(() => bar.getAnimations().forEach(a => a.cancel())); });
-    await anim(nw, [{ transform: `translateX(${100 * dir}%)` }, { transform: 'translateX(0)' }], { duration: 420, easing: ez });
-    old.remove(); nw.getAnimations().forEach(a => a.cancel()); info.classList.remove('moving');
-    box.dataset.k = I.key + (I.end ? I.end.w : ''); box.dataset.sel = sel ? sel.join(',') : '';
+// ===== the Up next card's episode strip and bar =====
+// Across the top, every episode as 00x00: gold watched, green up next, grey the rest; the one in the middle is white and
+// is the one the card shows. Scroll it sideways (it snaps) or tap one. The details slide fully across, side by side, the
+// way you moved; the bar under them stays where it is and changes in place: its green sweeps, its knob fades, and only
+// the words that change roll (old out the bottom, new in from the top). A season opened on the series picks here too.
+let nbSel = null;      // { id, sel } chosen on the strip when there's no season open
+const nbGetSel = S => sOpen && sOpen.id === S.id && sOpen.sel ? sOpen.sel : nbSel && nbSel.id === S.id ? nbSel.sel : null;
+const nbP2 = n => String(n).padStart(2, '0');
+// where the strip sits when nothing is chosen: up next, else the next one coming, else the last one
+const nbLast = S => { for (let q = 0; q < S.seasons.length; q++) { const e = S.seasons[q].eps.findIndex(x => !x.w && !aired(x)); if (e >= 0) return [q, e]; }
+    for (let q = S.seasons.length - 1; q >= 0; q--) if (S.seasons[q].eps.length) return [q, S.seasons[q].eps.length - 1]; return null; };
+function nbStripHtml(S) { const nx = nextEp(S); let h = '';
+    S.seasons.forEach((se, q) => se.eps.forEach((ep, e) => { h += `<div class="c${ep.w ? ' w' : ''}${nx && nx[0] === q && nx[1] === e ? ' nx' : ''}${e === 0 && q ? ' ss' : ''}" data-q="${q}" data-e="${e}">${nbP2(se.n || q + 1)}x${nbP2(ep.n || e + 1)}</div>`; }));
+    return `<div class="nb-eps"><div class="hair"></div><div class="rail"><div class="sp"></div>${h}<div class="sp"></div></div></div>`; }
+function nbStripColor(box, S) { const nx = nextEp(S); box.querySelectorAll('.nb-eps .c').forEach(c => { const q = +c.dataset.q, e = +c.dataset.e, ep = S.seasons[q] && S.seasons[q].eps[e];
+    c.classList.toggle('w', !!(ep && ep.w)); c.classList.toggle('nx', !!(nx && nx[0] === q && nx[1] === e)); }); }
+const nbCell = (box, sel) => sel && box.querySelector(`.nb-eps .c[data-q="${sel[0]}"][data-e="${sel[1]}"]`);
+function nbLight(box, c) { const o = box.querySelector('.nb-eps .c.on'); if (o === c) return; if (o) o.classList.remove('on'); if (c) c.classList.add('on'); }
+function nbStripTo(box, S, sel, smooth) { const rail = box.querySelector('.nb-eps .rail'), c = nbCell(box, sel); if (!rail || !c) return;
+    rail.scrollTo({ left: c.offsetLeft + c.offsetWidth / 2 - rail.clientWidth / 2, behavior: smooth ? 'smooth' : 'auto' }); nbLight(box, c); }
+// the strip settles on one: it becomes the chosen episode (in an open season of it too)
+function nbPick(S, q, e) { const box = $('nextbox'), was = (box.dataset.sel || '').split(',').map(Number), cur = nbGetSel(S) || nextEp(S);
+    if (cur && cur[0] === q && cur[1] === e && box.dataset.sel !== '') return;
+    nbSel = { id: S.id, sel: [q, e] };
+    if (sOpen && sOpen.id === S.id) { sOpen.sel = q === sOpen.q ? [q, e] : null; seasonDraw(S); }
+    const before = cur ? cur[0] * 1e4 + cur[1] : -1; nbSwap(q * 1e4 + e >= before ? 1 : -1); }
+function nbHook(box, S) { const rail = box.querySelector('.nb-eps .rail'); if (!rail) return; let t = 0, user = false;
+    const mark = () => { user = true; }; ['pointerdown', 'touchstart', 'wheel'].forEach(ev => rail.addEventListener(ev, mark, { passive: true }));
+    const nearest = () => { const mid = rail.scrollLeft + rail.clientWidth / 2; let b = null, bd = 1e9; rail.querySelectorAll('.c').forEach(c => { const d = Math.abs(c.offsetLeft + c.offsetWidth / 2 - mid); if (d < bd) { bd = d; b = c; } }); return b; };
+    rail.addEventListener('scroll', () => { const c = nearest(); nbLight(box, c); clearTimeout(t);
+        t = setTimeout(() => { if (!user || box.dataset.busy) return; user = false; const n = nearest(); if (n) nbPick(S, +n.dataset.q, +n.dataset.e); }, 120); }, { passive: true });
+    rail.addEventListener('click', ev => { const c = ev.target.closest('.c'); if (!c || box.dataset.busy) return; user = false; nbStripTo(box, S, [+c.dataset.q, +c.dataset.e], true); nbPick(S, +c.dataset.q, +c.dataset.e); });
+    // the slider: right across and the bar is the watched bar where it stands; then the strip moves on to what's next
+    const BB = box.querySelector('.nbb'), BK = BB.querySelector('.nb-knob'), BF = BB.querySelector('.nb-fill'), BL = BB.querySelector('.nb-lab'); let x0 = 0, dx = 0, on = false;
+    const max = () => BB.clientWidth - 50;
+    BK.onpointerdown = e => { if (BB.className !== 'nbb' || box.dataset.busy) return; on = true; x0 = e.clientX; dx = 0; BK.setPointerCapture(e.pointerId); BK.style.transition = BF.style.transition = 'none'; };
+    BK.onpointermove = e => { if (!on) return; dx = Math.max(0, Math.min(max(), e.clientX - x0)); BK.style.transform = `translateX(${dx}px)`; BF.style.width = 44 + dx + 'px'; BL.style.opacity = 1 - dx / max(); };
+    BK.onpointerup = BK.onpointercancel = () => { if (!on) return; on = false; BK.style.transition = BF.style.transition = 'transform .3s cubic-bezier(.34,1.4,.64,1), width .3s cubic-bezier(.34,1.4,.64,1), opacity .25s';
+        const nx = nbGetSel(S) || nextEp(S);
+        if (dx < max() * .85 || !nx) { BK.style.transform = ''; BF.style.width = '44px'; BL.style.opacity = ''; dx = 0; return; }
+        dx = 0; box.dataset.busy = 1; BK.style.transform = `translateX(${max()}px)`; BF.style.width = '100%';
+        setTimeout(() => { try {
+            tick(S, nx[0], nx[1], true);
+            const g = app.querySelector(`.cl[data-open="${S.id}"]`), dd = drawShow(view(S), 0, true); CLCACHE.set(S.id, { key: clKey(S), g: dd.g });
+            if (g) g.innerHTML = svgOf(dd.g); FIELD.keys.set(S.id, clKey(S));
+            nbSetBar(box, ...nbParts(nbInfo(S, nx))); nbStripColor(box, S);
+        } catch (err) { console.error(err); } }, 230);
+        setTimeout(() => { delete box.dataset.busy; const up = nextEp(S); nbSel = null;
+            if (sOpen && sOpen.id === S.id) { sOpen.sel = up && up[0] === sOpen.q ? up : sOpen.sel; seasonDraw(S); }
+            nbSwap(1); }, 1000); };
+}
+// the bar's words, from what the card says, as parts (1: the bold one)
+function nbParts(I) { let h, k;
+    if (I.end) { h = I.end.w; k = I.end.gold ? 'gold' + (I.end.dim ? ' dim' : '') : 'wait'; }
+    else if (I.bar) { h = I.bar.replace(/^<div[^>]*>/, '').replace(/<\/div>$/, ''); k = /nb-wait seen/.test(I.bar) ? 'seen' : 'wait'; }
+    else return ['', [['Slide to mark as watched']]];
+    const out = []; h.split(/(<b>.*?<\/b>)/).forEach(t => { const b = /^<b>/.test(t), x = t.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').trim(); if (x) out.push(b ? [x, 1] : [x]); });
+    return [k, out]; }
+const NB_ROLL = 'transform .3s cubic-bezier(.3,.7,.3,1)', NB_OUT = '32px';
+function nbRoll(w, txt, bold, now) { const old = w.lastElementChild;
+    if (old && old.textContent === txt && old.tagName === (bold ? 'B' : 'SPAN')) return;
+    const n = document.createElement(bold ? 'b' : 'span'); n.textContent = txt; if (!now) n.style.transform = `translateY(-${NB_OUT})`; w.appendChild(n);
+    w.style.width = n.offsetWidth + 'px'; if (now || !old) { if (old) old.remove(); if (now) return; }
+    n.offsetWidth; n.style.transition = NB_ROLL; n.style.transform = ''; if (old) { old.style.transition = NB_ROLL; old.style.transform = `translateY(${NB_OUT})`; }
+    clearTimeout(w.t); w.t = setTimeout(() => { [...w.children].forEach(c => { if (c !== w.lastElementChild) c.remove(); }); }, 320); }
+// the bar changes kind in place; the line is centred only when its kind changes, so a new date or count moves nothing else
+function nbSetBar(box, k, parts, now) { const BB = box.querySelector('.nbb'); if (!BB) return; const BL = BB.querySelector('.nb-lab'), BK = BB.querySelector('.nb-knob'), BF = BB.querySelector('.nb-fill');
+    if (now) BB.classList.add('still'); BB.className = 'nbb' + (k ? ' ' + k : '') + (now ? ' still' : ''); BK.style.transform = ''; BF.style.width = ''; BF.style.transition = BK.style.transition = ''; BL.style.opacity = '';
+    const sig = k + ':' + parts.map(p => p[1] ? '#' : p[0]).join('|'), changed = sig !== BB.dataset.sig; BB.dataset.sig = sig;
+    const ws = [...BL.children];
+    parts.forEach((p, j) => { let w = ws[j]; if (!w) { w = document.createElement('span'); w.className = 'rl'; BL.appendChild(w); }
+        if (w.dataset.gone) { delete w.dataset.gone; clearTimeout(w.g); }
+        w.classList.toggle('num', !!p[1] && /^\d+$/.test(p[0])); nbRoll(w, p[0], p[1], now); });
+    ws.slice(parts.length).forEach(w => { if (w.dataset.gone) return; w.dataset.gone = 1; const o = w.lastElementChild; if (now) return w.remove();
+        if (o) { o.style.transition = NB_ROLL; o.style.transform = `translateY(${NB_OUT})`; } w.g = setTimeout(() => w.remove(), 320); });
+    if (changed) { const base = k ? 0 : 40, tot = [...BL.children].filter(w => !w.dataset.gone).reduce((a, w) => a + w.offsetWidth, 0);
+        BL.style.paddingLeft = Math.max(base, base + (BL.clientWidth - base - tot) / 2) + 'px'; }
+    if (now) requestAnimationFrame(() => requestAnimationFrame(() => BB.classList.remove('still'))); }
+// the card swaps to whatever is chosen: the details slide fully across, the old off one side as the new comes in from the other
+function nbSwap(dir) {
+    const box = $('nextbox'), S = DB.shows.find(x => x.id === big); if (!S || !box.querySelector('.nb-info')) return;
+    const sel = nbGetSel(S), I = nbInfo(S, sel), info = box.querySelector('.nb-info'), old = info.firstElementChild;
+    const key = I.key + (I.end ? I.end.w : ''); if (key === box.dataset.k && dir !== 0) { nbStripTo(box, S, sel || nextEp(S) || nbLast(S), true); return; }
+    info.querySelectorAll('.nb-ep').forEach(o => { if (o !== old) o.remove(); });
+    const nw = document.createElement('div'); nw.className = 'nb-ep'; nw.innerHTML = I.html; const d = dir || 1;
+    nw.style.transition = 'none'; nw.style.transform = `translateX(${d * 100}%)`; info.appendChild(nw); nbLines(nw); nw.offsetWidth;
+    nw.style.transition = ''; nw.style.transform = ''; if (old) { old.style.transform = `translateX(${-d * 100}%)`; setTimeout(() => old.remove(), 360); }
+    nbSetBar(box, ...nbParts(I)); nbStripColor(box, S);
+    box.dataset.k = key; box.dataset.sel = sel ? sel.join(',') : '';
     box.classList.toggle('gold', !!(I.end && I.end.gold)); box.classList.toggle('dim', !!(I.end && I.end.dim));
-    await new Promise(r => setTimeout(r, same ? 0 : 200)); delete box.dataset.busy;
-    if (box.dataset.again) { const d2 = +box.dataset.again; delete box.dataset.again; nbSwap(d2); }      // a tap while it was moving: catch up to it
+    if (I.end) { tvmazeInfo(S).then(() => { if (big === S.id) drawNextBox(false, true); }); showStatus(S); }
+    nbStripTo(box, S, sel || nextEp(S) || nbLast(S), true);
 }
 function openSeason(vq, szEl) {
     const S = DB.shows.find(x => x.id === big), cl = app.querySelector(`.cl[data-open="${big}"]`); if (!S || !cl || sOpen) return;
