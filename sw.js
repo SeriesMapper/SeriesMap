@@ -1,4 +1,4 @@
-const CACHE = 'seriesmap-v148';
+const CACHE = 'seriesmap-v149';
 const ART = 'seriesmap-art';     // series artwork: kept across versions, so it's on hand at once every launch
 const FILES = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });

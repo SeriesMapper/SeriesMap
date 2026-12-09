@@ -3324,8 +3324,8 @@ function tsPage(film) {
     for (let y = y0; y <= cur; y++) yrs.push(y); const Y = yrs.includes(TSY[film ? 'm' : 't']) ? TSY[film ? 'm' : 't'] : cur, YS = tsYear(T, Y), unit = film ? 'Films' : 'Episodes';
     const tile = (v, l, g) => `<div class="ts-t${g ? ' g' : ''}"><b class="tsfit">${v}</b><span>${l}</span></div>`;
     const wait = film ? (TM.ok() ? 'Getting genres from TMDB…' : 'Add a TMDB key in Settings to see genres') : 'Getting genres from TVmaze…';
-    const rows = Math.max(T.genres.length, T.dec.length), col = (t, L, c, none) => { const mx = Math.max(1, ...L.map(x => x[1]));
-        return `<div class="ts-col"><div class="ts-lab">${t}</div>${L.length ? L.map(([g, v]) => `<div class="ts-cb"><div><span class="tsfit">${esc(g).replace(/^(\d{4})s$/, '$1<small class="ts-s">s</small>')}</span><b class="ts-dot"></b><em>${tsN(v)}</em></div><i style="width:${Math.max(3, 100 * v / mx)}%;background:${c};opacity:${.45 + .55 * v / mx}"></i></div>`).join('') + '<div class="ts-cb" style="visibility:hidden"><div><span>.</span></div><i></i></div>'.repeat(rows - L.length) : `<div class="ts-note">${none}</div>`}</div>`; };
+    const col = (t, L, c, none) => { const mx = Math.max(1, ...L.map(x => x[1]));
+        return `<div class="ts-col"><div class="ts-lab">${t}</div>${L.length ? L.map(([g, v]) => `<div class="ts-cb"><div><span class="tsfit">${esc(g).replace(/^(\d{4})s$/, '$1<small class="ts-s">s</small>')}</span><b class="ts-dot"></b><em>${tsN(v)}</em></div><i style="width:${Math.max(3, 100 * v / mx)}%;background:${c};opacity:${.45 + .55 * v / mx}"></i></div>`).join('') : `<div class="ts-note">${none}</div>`}</div>`; };
     return `<div class="ts">
         <div class="ts-row ts-3">${tile(tsN(T.n), unit)}${tile(tsN(T.min / 60), 'Hours')}${tile(tsN(tsYear(T, cur).n), 'This year', 1)}</div>
         <div class="ts-c ts-taste" id="tstaste">${col('Top genres', T.genres, 'var(--gold)', wait)}${col('By decade', T.dec, '#7fa7d9', 'Nothing watched yet')}</div>
@@ -3336,7 +3336,14 @@ function tsPage(film) {
 function tsFit() {
     document.querySelectorAll('.ts .tsfit').forEach(el => { let fs = parseFloat(getComputedStyle(el).fontSize); const lo = el.closest('.ts-cb') ? 9 : 11;
         while (el.scrollWidth > el.clientWidth + 1 && fs > lo) el.style.fontSize = --fs + 'px'; });
-    const t = $('tstaste'); if (!t || !t.clientHeight) return; const cols = [...t.children];
+    const t = $('tstaste'); if (!t || !t.clientHeight) return; const cols = [...t.children], G = [...cols[0].querySelectorAll('.ts-cb')], D = [...cols[1].querySelectorAll('.ts-cb')];
+    // how many rows a column has room for; genres that don't fit on the left carry on under the decades when the decades leave room
+    if (G.length + D.length) { const cs = getComputedStyle(t), h = t.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - cols[0].firstElementChild.offsetHeight,
+            n = Math.max(3, Math.floor(h / ((G[0] || D[0]).offsetHeight + 2))), d = Math.min(D.length, n);
+        D.slice(d).forEach(e => e.remove()); G.slice(n, n + n - d).forEach(e => cols[1].appendChild(e)); G.slice(n + n - d).forEach(e => e.remove());
+        // the two columns get the same number of rows, so their rows line up side by side
+        const k = Math.max(...cols.map(c => c.querySelectorAll('.ts-cb').length)); cols.forEach(c => { if (!c.querySelector('.ts-cb')) return;
+            for (let i = c.querySelectorAll('.ts-cb').length; i < k; i++) c.insertAdjacentHTML('beforeend', '<div class="ts-cb" style="visibility:hidden"><div><span>.</span></div><i></i></div>'); }); }
     while (t.scrollHeight > t.clientHeight + 1 && Math.max(...cols.map(c => c.querySelectorAll('.ts-cb').length)) > 3) cols.forEach(c => { const L = c.querySelectorAll('.ts-cb'); if (L.length > 3) L[L.length - 1].remove(); }); }
 // genres aren't kept with films or series till now: fetched once each in the background while the stats screen is open (TMDB for films, TVmaze for series)
 const TSF = { busy: 0, t: 0 };
