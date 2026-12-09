@@ -2978,7 +2978,14 @@ const flick = () => { const P = []; return { add: e => { P.push([e.timeStamp, e.
     v: (sx, sy) => { if (P.length < 2) return 0; const a = P[0], b = P[P.length - 1], dt = b[0] - a[0]; return dt > 0 ? Math.max(0, ((b[1] - a[1]) * sx + (b[2] - a[2]) * sy) / dt) : 0; } }; };
 // the deck's running tally, kept for good: every film gone through, and how many went each way (an undo takes one back off)
 const dLog = () => { const L = DB.settings.dlog || (DB.settings.dlog = { n: 0, s: 0, a: 0, p: 0 });
-    if (!L.seed) { const r = Object.keys(dRej()).length; if (r > L.p) { L.n += r - L.p; L.p = r; } L.seed = 1; save(); } return L; };
+    if (!L.seed) { const r = Object.keys(dRej()).length; if (r > L.p) { L.n += r - L.p; L.p = r; } L.seed = 1; save(); }
+    // played and watchlist picks from before the tally weren't marked as Discover's, so they're found by pace: films added within 30s of another,
+    // one by one (a gap under 0.4s is an import or a list, not a swipe), before the tally began counting them itself
+    if (!L.seed2) { const t0 = Date.UTC(2026, 11, 9, 21, 55), A = DB.movies.filter(m => m.added && m.added < t0).sort((a, b) => a.added - b.added);
+        A.forEach((m, i) => { const gp = i ? m.added - A[i - 1].added : 1e9, gn = i < A.length - 1 ? A[i + 1].added - m.added : 1e9;
+            if ((gp <= 3e4 || gn <= 3e4) && gp >= 400 && gn >= 400) { L.n++; L[m.w ? 's' : 'a']++; } });
+        L.seed2 = 1; save(); }
+    return L; };
 const dLogText = () => { const L = dLog(); return `${L.n.toLocaleString()} gone through · ${L.s.toLocaleString()} played · ${L.a.toLocaleString()} watchlist · ${L.p.toLocaleString()} passed`; };
 const dTally = (k, d) => { const L = dLog(); L.n = Math.max(0, L.n + d); L[k] = Math.max(0, L[k] + d); const el = $('dlog'); if (el) el.textContent = dLogText(); };
 function discGo(how, v) { if (!DK || DK.go) return; const x = discCur(), c = $('ddeck') && $('ddeck').querySelector('.card'); if (!x || !c) return; DK.go = 1; const D = DK;
