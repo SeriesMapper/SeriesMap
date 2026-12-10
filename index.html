@@ -1774,9 +1774,13 @@ const doneCut = list => LIB().sort === 'recent' && LIB().filter !== 'done' ? lis
 const app = $('app');
 // while a window covers the page, the page isn't laid out or painted at all: opening the keyboard in a window resizes the
 // screen, and redoing every coin behind it could freeze a phone for seconds. The page keeps its height, so its scroll stays.
-new MutationObserver(() => { const on = $('win').classList.contains('on');
+// Not while the window is still hidden as a coin grows into it (the coin is on the page: hidden, its zoom wasn't seen), and taken off
+// at once, before anything moves, when a coin shrinks home (see winOff).
+const winOn = () => { const w = $('win'), on = w.classList.contains('on') && w.style.visibility !== 'hidden';
     if (on && !document.body.classList.contains('winon')) { app.style.containIntrinsicSize = 'auto ' + app.offsetHeight + 'px'; document.body.classList.add('winon'); }
-    else if (!on && document.body.classList.contains('winon')) { document.body.classList.remove('winon'); app.style.containIntrinsicSize = ''; } }).observe($('win'), { attributes: true, attributeFilter: ['class'] });
+    else if (!on && document.body.classList.contains('winon')) winOff(); };
+const winOff = () => { if (!document.body.classList.contains('winon')) return; document.body.classList.remove('winon'); app.style.containIntrinsicSize = ''; void app.offsetHeight; };
+new MutationObserver(winOn).observe($('win'), { attributes: true, attributeFilter: ['class', 'style'] });
 function go(s) { if (big) { big = null; geo = null; lockScroll(false); drawNextBox(); } screen = s; zoom = null; sure = null; acting = null; if (s.name === 'series') openS = new Set(); window.scrollTo(0, 0); render(); }
 let firstShown = false;
 // the very first time the coins come up, they wait (a moment at most) until their saved pictures are decoded, and then
@@ -2655,7 +2659,7 @@ function mGrow(el, key) {
 }
 function mShrink() {      // back from the window: the coin shrinks home, the others fly back, the bars return
     const g = mGrown; mGrown = null; const sig = g && mSig(g.key), was = g && MDRAWN.get(g.key);
-    closeWin(); mo = null;
+    closeWin(); mo = null; winOff();      // the page painted again before the coin starts home
     if (!g || !g.el.isConnected) return render();
     const head = app.querySelector(':scope > .fix-top'), foot = app.querySelector('.fix-foot'), changed = !was || was.sig !== sig;
     if (changed) { const d = mDraw(g.key); if (d) { MDRAWN.set(g.key, { sig, d }); g.el.innerHTML = svgOf(d.g); } }      // played or rewatched: the coin shows it on the way home
