@@ -234,6 +234,11 @@
     .fm.lg .ck b { font: 900 20px/1 Arial, sans-serif; } .fm.lg .ck span { font: 800 8px Arial, sans-serif; letter-spacing: .4px; text-transform: uppercase; }
     .fm.lg .ck.on { background: var(--done); }
     .fm.lg.u .ck b { color: rgba(0,0,0,.35); }
+    .lgpill { flex: none; align-self: center; display: flex; margin: 0 8px 0 4px; border: 3px solid #000; border-radius: 20px; overflow: hidden; background: #fff; }
+    .lgpill i { width: 40px; height: 30px; display: flex; align-items: center; justify-content: center; font: 900 14px Arial, sans-serif; font-style: normal; color: #bbb; cursor: pointer; }
+    .lgpill i + i { border-left: 3px solid #000; } .lgpill i.o.on { background: #4f7db3; color: #fff; } .lgpill i.w.on { background: var(--done); color: #000; }
+    .lgpill i.off { opacity: .35; cursor: default; } .lgpill i.sure { background: var(--color-1); color: #fff; } .lgpill.open i.w { box-shadow: inset 0 0 0 3px var(--gold); }
+    .lgsd .lgpill { margin: 0 -6px 0 10px; } .lgsd .lgpill i { height: 26px; }
     .lgsd .gown { flex: none; display: flex; align-items: center; justify-content: center; width: 44px; height: 26px; margin: -2px -8px -2px 10px; border: 3px solid #000; border-radius: 6px; background: #fff; color: #b5b5b5; font: 800 9px Arial, sans-serif; font-style: normal; }
     .lgsd .gown.on { background: #4f7db3; color: #fff; } .lgsd .gown.sure { background: var(--color-1); color: #fff; } .lgsd .gown.off { opacity: .35; } .lgsd .gown svg { width: 16px !important; height: 16px !important; }
     .lgsd span { margin-left: auto; }
@@ -2141,6 +2146,9 @@ const slogLocal = S => { const L = []; S.seasons.forEach((s, k) => s.eps.forEach
 // every episode, season by season under a short divider; on the right of each, whether it's watched and whether it's owned.
 // Tapping that opens a list under it to set either (one open at a time, opening and closing at once).
 const LG_OWN = '<svg viewBox="0 0 24 24" style="width:20px;height:20px"><circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/></svg>';      // a disc: owned
+// the owned | watched pill, on every row of the watch log
+const lgPill = (o, w, ao, aw, off, open, sure) => `<span class="lgpill${open ? ' open' : ''}"><i class="o${o ? ' on' : ''}${off ? ' off' : ''}${sure ? ' sure' : ''}" ${ao}>${sure ? '?' : LG_OWN}</i><i class="w${w ? ' on' : ''}" ${aw}>${LG_CK}</i></span>`;
+const LG_CK = '<svg viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 let slogDD = null, slogSure = null;      // slogSure: a season's or the series' option tapped once, waiting for the second tap      // the episode whose list is open: 'season:episode'
 function openShowLog(S) {
     logEl = document.createElement('div'); logEl.className = 'win sp on logwin'; logEl.style.zIndex = 40; slogDD = null; document.body.appendChild(logEl);
@@ -2190,18 +2198,17 @@ function drawShowLog(S) {
     const row = (s, k, e, ee) => { const id = k + ':' + ee, out = aired(e), at = realAt(e.wa), open = slogDD === id;
         const when = e.w ? (at ? 'Watched ' + slogWhen(at) : 'Played · date unknown') + (e.pl > 1 ? ' · ' + e.pl + ' plays' : '') : out ? (e.a ? 'Aired ' + airDay(e.a) : 'Not watched') : 'Airs ' + airDay(e.a);
         const opt = (a, l, on, off) => `<button class="lgo${on ? ' on' : ''}${off ? ' off' : ''}" ${off ? 'disabled' : `data-lx="${a}:${k}:${ee}"`}>${l}</button>`;
-        return `<div class="fm lg${e.w ? ' w' : ''}${out ? '' : ' u'}${open ? ' open' : ''}"><div class="n">${e.n || ee + 1}</div><div class="t">${esc(e.t || 'Episode ' + (e.n || ee + 1))}<small>${when}</small></div>`
-            // owned: its own checkbox, tapped to turn on and off at once; then the watched one, which opens the dropdown
-            + `<div class="ck own${e.o ? ' on' : ''}${out ? '' : ' off'}" ${out ? `data-lx="${e.o ? 'unown' : 'own'}:${k}:${ee}"` : ''}>${LG_OWN}<span>Owned</span></div>`
-            + `<div class="ck${e.w ? ' on' : ''}${open ? ' open' : ''}" data-lx="dd:${k}:${ee}"><b>${e.w ? '✓' : out ? '' : '—'}</b><span>Watched</span></div></div>`
+        return `<div class="fm lg${e.w ? ' w' : ''}${out ? '' : ' u'}${open ? ' open' : ''}"><div class="n">${e.n || ee + 1}</div><div class="t">${esc(e.t || 'Episode ' + (e.n || ee + 1))}<small>${when}${e.o ? ' · Owned' : ''}</small></div>`
+            // the pill: owned on the left (tapped on and off at once), watched on the right (opens its dropdown)
+            + lgPill(e.o, e.w, out ? `data-lx="${e.o ? 'unown' : 'own'}:${k}:${ee}"` : '', `data-lx="dd:${k}:${ee}"`, !out, open) + `</div>`
             + (open ? `<div class="lgdd"><div class="lgacts">${opt('now', 'Watched today', e.w && at, !out)}${opt('unk', 'Date unknown', e.w && !at, !out)}</div><div class="lgacts">${opt('not', 'Not watched', !e.w)}${opt('rw', 'Rewatch', 0, !e.w)}</div></div>` : ''); };
     // a whole season's or the series' card: tap it for the same dropdown, to mark all its episodes at once
     const grp = (id, title, eps, wl) => { const open = slogDD === id, st = grpSt(eps, wl), [g, q] = id.split(':'), w = eps.filter(e => e.w).length;
         const out = eps.filter(aired), ost = out.length && out.every(e => e.o) ? 'own' : eps.some(e => e.o) ? '' : 'unown';
         const opt = (a, l, off) => { const sure = slogSure === a + ':' + g + ':' + q; return `<button class="lgo${sure ? ' sure' : st === a || ost === a ? ' on' : ''}" ${off ? 'disabled' : `data-lx="${a}:${g}:${q}"`}>${sure ? 'Sure? Tap again' : l}</button>`; };
-        return `<div class="lgsd${open ? ' open' : ''}${g === 'a' ? ' all' : ''}" data-lx="dd:${g}:${q}"><b>${title}</b><span>${wl ? '<em>Watchlist</em>' : ''}${eps.some(e => e.o) ? '<em style="background:#fff">' + eps.filter(e => e.o).length + ' owned</em>' : ''}${w} / ${eps.length}${st === 'now' || st === 'unk' ? ' ✓' : ''}</span>`
-            + (() => { const gs = slogSure === 'gown:' + g + ':' + q, a = ost === 'own' ? 'unown' : 'own';      // its Owned box: owns every aired episode in it, or none once all are
-                return `<i class="gown${ost === 'own' ? ' on' : ''}${gs ? ' sure' : ''}${out.length ? '' : ' off'}" ${out.length ? `data-lx="gown:${g}:${q}"` : ''} title="Owned">${gs ? 'Sure?' : LG_OWN}</i>`; })() + `</div>`
+        const gs = slogSure === 'gown:' + g + ':' + q, no = eps.filter(e => e.o).length;
+        return `<div class="lgsd${open ? ' open' : ''}${g === 'a' ? ' all' : ''}" data-lx="dd:${g}:${q}"><b>${title}</b><span>${wl ? '<em>Watchlist</em>' : ''}${no} owned · ${w}/${eps.length}</span>`
+            + lgPill(ost === 'own', st === 'now' || st === 'unk', out.length ? `data-lx="gown:${g}:${q}"` : '', `data-lx="dd:${g}:${q}"`, !out.length, open, gs) + `</div>`
             + (open ? `<div class="lgdd"><div class="lgacts">${opt('now', 'Watched today')}${opt('unk', 'Date unknown')}</div><div class="lgacts">${opt('not', 'Not watched')}${opt('wl', 'Watchlist')}</div><div class="lgacts">${opt('rw', 'Rewatch', !w)}</div></div>` : ''); };
     logEl.classList.toggle('ddon', !!slogDD);
     logEl.innerHTML = `<div class="sh-head"><div class="bk" data-lx="back">Back</div><h2>Watch log</h2></div><div class="lgdim" data-lx="dim"></div><div class="body">
