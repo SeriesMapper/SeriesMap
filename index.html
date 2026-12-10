@@ -280,18 +280,21 @@
     .bfbar { height: 14px; margin: 4px 0 6px; border: 3px solid #000; border-radius: 8px; background: #fff; overflow: hidden; } .bfbar i { display: block; height: 100%; background: var(--done); }
     .bfline { display: flex; justify-content: space-between; margin-bottom: 6px; font: 700 12px Arial, sans-serif; color: rgba(255,255,255,.7); }
     /* Movies' views */
-    .mban { display: flex; flex-direction: column; gap: 6px; padding: 2px 0 8px; }
+    .mban { display: grid; grid-template-columns: repeat(var(--bc, 1), minmax(0, 1fr)); gap: 6px; padding: 2px 0 8px; }
+    .mban .bn, .mpos .ps { container-type: inline-size; }      /* titles size with their card, however many across */
+    .views.acr { margin-top: 8px; }
     .mban .bn { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: var(--bg-2); border: 3px solid #000; cursor: pointer; }
     .mban .bn img, .mpos .ps img, .mdec .ps img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
     .mban .bn img { object-position: center; }
     /* the title over the banner's foot: a dim gradient under it, bold and large, two lines at most, split evenly */
     .mban .bn::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 62%; background: linear-gradient(180deg, rgba(0,0,0,0), rgba(0,0,0,.45) 45%, rgba(0,0,0,.82)); pointer-events: none; }
-    .mban .bn .bt { position: absolute; z-index: 1; left: 14px; right: 14px; bottom: 10px; text-align: center; font: 800 clamp(20px, 6.2vw, 28px)/1.08 var(--sans); color: #fff; text-shadow: 0 1px 6px rgba(0,0,0,.5);
+    .mban .bn .bt { position: absolute; z-index: 1; left: 3.7cqw; right: 3.7cqw; bottom: 2.7cqw; text-align: center; font: 800 7.2cqw/1.08 var(--sans); color: #fff; text-shadow: 0 1px 6px rgba(0,0,0,.5);
         text-wrap: balance; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }      /* TMDB backdrops are 16:9: shown whole */
     .mban .ph, .mpos .ph, .mdec .ph { position: absolute; inset: 0; display: grid; place-items: center; padding: 6px; text-align: center; font: 800 12px/1.2 Arial, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: rgba(255,255,255,.5); }
     .mban .bn.w, .mpos .ps.w, .mdec .ps.w { border-color: var(--gold); }
     .mban .bn.u img, .mpos .ps.u img, .mdec .ps.u img { opacity: .55; }
-    .mpos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 2px 0 8px; }
+    .mpos { display: grid; grid-template-columns: repeat(var(--pc, 3), minmax(0, 1fr)); gap: 6px; padding: 2px 0 8px; }
+    .mpos .ps .ph { font-size: 10cqw; padding: 5cqw; }
     .mpos .ps, .mdec .ps { position: relative; aspect-ratio: 2 / 3; border-radius: 10px; overflow: hidden; background: var(--bg-2); border: 3px solid #000; cursor: pointer; }
     .mdec .shelf { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 calc(-1 * var(--margin, 4px)); padding: 0 var(--margin, 4px) 2px; scroll-snap-type: x proximity; }
     .mdec .shelf::-webkit-scrollbar { display: none; } .mdec .shelf .ps { flex: none; width: 104px; scroll-snap-align: start; }
@@ -1308,10 +1311,10 @@ function unSearch() { clearTimeout(qTimer); if (DB.settings.kind === 'movies') {
 document.addEventListener('pointerdown', e => { if (!e.target.closest('#sort-close')) return; e.preventDefault(); e.stopPropagation(); eatTap = Date.now(); unSearch(); }, true);
 let eatTap = 0;      // the tap that closed the search ends on the Filter / Sort card: it mustn't open the window too
 document.addEventListener('click', e => { if (Date.now() - eatTap < 700) { eatTap = 0; e.preventDefault(); e.stopPropagation(); } }, true);
-const MLIB = () => (DB.settings.mlib = Object.assign({ filter: 'all', sort: 'name', desc: false, view: 'clusters' }, DB.settings.mlib));
+const MLIB = () => (DB.settings.mlib = Object.assign({ filter: 'all', sort: 'name', desc: false, view: 'clusters', bcols: 1, pcols: 3 }, DB.settings.mlib));
 // how Movies shows its films: [key, name, caption]
-const MVIEWS = [['clusters', 'Clusters', 'Every film as its coin'], ['banners', 'Banners', 'Each film’s TMDB backdrop as a banner, all the same height'],
-    ['posters', 'Posters', 'A wall of posters, three across'], ['simple', 'Simple', 'A card each: poster, title, year and length, last played'],
+const MVIEWS = [['clusters', 'Clusters', 'Every film as its coin'], ['banners', 'Banners', 'Each film’s TMDB backdrop with its title, 1 to 3 across'],
+    ['posters', 'Posters', 'A wall of posters, 3 to 6 across'], ['simple', 'Simple', 'A card each: poster, title, year and length, last played'],
     ['decades', 'Decades', 'A shelf of posters for each decade, swiped sideways']];
 const MFILTERS = [
     ['all', 'All films', 'Every film you have'],
@@ -1338,12 +1341,14 @@ function openMSortWin() {
     const L = MLIB(), arrow = '<svg viewBox="0 0 40 40"><polygon points="10.4,29.6 29.6,29.6 20,13" fill="currentColor" stroke="currentColor" stroke-width="5" stroke-linejoin="round"/></svg>';
     win.className = 'win sp on';
     win.innerHTML = `<div class="sh-head"><div class="bk" data-x="back">Back</div><h2>Sort, Filter and View</h2></div><div class="body">
-        <div class="so-sec"><div class="ldv">View</div>${MVIEWS.map(([k, n, c]) => `<div class="so ${L.view === k ? 'on' : ''}" data-v="${k}"><b>${n}</b><span>${esc(c)}</span></div>`).join('')}</div>
+        <div class="so-sec"><div class="ldv">View</div>${MVIEWS.map(([k, n, c]) => `<div class="so ${L.view === k ? 'on' : ''}" data-v="${k}"><b>${n}</b><span>${esc(c)}</span></div>`).join('')}
+        ${L.view === 'banners' || L.view === 'posters' ? `<div class="views acr">${(L.view === 'banners' ? [1, 2, 3] : [3, 4, 5, 6]).map(n => `<div class="${(L.view === 'banners' ? L.bcols || 1 : L.pcols || 3) === n ? 'on' : ''}" data-c="${n}">${n} across</div>`).join('')}</div>` : ''}</div>
         <div class="so-sec"><div class="ldv">Filter</div>${MFILTERS.map(([k, n, c]) => `<div class="so ${L.filter === k ? 'on' : ''}" data-f="${k}"><b>${n}</b><span>${esc(c)}</span></div>`).join('')}</div>
         <div class="ldv">Sort</div>${MSORTS.map(([k, n, ca, cd]) => `<div class="so ${L.sort === k ? 'on' : ''} ${L.sort === k && L.desc ? 'desc' : ''}" data-s="${k}"><b>${n}</b><span>${esc(L.sort === k && L.desc ? cd : ca)}</span><i>${arrow}</i></div>`).join('')}</div>`;
-    win.onclick = ev => { const el = ev.target.closest('[data-x],[data-f],[data-s],[data-v]'); if (!el) return; const d = el.dataset;
+    win.onclick = ev => { const el = ev.target.closest('[data-x],[data-f],[data-s],[data-v],[data-c]'); if (!el) return; const d = el.dataset;
         if (d.x === 'back') { win.className = 'win'; closeWin(); return render(); }
         if (d.v) L.view = d.v;
+        if (d.c) { if (L.view === 'banners') L.bcols = +d.c; else L.pcols = +d.c; }
         if (d.f) L.filter = d.f;
         if (d.s) { if (L.sort === d.s) L.desc = !L.desc; else { L.sort = d.s; L.desc = false; } }
         save(); render(); const top = win.querySelector('.body').scrollTop; openMSortWin(); win.querySelector('.body').scrollTop = top; };
@@ -2584,9 +2589,9 @@ const mPoster = m => m.trakt ? `<img src="https://media.trakt.tv/movies/${m.trak
 const mBanSrc = m => m.bd ? 'https://image.tmdb.org/t/p/w780' + m.bd : m.bd === '' || !m.tmdb || !TM.ok() ? (m.trakt ? `https://media.trakt.tv/movies/${m.trakt}/thumb/fanart.webp` : '') : null;
 const mTag = m => (m.w ? ' w' : '') + (mOwn(m) ? ' o' : '') + (mOut(m) ? '' : ' u');
 function mViewHTML(films, v) {
-    if (v === 'banners') return `<div class="mban">${films.map(m => { const src = mBanSrc(m);
+    if (v === 'banners') return `<div class="mban" style="--bc:${MLIB().bcols || 1}">${films.map(m => { const src = mBanSrc(m);
         return `<div class="bn${mTag(m)}" data-mo="s:${m.id}" ${src === null ? `data-bd="${m.id}"` : ''}>${src ? `<img src="${src}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}<span class="bt">${esc(m.t)}</span></div>`; }).join('')}</div>`;
-    if (v === 'posters') return `<div class="mpos">${films.map(m => `<div class="ps${mTag(m)}" data-mo="s:${m.id}"><span class="ph">${esc(m.t)}</span>${mPoster(m)}</div>`).join('')}</div>`;
+    if (v === 'posters') return `<div class="mpos" style="--pc:${MLIB().pcols || 3}">${films.map(m => `<div class="ps${mTag(m)}" data-mo="s:${m.id}"><span class="ph">${esc(m.t)}</span>${mPoster(m)}</div>`).join('')}</div>`;
     if (v === 'decades') { const by = new Map(); films.forEach(m => { const k = m.y ? Math.floor(m.y / 10) * 10 + 's' : 'No year'; (by.get(k) || by.set(k, []).get(k)).push(m); });
         const keys = [...by.keys()].sort((a, b) => a === 'No year' ? 1 : b === 'No year' ? -1 : MLIB().sort === 'year' && MLIB().desc ? b.localeCompare(a) : a.localeCompare(b));
         return `<div class="mdec">${keys.map(k => `<div class="dv">${k} · ${by.get(k).length}</div><div class="shelf">${by.get(k).map(m => `<div class="ps${mTag(m)}" data-mo="s:${m.id}"><span class="ph">${esc(m.t)}</span>${mPoster(m)}</div>`).join('')}</div>`).join('')}</div>`; }
