@@ -939,11 +939,11 @@ const { drawShow, drawSeason, seasonTabs, cornerTab, bandText, drawPath, rings }
         const OUT = RO + RW / 2, m = 3 * s, ringR = OUT + m, id = 'tab' + (uid++);
         let R = 31.2 * s;
         const spot = H => { const cc = H - R, cr = R - m, inside = (x, y) => { if (x > H - m || -y > H - m) return false; if (x > cc && -y > cc) return Math.hypot(x - cc, -y - cc) <= cr; return true; };
-            let b = [0, 0]; for (let d = ringR; d < Math.SQRT2 * H; d += .5 * s) { const c = d / Math.SQRT2; let lo = 0, hi = 60 * s;
+            let b = [0, 0]; for (let d = ringR; d < Math.SQRT2 * H; d += .5 * s) { const c = d / Math.SQRT2; let lo = 0, hi = 80 * s;
                 for (let it = 0; it < 22; it++) { const h = (lo + hi) / 2, ok = [[c - h, -c - h], [c + h, -c - h], [c - h, -c + h], [c + h, -c + h]].every(([x, y]) => inside(x, y)) && Math.hypot(c - h, -c + h) >= ringR; if (ok) lo = h; else hi = h; }
                 if (lo > b[1]) b = [d, lo]; } return b; };
-        const grow = want => { let H = RO - 22 * s + RW / 2, b = spot(H); while (b[1] < want && H < OUT + 40 * s) { H += .5 * s; b = spot(H); } return [H, b]; };   // reaches out until the symbol fits
-        let [H, b] = fixH ? [fixH, spot(fixH)] : grow(9.5 * s);
+        const grow = want => { let H = RO - 22 * s + RW / 2, b = spot(H); while (b[1] < want && H < OUT + 80 * s) { H += .5 * s; b = spot(H); } return [H, b]; };   // reaches out until the symbol fits
+        let [H, b] = fixH ? [fixH, spot(fixH)] : grow((bl ? 16.7 : 9.5) * s);      // a Back tab (bottom-left) is bigger, for a thumb
         const f = bl ? (x, y) => [2 * C - x, 2 * C - y] : (x, y) => [x, y], Q = (x, y) => f(C + x, C + y).map(v => v.toFixed(1)).join(' '), e = 30 * s;
         const path = `M ${Q(-e, -H)} L ${Q(H - R, -H)} A ${R.toFixed(1)} ${R.toFixed(1)} 0 0 1 ${Q(H, -H + R)} L ${Q(H, e)} L ${Q(-e, e)} Z`;   // runs on under the coin
         const d = b[0] / Math.SQRT2, [ix, iy] = f(C + d, C - d);
