@@ -196,7 +196,7 @@
     .field .cl svg * { pointer-events: none; }
     .field .cl.big { z-index: 2; }
     /* ===== Movies ===== */
-    .kind-row .gt-tab { height: 40px; }
+    .kind-row .gt-tab { height: 40px; padding: 0 2px; font-size: min(.74rem, 2.7vw); }      /* five across now: Movies, Television, List, Data, Settings */
     .mfield { position: relative; margin: 4px 0 6px; }
     .mfield .mcl { position: absolute; left: 0; top: 0; cursor: pointer; }
     .cover { position: absolute; inset: 0; pointer-events: none; }
@@ -1834,24 +1834,25 @@ function renderMain() {
     else if (tab === 'stats') body = tsPage(false);
     else if (tab === 'data') body = dataPage();
     else body = settingsPage();
-    if (film && tab !== 'data' && tab !== 'settings') body = tab === 'main' ? moviesPage() : tab === 'soon' ? moviesSoon() : tsPage(true);
+    if (film && tab !== 'data' && tab !== 'settings' && tab !== 'list') body = tab === 'main' ? moviesPage() : tab === 'soon' ? moviesSoon() : tsPage(true);
+    if (tab === 'list') body = lsecNow() === 'tpl' ? tvPlaylists() : moviesPage();
     // top row: Movies, Television, and Data and Settings (shared by both); the second row only for Movies and Television
-    const shared = tab === 'data' || tab === 'settings', topAct = shared ? tab : film ? 'movies' : 'tv';
-    const kindRow = `<div class="gt-top kind-row">${[['movies', 'Movies', 'var(--color-7)', 'kind'], ['tv', 'Television', 'var(--color-11)', 'kind'], ['data', 'Data', 'var(--color-2)', 'tab'], ['settings', 'Settings', 'var(--color-5)', 'tab']].map(([id, label, color, at]) => `<div class="gt-tab ${id === topAct ? 'active' : ''}" data-${at}="${id}" style="--tab-color:${color}"><span>${label}</span></div>`).join('')}</div>`;
-    const third = tab === 'main';      // a third row of header under the tabs
-    const rows = shared ? 1 : third ? 3 : 2;
+    const shared = tab === 'data' || tab === 'settings' || tab === 'list', topAct = shared ? tab : film ? 'movies' : 'tv';
+    const kindRow = `<div class="gt-top kind-row">${[['movies', 'Movies', 'var(--color-7)', 'kind'], ['tv', 'Television', 'var(--color-11)', 'kind'], ['list', 'List', 'var(--color-4)', 'tab'], ['data', 'Data', 'var(--color-2)', 'tab'], ['settings', 'Settings', 'var(--color-5)', 'tab']].map(([id, label, color, at]) => `<div class="gt-tab ${id === topAct ? 'active' : ''}" data-${at}="${id}" style="--tab-color:${color}"><span>${label}</span></div>`).join('')}</div>`;
+    const third = tab === 'main' && !film;      // a third row of header under the tabs (Television's sort card)
+    const rows = tab === 'list' ? 2 : shared ? 1 : third ? 3 : 2;
     const srt = SORTS.find(x => x[0] === L.sort) || SORTS[0];      // the sort's way round, as Stack Tracker shows it: ▲ or ▼
     const dirMark = srt[3] ? `<i class="dir"><svg viewBox="0 0 40 40"><polygon points="${L.desc ? '10.4,11 29.6,11 20,27.6' : '10.4,29 29.6,29 20,12.4'}" fill="var(--ink)" stroke="var(--ink)" stroke-width="5" stroke-linejoin="round"/></svg></i>` : '';
     app.innerHTML = `<div class="fix-top${big && tab === 'main' ? ' away' : ''}">${kindRow}${shared ? '' : topTabs(tab, [['main', 'Main', 'var(--color-1)'], ['soon', 'Upcoming', 'var(--color-6)'], ['stats', 'Stats', 'var(--color-3)']])}
-        ${film && tab === 'main' ? `<div class="gt-row2 sxrow"><div class="gt-top">${MSECS.map(([id, label, color]) => `<div class="gt-tab ${id === (DB.settings.msec || 'all') ? 'active' : ''}" data-msec="${id}" style="--tab-color:${color}"><span>${label}</span></div>`).join('')}</div></div>` : ''}
+        ${tab === 'list' ? `<div class="gt-top">${LSECS.map(([id, label, color]) => `<div class="gt-tab ${id === lsecNow() ? 'active' : ''}" data-lsec="${id}" style="--tab-color:${color}"><span>${label}</span></div>`).join('')}</div>` : ''}
         ${!film && tab === 'main' ? `<div class="gt-row2"><div id="sort-card" class="${searching ? 'searching' : ''}" data-a="sortwin"><span id="sort-search" data-a="search">${ic('mag', 12)}</span><input id="sort-q" value="${esc(q)}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Search series"><span id="sort-close" data-a="unsearch">${ic('x', 12)}</span>
             <span class="sk">Filter:</span><span class="sv">${SHORT[L.filter] || 'All'}</span><span class="sk">• Sort:</span><span class="sv">${dirMark}${SHORT[srt[0]]}</span><span class="sk">• View:</span><span class="sv">${esc((VIEWS.find(x => x[0] === L.view) || VIEWS[0])[1])}</span></div></div>` : ''}</div>
         <div class="page" style="${tab === 'stats' ? 'padding-bottom:0;' : ''}padding-top:calc(env(safe-area-inset-top) + ${[54, 99, 131][rows - 1]}px)">${body}</div>
-        ${tab === 'main' ? '<div class="fix-foot' + (big && screen.name === 'main' ? ' away' : '') + '"><div class="gt-foot">' + (film && (DB.settings.msec || 'all') === 'lists' ? '<div class="gt-add" data-a="pldisc">Discover New Playlists</div>' : '<div class="gt-add" data-a="add">+ Add New</div>') + '</div></div>' : ''}`;
+        ${tab === 'main' || (tab === 'list' && lsecNow() !== 'tpl') ? '<div class="fix-foot' + (big && screen.name === 'main' ? ' away' : '') + '"><div class="gt-foot">' + (tab === 'list' && lsecNow() === 'mpl' ? '<div class="gt-add" data-a="pldisc">Discover New Playlists</div>' : `<div class="gt-add" data-a="${tab === 'list' ? 'addfilm' : 'add'}">+ Add New</div>`) + '</div></div>' : ''}`;
     const qi = $('sort-q'); if (qi) { qi.oninput = () => { clearTimeout(qi.t); qi.t = setTimeout(() => { q = qi.value; const p = qi.selectionStart; renderMain(); const n = $('sort-q'); n.focus(); n.setSelectionRange(p, p); }, 200); };
         qi.onkeydown = e => { if (e.key === 'Enter') qi.blur(); }; }
     if (tab === 'settings') wireSettings(); if (tab === 'data') wireData(); if (tab === 'stats') tsFit();
-    if (film) { const ms = $('mpslot'); if (ms) mountMPage(ms); mFill(); }
+    if (film || tab === 'list') { const ms = $('mpslot'); if (ms) mountMPage(ms); mFill(); }
     const slot = $('fieldslot'); if (slot) mountField(slot, libList(), pageW() - 8);
     drawZoom(big && DB.shows.find(x => x.id === big)); drawNextBox(false);
     app.querySelectorAll('.nest-card').forEach(swipe);
@@ -2365,10 +2366,16 @@ let mPageW = 0, mResizeT = 0;
 addEventListener('resize', () => { if (DB.settings.kind !== 'movies' || screen.name !== 'main' || (screen.tab || 'main') !== 'main') return;
     clearTimeout(mResizeT); mResizeT = setTimeout(() => { const vw = document.documentElement.clientWidth || innerWidth; if (Math.abs(vw - mPageW) > 1) render(); }, 120); });
 const MSECS = [['all', 'All', 'var(--color-1)'], ['fr', 'Franchises', 'var(--color-5)'], ['lists', 'Playlists', 'var(--color-2)']];
+// the List tab (in the top row): movie playlists, TV playlists and franchises, in a second row of their own
+const LSECS = [['mpl', 'Movie playlists', 'var(--color-2)'], ['tpl', 'TV playlists', 'var(--color-11)'], ['fr', 'Franchises', 'var(--color-5)']];
+const lsecNow = () => DB.settings.lsec || 'mpl';
+// what the films' page shows: in the List tab, its playlists or franchises; under Movies, every film
+const msecNow = () => screen.tab === 'list' ? (lsecNow() === 'fr' ? 'fr' : 'lists') : 'all';
+const tvPlaylists = () => '<div class="empty">NO TV PLAYLISTS YET</div>';
 function moviesPage() { return '<div id="mpslot"></div>'; }
 const MPAGE = new Map();      // each of All · Franchises · Films · Playlists, built once and kept until the films change
 function mountMPage(slot) {
-    const sec = DB.settings.msec || 'all', vw = document.documentElement.clientWidth || innerWidth || 0;
+    const sec = msecNow(), vw = document.documentElement.clientWidth || innerWidth || 0;
     const key = vw + '|' + DB.movies.map(m => m.id + (m.w ? 1 : 0) + (m.o ? 1 : 0) + (mOut(m) ? 1 : 0) + m.t).join() + '|' + DB.mgroups.map(G => G.name + G.kind + G.color + G.films.join() + (G.shows || []).map(id => { const S = DB.shows.find(x => x.id === id); return S ? lookKey(S) : id; }).join()).join('/');
     let c = MPAGE.get(sec); if (!c || c.key !== key) { const n = document.createElement('div'); n.innerHTML = moviesPageHTML(); c = { key, node: n }; MPAGE.set(sec, c); }
     slot.appendChild(c.node);
@@ -2377,7 +2384,7 @@ function moviesPageHTML() {
     if (!DB.movies.length && !DB.mgroups.length) return '<div class="empty">NO FILMS YET — TAP ADD NEW</div>';
     // the page's real width: an installed app can start with no width yet (innerWidth 0), which drew every cluster
     // at no size, piled on each other; it's drawn again once the width comes in
-    const vw = document.documentElement.clientWidth || innerWidth || 0, sec = DB.settings.msec || 'all', W = (vw >= 200 ? vw : 360) - 8;
+    const vw = document.documentElement.clientWidth || innerWidth || 0, sec = msecNow(), W = (vw >= 200 ? vw : 360) - 8;
     mPageW = vw;
     const fr = DB.mgroups.filter(G => G.kind === 'fr').sort((a, b) => sortT(a.name).localeCompare(sortT(b.name)));
     const AUTO = ['unplayed', 'owned', 'soon'], ls = DB.mgroups.filter(G => G.kind === 'list').map((G, i) => [G, i])      // the automatic playlists first
@@ -3190,11 +3197,12 @@ async function mImport(what) {
 // ===== TAPS =====
 document.addEventListener('click', ev => {
     if (ev.target.closest('#win')) return;
-    const el = ev.target.closest('#sort-search,#sort-close') || ev.target.closest('[data-a],[data-kind],[data-msec],[data-mstab],[data-mo],[data-tab],[data-stab],[data-tsy],[data-open],[data-mv],[data-season],[data-ep],[data-sall],[data-smv],[data-sdel],[data-emv],[data-edel],[data-eadd],.sz,.ep[data-s]'); if (!el) return;
+    const el = ev.target.closest('#sort-search,#sort-close') || ev.target.closest('[data-a],[data-kind],[data-msec],[data-lsec],[data-mstab],[data-mo],[data-tab],[data-stab],[data-tsy],[data-open],[data-mv],[data-season],[data-ep],[data-sall],[data-smv],[data-sdel],[data-emv],[data-edel],[data-eadd],.sz,.ep[data-s]'); if (!el) return;
     const d = el.dataset, a = d.a, S = DB.shows.find(x => x.id === (screen.name === 'series' ? screen.id : big));
     if (!(d.sdel !== undefined || d.edel !== undefined || a === 'del')) sure = null;
     // main window
-    if (d.kind) { DB.settings.kind = d.kind; save(); if (screen.name === 'main' && (screen.tab === 'data' || screen.tab === 'settings')) screen.tab = 'main'; window.scrollTo(0, 0); return render(); }
+    if (d.kind) { DB.settings.kind = d.kind; save(); if (screen.name === 'main' && (screen.tab === 'data' || screen.tab === 'settings' || screen.tab === 'list')) screen.tab = 'main'; window.scrollTo(0, 0); return render(); }
+    if (d.lsec) { DB.settings.lsec = d.lsec; save(); window.scrollTo(0, 0); return render(); }
     if (d.msec) { DB.settings.msec = d.msec; save(); window.scrollTo(0, 0); return render(); }
     if (d.mstab) { DB.settings.mstab = d.mstab; save(); window.scrollTo(0, 0); return render(); }
     if (d.mo) return el.classList.contains('mcl') && el.closest('.mfield') ? mGrow(el, d.mo) : openMo(d.mo);
@@ -3208,6 +3216,7 @@ document.addEventListener('click', ev => {
     if (a === 'sortwin') { if (searching) { $('sort-q').focus(); return; } return openSortWin(); }
     if (a === 'setcard') { const X = DB.shows.find(x => x.id === big); return X && openMore(X); }      // the opened series' Settings card
     if (a === 'add') return DB.settings.kind === 'movies' ? openMovieAdd() : openAdd();
+    if (a === 'addfilm') return openMovieAdd();      // the List tab's franchises: a film to add
     if (a === 'pldisc') return openListDeck();
     if (a === 'cancel') { acting = null; return render(); }
     if (a === 'edit') { const id = acting; return go({ name: 'series', id, build: true }); }
