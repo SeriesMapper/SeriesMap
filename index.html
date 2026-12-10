@@ -2167,10 +2167,11 @@ function epSet(S, k, ee, a) { const now = new Date().toISOString(), L = []; epTo
 // a whole season (q) or the whole series (q null) at once: watched today, played on an unknown date, not watched, or onto the watchlist
 // (as a film: the watchlist is for what's not watched, so its episodes are unmarked). Episodes not out yet are left alone.
 function groupSet(S, q, a) { const now = new Date().toISOString(), ks = q === null ? S.seasons.map((_, k) => k) : [q], L = [];
-    ks.forEach(k => S.seasons[k].eps.forEach((e, ee) => epTo(S, k, ee, a, now, L))); trReplace(S, L, a === 'unk' ? 'unknown' : now);
+    ks.forEach(k => S.seasons[k].eps.forEach((e, ee) => { if ((a === 'own' || a === 'unown') && !aired(e)) return; epTo(S, k, ee, a, now, L); })); trReplace(S, L, a === 'unk' ? 'unknown' : now);      // owning: only episodes that are out
     // the watchlist: kept here, and on Trakt's watchlist when it's linked (the series, or just that season)
     const wl = a === 'wl', body = { shows: [Object.assign({ ids: { trakt: S.trakt } }, q === null ? {} : { seasons: [{ number: S.seasons[q].n }] })] };
     const was = q === null ? S.wl || S.seasons.some(s => s.wl) : S.wl || S.seasons[q].wl;
+    if (a === 'own' || a === 'unown') { S.updated = Date.now(); return save(); }      // owning doesn't touch the watchlist
     if (q === null) { if (wl) S.wl = 1; else delete S.wl; S.seasons.forEach(s => delete s.wl); }
     else { if (wl) { if (!S.wl) S.seasons[q].wl = 1; } else { delete S.seasons[q].wl; if (S.wl) { delete S.wl; S.seasons.forEach((s, k) => { if (k !== q) s.wl = 1; }); } } }
     if (T.on() && S.trakt && (wl || was)) T.req(wl ? '/sync/watchlist' : '/sync/watchlist/remove', { method: 'POST', body, auth: true }).catch(() => {});
@@ -2187,9 +2188,10 @@ function drawShowLog(S) {
             + (open ? `<div class="lgdd"><div class="lgacts">${opt('now', 'Watched today', e.w && at, !out)}${opt('unk', 'Date unknown', e.w && !at, !out)}</div><div class="lgacts">${opt('not', 'Not watched', !e.w)}${opt('rw', 'Rewatch', 0, !e.w)}</div><div class="lgacts">${opt('own', 'Owned', e.o)}${opt('unown', 'Not owned', !e.o)}</div></div>` : ''); };
     // a whole season's or the series' card: tap it for the same dropdown, to mark all its episodes at once
     const grp = (id, title, eps, wl) => { const open = slogDD === id, st = grpSt(eps, wl), [g, q] = id.split(':'), w = eps.filter(e => e.w).length;
-        const opt = (a, l, off) => { const sure = slogSure === a + ':' + g + ':' + q; return `<button class="lgo${sure ? ' sure' : st === a ? ' on' : ''}" ${off ? 'disabled' : `data-lx="${a}:${g}:${q}"`}>${sure ? 'Sure? Tap again' : l}</button>`; };
-        return `<div class="lgsd${open ? ' open' : ''}${g === 'a' ? ' all' : ''}" data-lx="dd:${g}:${q}"><b>${title}</b><span>${wl ? '<em>Watchlist</em>' : ''}${w} / ${eps.length}${st === 'now' || st === 'unk' ? ' ✓' : ''}</span></div>`
-            + (open ? `<div class="lgdd"><div class="lgacts">${opt('now', 'Watched today')}${opt('unk', 'Date unknown')}</div><div class="lgacts">${opt('not', 'Not watched')}${opt('wl', 'Watchlist')}</div><div class="lgacts">${opt('rw', 'Rewatch', !w)}</div></div>` : ''); };
+        const out = eps.filter(aired), ost = out.length && out.every(e => e.o) ? 'own' : eps.some(e => e.o) ? '' : 'unown';
+        const opt = (a, l, off) => { const sure = slogSure === a + ':' + g + ':' + q; return `<button class="lgo${sure ? ' sure' : st === a || ost === a ? ' on' : ''}" ${off ? 'disabled' : `data-lx="${a}:${g}:${q}"`}>${sure ? 'Sure? Tap again' : l}</button>`; };
+        return `<div class="lgsd${open ? ' open' : ''}${g === 'a' ? ' all' : ''}" data-lx="dd:${g}:${q}"><b>${title}</b><span>${wl ? '<em>Watchlist</em>' : ''}${eps.some(e => e.o) ? '<em style="background:#fff">' + eps.filter(e => e.o).length + ' owned</em>' : ''}${w} / ${eps.length}${st === 'now' || st === 'unk' ? ' ✓' : ''}</span></div>`
+            + (open ? `<div class="lgdd"><div class="lgacts">${opt('now', 'Watched today')}${opt('unk', 'Date unknown')}</div><div class="lgacts">${opt('not', 'Not watched')}${opt('wl', 'Watchlist')}</div><div class="lgacts">${opt('rw', 'Rewatch', !w)}</div><div class="lgacts">${opt('own', 'Owned', !out.length)}${opt('unown', 'Not owned')}</div></div>` : ''); };
     logEl.classList.toggle('ddon', !!slogDD);
     logEl.innerHTML = `<div class="sh-head"><div class="bk" data-lx="back">Back</div><h2>Watch log</h2></div><div class="lgdim" data-lx="dim"></div><div class="body">
         <div class="nx"><div class="nl"><div class="k">${seen} of ${all} watched</div><div class="t">${esc(S.name)}</div></div></div>
