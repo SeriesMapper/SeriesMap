@@ -140,6 +140,11 @@
     .zbtn.on.out { transform: scale(0); opacity: 0; pointer-events: none; transition: transform .15s cubic-bezier(.5,-.45,.9,.5), opacity .05s .1s; }
     .zbtn svg { width: 56%; height: 56%; fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
     body.winon .zbtn { content-visibility: hidden; }
+    /* the opened series' Back tab: tucked under the coin's bottom-left, it slides out once the coin has settled and back in before it shrinks */
+    #zback { position: fixed; z-index: 1; overflow: visible; pointer-events: none; opacity: 0; transform: translate(14%, -14%); transition: none; }
+    #zback.on { opacity: 1; transform: none; transition: transform .4s cubic-bezier(.34,1.5,.6,1), opacity .06s; } #zback.on.delay { transition-delay: .74s; }
+    #zback.on.out { opacity: 0; transform: translate(14%, -14%); transition: transform .15s cubic-bezier(.5,-.45,.9,.5), opacity .05s .1s; }
+    #zback .fback { pointer-events: auto; cursor: pointer; }
     #setcard { position: fixed; z-index: 15; height: 60px; opacity: 0; transform: translateY(10px); pointer-events: none; transition: opacity .12s, transform .12s; }
     #setcard.on { opacity: 1; transform: none; pointer-events: auto; } #setcard.on.delay { transition: opacity .25s .6s, transform .3s .6s cubic-bezier(.2,.8,.3,1); }
     .fcard + .setc, .fcard + .setc + .setc, .setc.pl { height: 60px; margin: 0 auto 8px; border-width: 6px; }
@@ -650,7 +655,7 @@
 </head>
 <body>
 <div id="app"></div>
-<div id="nextbox"></div><div id="setcard" class="setc" data-a="setcard" role="button"></div><div id="zlog" class="zbtn" data-a="zlog" role="button" aria-label="Watch log"></div><div id="zset" class="zbtn" data-a="setcard" role="button" aria-label="Settings"></div>
+<div id="nextbox"></div><div id="setcard" class="setc" data-a="setcard" role="button"></div><svg id="zback" viewBox="0 0 400 400"></svg><div id="zlog" class="zbtn" data-a="zlog" role="button" aria-label="Watch log"></div><div id="zset" class="zbtn" data-a="setcard" role="button" aria-label="Settings"></div>
 <div id="zoom"></div>
 <div class="win" id="win"></div>
 <div class="toast" id="toast"></div>
@@ -1007,7 +1012,7 @@ const { drawShow, drawSeason, seasonTabs, cornerTab, bandText, drawPath, rings }
             g += (raw ? cornerTab(C, RO, RW, SZ / 382, sym, false, 'class="otab-t"', 15, 0, OWNC) : cornerTab(C, RO, RW, SZ / 382, sym, false, '', 0, 0, OWNC)) + `<circle cx="${C}" cy="${C}" r="${RO}" fill="var(--bg-1)"/>`; } }      // then the disc, over the tab
         // the double ring and the words between
         const ringCol = all ? 'var(--gold)' : 'rgba(255,255,255,.16)';
-        g += `<circle cx="${C}" cy="${C}" r="${RO}" fill="none" stroke="${tabbed && !all ? '#424242' : ringCol}" stroke-width="${RW}" ${S.kind === 'list' ? `stroke-dasharray="${(RW * 1.6).toFixed(1)} ${(RW * 1.1).toFixed(1)}"` : ''}/><circle cx="${C}" cy="${C}" r="${RI}" fill="none" stroke="${ringCol}" stroke-width="${RW}"/>`;
+        g += `<circle cx="${C}" cy="${C}" r="${RO}" fill="none" stroke="${tabbed && !all ? '#424242' : ringCol}" stroke-width="${RW}" /><circle cx="${C}" cy="${C}" r="${RI}" fill="none" stroke="${ringCol}" stroke-width="${RW}"/>`;
         if (!all && !S.noProg) g += `<circle cx="${C}" cy="${C}" r="${RI}" fill="none" stroke="rgba(255,255,255,${raw ? .6 : .45})" stroke-width="${RW}" pathLength="1" stroke-dasharray="${(seen / total).toFixed(3)} 2" transform="rotate(-90 ${C} ${C})" stroke-linecap="round"/>`;
         top += bandText(C, C, (RI + RO) / 2, S.name.toUpperCase(), S.sub ? S.sub : all ? '•COMPLETE•' : raw ? `•${seen} OF ${total}•` : `•${pad(seen, total)} OF ${total} EPISODES•`, FS, all ? 'var(--gold)' : '#fff', all ? 'var(--gold)' : 'rgba(255,255,255,.8)');
         // in the middle: what's up next
@@ -1514,7 +1519,8 @@ function drawNextBox(fresh, quiet) {
     const head = app.querySelector(':scope > .fix-top'); if (head) head.classList.toggle('away', !!S);      // the headers go up together
     const sc = $('setcard');
     const zl = $('zlog'), zs = $('zset');
-    if (!S) { zl.className = zs.className = 'zbtn'; sc.className = 'setc'; box.className = ''; box.innerHTML = ''; box.dataset.k = ''; if (sOpen) { const o = $('sgrow'); if (o) o.remove(); sOpen = null; app.querySelectorAll('.cl').forEach(c => c.style.visibility = ''); } return; }
+    const zk = $('zback');
+    if (!S) { zl.className = zs.className = 'zbtn'; zk.setAttribute('class', ''); sc.className = 'setc'; box.className = ''; box.innerHTML = ''; box.dataset.k = ''; if (sOpen) { const o = $('sgrow'); if (o) o.remove(); sOpen = null; app.querySelectorAll('.cl').forEach(c => c.style.visibility = ''); } return; }
     if (box.dataset.busy) return;
     const b = geo.box, bw = Math.max(2, 9 * geo.R / 200);     // the rings are 9 wide at the 400 the series is drawn at
     Object.assign(box.style, { left: '8px', top: b.top + 'px', width: (pageW() - 16) + 'px', height: b.h + 'px', borderWidth: bw.toFixed(1) + 'px' });      // the page's full width, a margin each side
@@ -1523,6 +1529,10 @@ function drawNextBox(fresh, quiet) {
     const cR = geo.R, cx = b.left + cR, cy = b.top - 14 - cR, rho = cR * (Math.SQRT2 - 1) / (Math.SQRT2 + 1), D = Math.min(56, 2 * rho * .86), off = rho * Math.SQRT1_2 * 1.0;
     const place = (el, sx, sy) => Object.assign(el.style, { width: D + 'px', height: D + 'px', left: (cx + sx * (cR - rho) - D / 2) + 'px', top: (cy + sy * (cR - rho) - D / 2) + 'px', borderWidth: Math.max(2, bw * .6).toFixed(1) + 'px' });
     place(zl, -1, -1); place(zs, 1, 1); zs.innerHTML = ZB_GEAR; zl.innerHTML = ZB_CLOCK;
+    // the Back tab, drawn as a film's is, in the coin's own 400 units, sitting under the coin
+    Object.assign(zk.style, { left: (cx - cR) + 'px', top: (cy - cR) + 'px', width: 2 * cR + 'px', height: 2 * cR + 'px' });
+    if (!zk.dataset.k) { const r = mRings(true); zk.innerHTML = cornerTab(r.C, r.RO, r.RW, r.SZ / 382, BACK_TRI, true, 'class="fback" data-a="unbig" role="button" aria-label="Back"') + `<circle cx="${r.C}" cy="${r.C}" r="${r.RO}" fill="var(--bg-1)"/>`; zk.dataset.k = 1; }
+    if (fresh) { zk.setAttribute('class', ''); requestAnimationFrame(() => requestAnimationFrame(() => zk.setAttribute('class', 'on delay'))); } else if (!zk.classList.contains('on')) zk.setAttribute('class', 'on');
     const hasLog = S.seasons.some(s => s.eps.some(e => e.w));      // the watch log only when something's been played
     for (const [el, show] of [[zl, hasLog], [zs, true]]) { if (!show) { el.className = 'zbtn'; continue; }
         if (fresh) { el.classList.remove('on', 'delay'); requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('on', 'delay'))); } else el.classList.add('on'); }
@@ -1686,7 +1696,7 @@ function closeSeason() {
 // the page holds still while a series is open: scrolling gestures are simply ignored (changing the page's overflow
 // instead would make the browser lay out and repaint every series, a long stall)
 let scrollLocked = false;
-const stopScroll = e => { if (scrollLocked && !e.target.closest('#zoom, .win')) e.preventDefault(); };
+const stopScroll = e => { if (scrollLocked && !e.target.closest('#zoom, .win, #nextbox .nb-eps')) e.preventDefault(); };      // the up-next episode strip still slides under a finger
 addEventListener('touchmove', stopScroll, { passive: false }); addEventListener('wheel', stopScroll, { passive: false });
 function lockScroll(on) { scrollLocked = on; }
 // ===== COIN SPIN (Clusters view): swipe a series left or right and it spins like a coin =====
@@ -1775,7 +1785,7 @@ addEventListener('click', ev => { const el = ev.target.closest('.field .cl'); if
 function growCluster(id) {
     const field = app.querySelector('.field'); if (!field) return render();
     const opening = big !== id, was = big;
-    if (!opening) { const zb = [...document.querySelectorAll('.zbtn.on:not(.out)')]; if (zb.length && !growCluster.popping) {      // the round buttons spring away first, then the coin shrinks
+    if (!opening) { const zb = [...document.querySelectorAll('.zbtn.on:not(.out), #zback.on:not(.out)')]; if (zb.length && !growCluster.popping) {      // the round buttons spring away first, then the coin shrinks
         growCluster.popping = true; zb.forEach(b => b.classList.remove('delay')); void document.body.offsetWidth; zb.forEach(b => b.classList.add('out'));
         return setTimeout(() => { growCluster.popping = false; if (big === id) growCluster(id); }, 160); } }
     if (opening && was) { growCluster(was); return setTimeout(() => growCluster(id), 560); }   // one at a time: put the open one back first
@@ -2384,7 +2394,7 @@ function mView(G) {
 }
 function mRings(raw, size, col, dashed, inner) {      // the double ring, nothing inside
     const W = raw ? 416 : size, SZ = W - 16, C = SZ / 2, RW = raw ? 9 : 5, FS = raw ? 30 : 17, BAND = FS * 1.5, RO = C - RW / 2 - 1, RI = RO - RW - BAND;
-    return { W, SZ, C, RW, FS, RO, RI, g: `<circle cx="${C}" cy="${C}" r="${RO}" fill="none" stroke="${col}" stroke-width="${RW}" ${dashed ? `stroke-dasharray="${(RW * 1.6).toFixed(1)} ${(RW * 1.1).toFixed(1)}"` : ''}/><circle cx="${C}" cy="${C}" r="${RI}" fill="none" stroke="${inner || col}" stroke-width="${RW}"/>` };
+    return { W, SZ, C, RW, FS, RO, RI, g: `<circle cx="${C}" cy="${C}" r="${RO}" fill="none" stroke="${col}" stroke-width="${RW}" /><circle cx="${C}" cy="${C}" r="${RI}" fill="none" stroke="${inner || col}" stroke-width="${RW}"/>` };
 }
 // a franchise's films and series together, in release order (a series by its first episode's air date)
 const showStart = S => { let t = ''; S.seasons.forEach(s => s.eps.forEach(e => { if (e.a && (!t || e.a < t)) t = e.a; })); return t ? t.slice(0, 10) : S.year ? S.year + '-12-31' : '9999'; };
@@ -2482,8 +2492,8 @@ function drawFilm(m, raw, size, back, inner) {      // back: a Back tab under th
 const MDRAWN = new KeptMap('mv');
 const mSig = key => { const [k, id] = key.split(':');
     if (k === 's') { const m = MV(id); return m ? [m.t, m.w, mOut(m), m.y, mOwn(m) ? 'o2' : ''].join('|') : ''; }
-    const G = DB.mgroups.find(x => x.id === id); if (G && G.kind === 'tlist') return 'rl2|' + G.auto + '|' + dayKey() + '|' + tlItems(G).map(p => p.S.id + ':' + p.q + ':' + p.e + (p.line || '')).join(',');
-    return G ? 'n9|' + G.name + '|' + G.kind + '|' + grpFilms(G).map(m => m.id + (m.w ? 1 : 0) + (mOut(m) ? 1 : 0) + (mOwn(m) ? 'o' : '')).join(',') + '|' + (G.kind === 'fr' ? grpItems(G).map(x => x.id + ':' + (x.t === 's' ? lookKey(x.o) : '')).join(',') + '|' + frCaught(G) : '') + (G.auto === 'soon' ? '|' + new Date().getFullYear() : '') : ''; };      // Coming soon's colours go by the year: a new year draws it again
+    const G = DB.mgroups.find(x => x.id === id); if (G && G.kind === 'tlist') return 'rl3|' + G.auto + '|' + dayKey() + '|' + tlItems(G).map(p => p.S.id + ':' + p.q + ':' + p.e + (p.line || '')).join(',');
+    return G ? 'n10|' + G.name + '|' + G.kind + '|' + grpFilms(G).map(m => m.id + (m.w ? 1 : 0) + (mOut(m) ? 1 : 0) + (mOwn(m) ? 'o' : '')).join(',') + '|' + (G.kind === 'fr' ? grpItems(G).map(x => x.id + ':' + (x.t === 's' ? lookKey(x.o) : '')).join(',') + '|' + frCaught(G) : '') + (G.auto === 'soon' ? '|' + new Date().getFullYear() : '') : ''; };      // Coming soon's colours go by the year: a new year draws it again
 const mDraw = key => { const [k, id] = key.split(':'); return k === 's' ? drawFilm(MV(id), true) : drawGroup(DB.mgroups.find(x => x.id === id), true, 0, false, true); };
 const mReady = key => { const c = MDRAWN.get(key); return c && c.sig === mSig(key) ? c.d : null; };
 const M_EMPTY = { SZ: 400, g: '<circle cx="200" cy="200" r="194.5" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="9"/><circle cx="200" cy="200" r="140.5" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="9"/>' };
@@ -3387,6 +3397,7 @@ document.addEventListener('click', ev => {
     if (a === 'unsearch') return unSearch();
     if (a === 'sortwin') { const mv = DB.settings.kind === 'movies'; if (mv ? msearching : searching) { $('sort-q').focus(); return; } return mv ? openMSortWin() : openSortWin(); }
     if (a === 'setcard') { const X = DB.shows.find(x => x.id === big); return X && openMore(X); }
+    if (a === 'unbig') { if (big) growCluster(big); return; }
     if (a === 'zlog') { const X = DB.shows.find(x => x.id === big); return X && openShowLog(X, true); }      // straight to the watch log; Back comes back to the coin      // the opened series' Settings card
     if (a === 'add') return DB.settings.kind === 'movies' ? openMovieAdd() : openAdd();
     if (a === 'addfilm') return openMovieAdd();      // the List tab's franchises: a film to add
