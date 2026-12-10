@@ -952,7 +952,7 @@ const { drawShow, drawSeason, seasonTabs, cornerTab, bandText, drawPath, rings }
             + `<g transform="translate(${ix.toFixed(1)} ${iy.toFixed(1)})"><g class="tsym"${turn ? ` transform="rotate(${-turn})"` : ''}>${sym(b[1] * .95)}</g></g></g>`;
     }
     // an opened season's tabs: what you own of it (top-right) and Back (bottom-left); o, u: the season's owned and not-aired lists
-    function seasonTabs(C, rs, rw, s, o, u) { const st = ownOf(o, u), back = t => `<path d="M ${t * .62} ${-t * .9} L ${-t} 0 L ${t * .62} ${t * .9} Z" fill="var(--white)"/>`;
+    function seasonTabs(C, rs, rw, s, o, u) { const st = ownOf(o, u), back = t => `<path d="M ${t * .5} ${-t * .74} L ${-t * .82} 0 L ${t * .5} ${t * .74} Z" fill="var(--white)" stroke="var(--white)" stroke-width="${(t * .34).toFixed(1)}" stroke-linejoin="round"/>`;
         return (st !== 'none' ? cornerTab(C, rs, rw, s, t => tagOf(st, t), false, '', 0, 0, OWNC) : '') + cornerTab(C, rs, rw, s, back, true, 'class="sback" role="button" aria-label="Back to the series"'); }
     function drawSeason(S, si, q, cx, cy, rs, nextS, big, compact, bare) {      // bare: no ring of its own (the series' inner ring holds it)
         const ne = S.seasons[q], w = S.w[q], cnt = w.filter(Boolean).length, sAll = cnt === ne, rw = Math.max(2.2, rs * .08);
@@ -2473,7 +2473,7 @@ const showCoin = S => { const c = CLCACHE.get(S.id); if (c && c.key === clKey(S)
 // a franchise caught up: everything out so far is watched, and all that's left hasn't come out yet (films not released, episodes not aired)
 function frCaught(G) { const it = grpItems(G); if (!it.length || it.every(x => x.done)) return false;
     return it.every(x => x.t === 'f' ? x.done || !x.out : x.o.seasons[x.q].eps.every(e => e.w || !aired(e))); }
-const BACK_TRI = t => `<path d="M ${t * .62} ${-t * .9} L ${-t} 0 L ${t * .62} ${t * .9} Z" fill="var(--white)"/>`;
+const BACK_TRI = t => `<path d="M ${t * .5} ${-t * .74} L ${-t * .82} 0 L ${t * .5} ${t * .74} Z" fill="var(--white)" stroke="var(--white)" stroke-width="${(t * .34).toFixed(1)}" stroke-linejoin="round"/>`;
 // back: the Back tab under the coin, bottom-left (a playlist's own window, its head gone), as on a film's
 // lite: for the small coins on the page, the stops inside a franchise go without their curved titles (too small to read there,
 // and by far the slowest part to draw); the franchise's own window draws them in full
@@ -2497,7 +2497,7 @@ function drawFilm(m, raw, size, back, inner) {      // back: a Back tab under th
     const out = mOut(m), own = !inner && mOwn(m), r = mRings(raw, size, m.w ? 'var(--gold)' : back || own ? '#424242' : 'rgba(255,255,255,.16)'), { C, RW, FS, RO, RI } = r, DR = RI * .7;      // the year disc: the same size as a season coin's
     // owned: the owned tab top-right (leaning among the other coins, square in its window); back: the Back tab bottom-left. Both under the coin.
     let g = (own ? cornerTab(C, RO, RW, r.SZ / 382, t => `<circle r="${t}" fill="var(--white)"/>`, false, 'class="otab-t"', 15, 0, OWNC) : '')
-        + (back ? cornerTab(C, RO, RW, r.SZ / 382, t => `<path d="M ${t * .62} ${-t * .9} L ${-t} 0 L ${t * .62} ${t * .9} Z" fill="var(--white)"/>`, true, 'class="fback" data-x="back" role="button" aria-label="Back"') : '')
+        + (back ? cornerTab(C, RO, RW, r.SZ / 382, t => `<path d="M ${t * .5} ${-t * .74} L ${-t * .82} 0 L ${t * .5} ${t * .74} Z" fill="var(--white)" stroke="var(--white)" stroke-width="${(t * .34).toFixed(1)}" stroke-linejoin="round"/>`, true, 'class="fback" data-x="back" role="button" aria-label="Back"') : '')
         + (own || back ? `<circle cx="${C}" cy="${C}" r="${RO + RW / 2 + .5}" fill="var(--bg-1)"/>` : '') + r.g + (!out ? `<circle cx="${C}" cy="${C}" r="${DR * .84}" fill="none" stroke="rgba(255,255,255,.34)" stroke-width="${RW * .9}"/>` : `<circle cx="${C}" cy="${C}" r="${DR}" fill="${m.w ? 'var(--gold)' : 'var(--later)'}"/>`);
     if (out) for (let k = 0; k < 16; k++) { const a = UP + k * TAU / 16, rr = DR * .86, x = C + rr * Math.cos(a), y = C + rr * Math.sin(a), s = DR * .09;      // sprocket holes: it reads as film
         g += `<rect x="${(x - s / 2).toFixed(1)}" y="${(y - s / 2).toFixed(1)}" width="${s.toFixed(1)}" height="${s.toFixed(1)}" rx="${(s * .22).toFixed(1)}" fill="${m.w ? 'rgba(0,0,0,.35)' : 'rgba(255,255,255,.12)'}" transform="rotate(${(a * 180 / Math.PI + 90).toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)})"/>`; }
