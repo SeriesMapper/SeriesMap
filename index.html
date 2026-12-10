@@ -283,7 +283,11 @@
     .mban { display: flex; flex-direction: column; gap: 6px; padding: 2px 0 8px; }
     .mban .bn { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: var(--bg-2); border: 3px solid #000; cursor: pointer; }
     .mban .bn img, .mpos .ps img, .mdec .ps img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-    .mban .bn img { object-position: center; }      /* TMDB backdrops are 16:9: shown whole */
+    .mban .bn img { object-position: center; }
+    /* the title over the banner's foot: a dim gradient under it, bold and large, two lines at most, split evenly */
+    .mban .bn::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 62%; background: linear-gradient(180deg, rgba(0,0,0,0), rgba(0,0,0,.45) 45%, rgba(0,0,0,.82)); pointer-events: none; }
+    .mban .bn .bt { position: absolute; z-index: 1; left: 14px; right: 14px; bottom: 10px; font: 800 clamp(20px, 6.2vw, 28px)/1.08 var(--sans); color: #fff; text-shadow: 0 1px 6px rgba(0,0,0,.5);
+        text-wrap: balance; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }      /* TMDB backdrops are 16:9: shown whole */
     .mban .ph, .mpos .ph, .mdec .ph { position: absolute; inset: 0; display: grid; place-items: center; padding: 6px; text-align: center; font: 800 12px/1.2 Arial, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: rgba(255,255,255,.5); }
     .mban .bn.w, .mpos .ps.w, .mdec .ps.w { border-color: var(--gold); }
     .mban .bn.u img, .mpos .ps.u img, .mdec .ps.u img { opacity: .55; }
@@ -2581,7 +2585,7 @@ const mBanSrc = m => m.bd ? 'https://image.tmdb.org/t/p/w780' + m.bd : m.bd === 
 const mTag = m => (m.w ? ' w' : '') + (mOwn(m) ? ' o' : '') + (mOut(m) ? '' : ' u');
 function mViewHTML(films, v) {
     if (v === 'banners') return `<div class="mban">${films.map(m => { const src = mBanSrc(m);
-        return `<div class="bn${mTag(m)}" data-mo="s:${m.id}" ${src === null ? `data-bd="${m.id}"` : ''}><span class="ph">${esc(m.t)}</span>${src ? `<img src="${src}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</div>`; }).join('')}</div>`;
+        return `<div class="bn${mTag(m)}" data-mo="s:${m.id}" ${src === null ? `data-bd="${m.id}"` : ''}>${src ? `<img src="${src}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}<span class="bt">${esc(m.t)}</span></div>`; }).join('')}</div>`;
     if (v === 'posters') return `<div class="mpos">${films.map(m => `<div class="ps${mTag(m)}" data-mo="s:${m.id}"><span class="ph">${esc(m.t)}</span>${mPoster(m)}</div>`).join('')}</div>`;
     if (v === 'decades') { const by = new Map(); films.forEach(m => { const k = m.y ? Math.floor(m.y / 10) * 10 + 's' : 'No year'; (by.get(k) || by.set(k, []).get(k)).push(m); });
         const keys = [...by.keys()].sort((a, b) => a === 'No year' ? 1 : b === 'No year' ? -1 : MLIB().sort === 'year' && MLIB().desc ? b.localeCompare(a) : a.localeCompare(b));
@@ -2599,7 +2603,7 @@ function bnWatch() { if (!('IntersectionObserver' in self)) return; if (!bnIO) b
     document.querySelectorAll('.mban .bn[data-bd]').forEach(el => bnIO.observe(el)); }
 async function bnRun() { while (bnBusy < 3 && bnQ.length) { const id = bnQ.shift(), m = MV(id); if (!m || m.bd !== undefined || !m.tmdb) continue; bnBusy++;
     TM.get('/movie/' + m.tmdb).then(r => { m.bd = (r && r.backdrop_path) || ''; }).catch(() => { m.bd = ''; }).finally(() => { bnBusy--; save();
-        const src = mBanSrc(m); document.querySelectorAll(`.bn[data-bd="${CSS.escape(id)}"]`).forEach(el => { el.removeAttribute('data-bd'); if (src) el.insertAdjacentHTML('beforeend', `<img src="${src}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">`); }); bnRun(); }); } }
+        const src = mBanSrc(m); document.querySelectorAll(`.bn[data-bd="${CSS.escape(id)}"]`).forEach(el => { el.removeAttribute('data-bd'); if (src) el.insertAdjacentHTML('afterbegin', `<img src="${src}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">`); }); bnRun(); }); } }
 const MPAGE = new Map();      // each of All · Franchises · Films · Playlists, built once and kept until the films change
 function mountMPage(slot) {
     const sec = msecNow(), vw = document.documentElement.clientWidth || innerWidth || 0;
