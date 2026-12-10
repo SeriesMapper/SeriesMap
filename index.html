@@ -242,6 +242,8 @@
     .lgdd { position: relative; z-index: 8; display: flex; flex-direction: column; gap: 4px; margin: 0 0 4px; padding: 4px; background: var(--bg-3); border: 3px solid #000; border-top-width: 0; border-radius: 0 0 8px 8px; }
     .lgacts { display: flex; height: 45px; box-sizing: border-box; border: 3px solid #000; border-radius: 8px; overflow: hidden; background: #fff; }
     .lgo { flex: 1 1 0; min-width: 0; margin: 0; padding: 0 4px; border: 0; border-radius: 0; background: #fff; color: #000; font: 600 11.5px Arial, sans-serif; letter-spacing: .2px; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+    .bfbar { height: 14px; margin: 4px 0 6px; border: 3px solid #000; border-radius: 8px; background: #fff; overflow: hidden; } .bfbar i { display: block; height: 100%; background: var(--done); }
+    .bfline { display: flex; justify-content: space-between; margin-bottom: 6px; font: 700 12px Arial, sans-serif; color: rgba(255,255,255,.7); }
     .lgo + .lgo { border-left: 3px solid #000; } .lgo.on { background: var(--done); } .lgo.sure { background: var(--color-1); color: #fff; } .lgo:disabled { color: rgba(0,0,0,.3); cursor: default; }
     .ask { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.55); display: flex; align-items: flex-end; justify-content: center; padding: 12px 12px calc(12px + env(safe-area-inset-bottom)); }
     .ask-box { width: 100%; max-width: 480px; padding: 12px; background: var(--bg-2); border: 3px solid #000; border-radius: 12px; }
@@ -661,6 +663,9 @@ const cv = c => `--c:var(--${c});--c3:var(--${c}-3)`;
 // { shows: [{ id, name, year, color, trakt, slug, seasons: [{ n, title, eps: [{ t, w, n }] }], added, updated }],
 //   settings: { cid, token, refresh, expires, user } }
 const KEY = 'seriesmap.v1';
+// ask the browser to keep this site's data through its clean-ups (when space runs low, or, on an iPhone, a site unused for a week):
+// granted, its storage and database are only cleared by the person, not the browser
+try { if (navigator.storage && navigator.storage.persist) navigator.storage.persisted().then(p => p || navigator.storage.persist()).catch(() => {}); } catch (e) {}
 let DB;
 try { DB = JSON.parse(localStorage.getItem(KEY)) || null; } catch (e) { DB = null; }
 if (!DB || !Array.isArray(DB.shows)) DB = { shows: [], settings: {} };
@@ -1243,13 +1248,15 @@ const VIEWS = [['cards', 'Cards'], ['simple', 'Simple'], ['compact', 'Compact'],
 // storage), each with the key it was drawn for. At launch they're read back before the first page is shown, so the
 // map appears at once; a coin is drawn again only when its show or film has changed.
 const DRAWDB = (() => { let dbp = null;
-    const open = () => dbp || (dbp = new Promise((ok, no) => { if (!self.indexedDB) return no(); const rq = indexedDB.open('seriesmap-draw', 3);
-        rq.onupgradeneeded = () => { const d = rq.result; ['cl', 'mv', 'pic', 'tk'].forEach(n => { if (!d.objectStoreNames.contains(n)) d.createObjectStore(n); }); };
+    const open = () => dbp || (dbp = new Promise((ok, no) => { if (!self.indexedDB) return no(); const rq = indexedDB.open('seriesmap-draw', 4);
+        rq.onupgradeneeded = () => { const d = rq.result; ['cl', 'mv', 'pic', 'tk', 'dt'].forEach(n => { if (!d.objectStoreNames.contains(n)) d.createObjectStore(n); }); };
         rq.onsuccess = () => ok(rq.result); rq.onerror = () => no(rq.error); }));
     const all = name => open().then(d => new Promise(ok => { const out = new Map(), tx = d.transaction(name), st = tx.objectStore(name), rq = st.openCursor();
         rq.onsuccess = () => { const c = rq.result; if (c) { out.set(c.key, c.value); c.continue(); } else ok(out); }; rq.onerror = () => ok(out); }));
     const put = (name, entries, gone) => open().then(d => { const tx = d.transaction(name, 'readwrite'), st = tx.objectStore(name); entries.forEach(([k, v]) => st.put(v, k)); (gone || []).forEach(k => st.delete(k)); }).catch(() => {});
-    return { all, put };
+    const get = (name, k) => open().then(d => new Promise(ok => { const rq = d.transaction(name).objectStore(name).get(k); rq.onsuccess = () => ok(rq.result); rq.onerror = () => ok(undefined); })).catch(() => undefined);
+    const keys = name => open().then(d => new Promise(ok => { const rq = d.transaction(name).objectStore(name).getAllKeys(); rq.onsuccess = () => ok(new Set(rq.result)); rq.onerror = () => ok(new Set()); })).catch(() => new Set());
+    return { all, put, get, keys };
 })();
 // a Map that also writes what's put in it to the database, a batch at a time when the app is quiet
 class KeptMap extends Map {
@@ -1383,7 +1390,9 @@ async function showStatus(S) {
 }
 async function epSummary(S, q, e) {
     const ep = S.seasons[q].eps[e]; if (ep.d !== undefined || ep.dq || !S.trakt) return; ep.dq = 1;
-    try { const r = await T.episode(S.trakt, S.seasons[q].n || q + 1, ep.n || e + 1); ep.d = ((r && r.overview) || '').trim(); save(); }
+    const kept = await DRAWDB.get('dt', 's:' + S.id), x = kept && kept.e[(S.seasons[q].n ?? q + 1) + ':' + (ep.n || e + 1)];      // filled in for the backup already: no need to ask
+    if (x) { ep.d = x[0]; save(); }
+    else try { const r = await T.episode(S.trakt, S.seasons[q].n || q + 1, ep.n || e + 1); ep.d = ((r && r.overview) || '').trim(); save(); }
     catch (err) { delete ep.dq; return; }
     delete ep.dq; const el = $('nextbox').querySelector(`.nb-d[data-k="${S.id}:${q}:${e}"] span`); if (el) { el.textContent = ep.d; nbLines(el.closest('.nb-ep')); }
 }
@@ -2547,38 +2556,53 @@ function filmCard(m) {
 const TMI = (p, w) => p ? `<img src="https://image.tmdb.org/t/p/${w}${p}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : '';
 const CREW_JOBS = ['Director', 'Screenplay', 'Writer', 'Novel', 'Original Music Composer', 'Director of Photography'];
 const castKey = m => m.tmdb ? 'cc:' + m.tmdb : null;
-function castLine(m) { if (!TM.ok()) return 'Add a TMDB key in Settings'; const h = castKey(m) && TKC.get(castKey(m)); return h ? h.v.cast.slice(0, 4).map(x => x.n).join(' · ') || 'No cast listed' : 'Cast, directors and writers'; }
-async function castLoad(m) { const id = await mTmdb(m).catch(() => null); if (!id) throw new Error('TMDB doesn\'t know this film');
+function castLine(m) { const h = (castKey(m) && TKC.get(castKey(m))) || CASTK.get(m.id); if (!h && !TM.ok()) return 'Add a TMDB key in Settings'; return h ? h.v.cast.slice(0, 4).map(x => x.n).join(' · ') || 'No cast listed' : 'Cast, directors and writers'; }
+// when TMDB can't be asked (offline, or no key): the cast and crew filled in for backups, by the people's numbers, in TMDB's shape (no photos)
+const CASTK = new Map(), PKEPT = new Map();
+const crewJob = j => CREW_JOBS.filter(J => (j || '').split(/,\s*/).includes(J));
+async function castKept(m) { const [r, P] = await Promise.all([DRAWDB.get('dt', 'mc:' + m.id), ppl()]); if (!r) return null; const crew = [];
+    r.w.forEach(([id, j]) => { const js = crewJob(j); if (!js.length) return; const o = crew.find(c => c.id === id); if (o) o.c += ', ' + js.join(', '); else crew.push({ id, n: P[id] || '?', c: js.join(', '), p: null, o: CREW_JOBS.indexOf(js[0]) }); });
+    const v = { cast: r.c.slice(0, 40).map(([id, c]) => ({ id, n: P[id] || '?', c, p: null })), crew: crew.sort((a, b) => a.o - b.o).slice(0, 12) }; CASTK.set(m.id, { at: Date.now(), v }); return v; }
+async function personKept(pid) { const all = await DRAWDB.all('dt'), out = [];
+    DB.movies.forEach(mm => { const r = all.get('mc:' + mm.id); if (!r) return; const c = r.c.filter(x => x[0] === pid).map(x => x[1]).filter(Boolean), j = r.w.filter(x => x[0] === pid).flatMap(x => crewJob(x[1]));
+        if (r.c.some(x => x[0] === pid) || j.length) out.push({ id: mm.tmdb || null, mid: mm.id, t: mm.t, y: mm.y, c: [...c, ...j].join(', '), p: null, job: r.c.some(x => x[0] === pid) ? 0 : 1 }); });
+    PKEPT.set(pid, { at: Date.now(), v: out }); return out; }
+async function castLoad(m) { const kept = async e => { if (await castKept(m)) return CASTK.get(m.id).v; throw e; };
+    if (!TM.ok()) return kept(new Error('Add a TMDB key in Settings to see the cast'));
+    const id = await mTmdb(m).catch(() => null); if (!id) return kept(new Error('TMDB doesn\'t know this film'));
     return tkGet('cc:' + id, 30, async () => { const r = await TM.get('/movie/' + id + '/credits');
         const crew = []; (r.crew || []).filter(x => CREW_JOBS.includes(x.job)).sort((a, b) => CREW_JOBS.indexOf(a.job) - CREW_JOBS.indexOf(b.job)).forEach(x => { const o = crew.find(c => c.id === x.id); if (o) o.c += ', ' + x.job; else crew.push({ id: x.id, n: x.name, c: x.job, p: x.profile_path || null }); });
-        return { cast: (r.cast || []).sort((a, b) => a.order - b.order).slice(0, 40).map(x => ({ id: x.id, n: x.name, c: x.character || '', p: x.profile_path || null })), crew: crew.slice(0, 12) }; }); }
+        return { cast: (r.cast || []).sort((a, b) => a.order - b.order).slice(0, 40).map(x => ({ id: x.id, n: x.name, c: x.character || '', p: x.profile_path || null })), crew: crew.slice(0, 12) }; }).catch(kept); }
 const castFace = n => { const h = [...n].reduce((a, c) => a + c.charCodeAt(0), 0) % 360, ini = n.split(' ').map(w => w[0]).slice(0, 2).join('');
     return `<svg viewBox="0 0 64 96"><rect width="64" height="96" style="fill:hsl(${h},18%,30%)"/><circle cx="32" cy="38" r="15" style="fill:hsl(${h},14%,44%)"/><path d="M6 96c2-22 13-32 26-32s24 10 26 32z" style="fill:hsl(${h},14%,44%)"/><text x="32" y="43" text-anchor="middle" font-family="Arial" font-weight="800" font-size="13" style="fill:rgba(255,255,255,.75)">${esc(ini)}</text></svg>`; };
 const castPoster = (t, y) => { const h = [...t].reduce((a, c) => a + c.charCodeAt(0), 0) % 360;
     return `<svg viewBox="0 0 64 96"><rect width="64" height="96" style="fill:hsl(${h},35%,24%)"/>${t.replace(/^The /, '').split(' ').slice(0, 3).map((w, i) => `<text x="32" y="${30 + i * 11}" text-anchor="middle" font-family="Arial" font-weight="800" font-size="8.5" style="fill:rgba(255,255,255,.85)">${esc(w.toUpperCase().slice(0, 11))}</text>`).join('')}<text x="32" y="86" text-anchor="middle" font-family="Arial" font-weight="700" font-size="7.5" style="fill:rgba(255,255,255,.55)">${y || ''}</text></svg>`; };
 function castList(m) {
-    if (!TM.ok()) return '<div class="note">Cast and crew come from TMDB. Add a TMDB API key in Settings to see them.</div>';
-    const h = m.tmdb && TKC.get('cc:' + m.tmdb);
+    const h = (m.tmdb && TKC.get('cc:' + m.tmdb)) || CASTK.get(m.id);
     if (!h) { if (!mo.castBusy) { mo.castBusy = 1; castLoad(m).then(() => { mo.castBusy = 0; mo.castErr = ''; if (mo.cast && mo.key === 's:' + m.id) drawMo(true); }, e => { mo.castBusy = 0; mo.castErr = e.message; if (mo.cast) drawMo(true); }); }
-        return `<div class="note">${mo.castErr ? esc(mo.castErr) : 'Getting the cast from TMDB…'}</div>`; }
+        return `<div class="note">${mo.castErr ? esc(mo.castErr) : 'Getting the cast…'}</div>`; }
     const row = x => `<div class="pr"><div class="pic">${castFace(x.n)}${TMI(x.p, 'w185')}</div><div class="tx"><div class="nm" data-mx="pp:${x.id}:${esc(x.n)}">${esc(x.n)}</div><div class="ch">${esc(x.c)}</div></div></div>`;
     return `<div class="dv">Cast</div>${h.v.cast.map(row).join('') || '<div class="note">No cast listed.</div>'}${h.v.crew.length ? '<div class="dv">Crew</div>' + h.v.crew.map(row).join('') : ''}`; }
 function castPerson(m, P) {
-    const h = TKC.get('pc:' + P.id);
+    const h = TKC.get('pc:' + P.id) || PKEPT.get(P.id), fromKept = e => personKept(P.id).then(v => { mo.pBusy = 0; if (!v.length) mo.pErr = e.message; if (mo.person && mo.person.id === P.id) drawMo(true); });
+    if (!h && (!TM.ok() || typeof P.id !== 'number')) { if (!mo.pBusy) { mo.pBusy = 1; fromKept(new Error('No films of theirs found')); } return '<div class="note">Getting their films…</div>'; }
     if (!h || Date.now() - h.at > 14 * 864e5) { if (!mo.pBusy) { mo.pBusy = 1; tkGet('pc:' + P.id, 14, async () => { const r = await TM.get('/person/' + P.id + '/movie_credits');
             const all = []; (r.cast || []).forEach(x => all.push({ id: x.id, t: x.title || '', y: +(x.release_date || '').slice(0, 4) || null, c: x.character || '', p: x.poster_path || null }));
             (r.crew || []).filter(x => CREW_JOBS.includes(x.job)).forEach(x => { const o = all.find(a => a.id === x.id); if (o) o.c += (o.c ? ', ' : '') + x.job; else all.push({ id: x.id, t: x.title || '', y: +(x.release_date || '').slice(0, 4) || null, c: x.job, p: x.poster_path || null, job: 1 }); });
-            return all; }).then(() => { mo.pBusy = 0; if (mo.person && mo.person.id === P.id) drawMo(true); }, e => { mo.pBusy = 0; mo.pErr = e.message; if (mo.person) drawMo(true); }); }
+            return all; }).then(() => { mo.pBusy = 0; if (mo.person && mo.person.id === P.id) drawMo(true); }, fromKept); }
         if (!h) return `<div class="note">${mo.pErr ? esc(mo.pErr) : 'Getting ' + esc(P.n) + '\'s films from TMDB…'}</div>`; }
     // theirs that are yours: by TMDB id, or by title and year
-    const WL = DB.mgroups.find(g => g.tl === 'watchlist'), mine = h.v.map(x => ({ x, m: DB.movies.find(q => q.tmdb === x.id) || ldMine({ t: x.t, y: x.y, tmdb: x.id }) })).filter(r => r.m)
+    const WL = DB.mgroups.find(g => g.tl === 'watchlist'), mine = h.v.map(x => ({ x, m: (x.mid && DB.movies.find(q => q.id === x.mid)) || DB.movies.find(q => q.tmdb === x.id) || ldMine({ t: x.t, y: x.y, tmdb: x.id }) })).filter(r => r.m)
         .sort((a, b) => (a.m.y || a.x.y || 0) - (b.m.y || b.x.y || 0));
     const seen = mine.filter(r => r.m.w).length;
     const ind = mm => mm.w ? `<div class="st w"><b>${NB_CK}</b>Watched</div>` : WL && WL.films.includes(mm.id) ? `<div class="st l"><b><svg viewBox="0 0 24 24"><path d="M7 4h10v16l-5-4-5 4z"/></svg></b>Watchlist</div>` : '<div class="st n"><b></b>Not seen</div>';
     return `<div class="pl-sum">${mine.length} film${mine.length === 1 ? '' : 's'} in your library · ${seen} watched</div>` + (mine.map(({ x, m: mm }) => `<div class="pr${mm.id === m.id ? ' this' : ''}"><div class="pic">${castPoster(mm.t, mm.y || x.y)}${TMI(x.p, 'w154')}</div><div class="tx"><div class="nm">${esc(mm.t)}</div><div class="yr">${mm.y || x.y || ''}</div>${x.c ? `<div class="ch">${x.job ? '' : '<i>as</i> '}${esc(x.c)}</div>` : ''}</div>${ind(mm)}</div>`).join('') || '<div class="note">None of their films are in your library yet.</div>'); }
 // the summary from Trakt (and its certificate), fetched once and kept with the film
-async function filmSummary(m) { if (!m.trakt || m.dq) return; m.dq = 1;
-    try { const r = await T.req('/movies/' + m.trakt + '?extended=full'); m.d = ((r && r.overview) || '').trim(); if (r && r.certification) m.cert = r.certification; save(); } catch (e) { delete m.dq; return; }
+async function filmSummary(m) { if (m.dq) return; m.dq = 1;
+    const kept = await DRAWDB.get('dt', 'm:' + m.id);      // filled in for the backup already: no need to ask
+    if (kept && kept.d !== undefined) { m.d = kept.d; save(); }
+    else { if (!m.trakt) { delete m.dq; return; }
+        try { const r = await T.req('/movies/' + m.trakt + '?extended=full'); m.d = ((r && r.overview) || '').trim(); if (r && r.certification) m.cert = r.certification; save(); } catch (e) { delete m.dq; return; } }
     delete m.dq; const c = win.querySelector(`.fcard[data-fc="${m.id}"]`); if (c) { c.querySelector('.nb-d span').textContent = m.d; c.querySelector('.fk').textContent = [m.y, m.rt ? m.rt + ' min' : '', m.cert].filter(Boolean).join(' · '); nbLines(c); } }
 // the film card's slider: the same feel as Up next. At the end it closes round the knob, ripples, and the film is played.
 function filmHook(card) {
@@ -2748,7 +2772,7 @@ function moClick(ev) {
     if (d.mx === 'pick') { mo.pick = true; mo.pq = ''; return drawMo(); }
     if (d.mx === 'set') { mo.set = true; return drawMo(); }
     if (d.mx === 'cast') { mo.cast = true; return drawMo(); }
-    if (d.mx && d.mx.startsWith('pp:')) { const [, id, ...n] = d.mx.split(':'); mo.person = { id: +id, n: n.join(':') }; return drawMo(); }
+    if (d.mx && d.mx.startsWith('pp:')) { const [, id, ...n] = d.mx.split(':'); mo.person = { id: /^\d+$/.test(id) ? +id : id, n: n.join(':') }; return drawMo(); }
     if (d.mx === 'det') { mo.det = true; return drawMo(); }
     if (d.mx === 'sug' && G) { mo.sug = true; DK = deckFor(G); drawMo(); return discStart(); }
     if (d.dx) return deckClick(d);
@@ -3730,6 +3754,7 @@ function dataPage() {
         <div class="dv" style="--dv:#000">Artwork</div><div id="artStat">${artStat()}</div>
         <div class="brow"><div class="btn" data-x="artall">Look up all on iTunes</div><div class="btn" data-x="artretry">Retry missing</div></div>
         <div class="dv" style="--dv:#000">Backup</div><div class="note">${DB.shows.length} series. Save a backup file, or load one (it replaces what's here).</div>
+        <div id="bkfill">${bfHtml()}</div>
         <div class="brow"><div class="btn" data-x="saveb">Save backup</div><div class="btn" data-x="loadb">Load backup</div></div><input type="file" id="bf" accept=".json,application/json" style="display:none">
         ${T.on() ? `<div class="dv" style="--dv:#000">Trakt</div><div class="note">Bring in every show you've watched on Trakt, with what you've seen ticked.</div><div class="note">Changes on Trakt come in by themselves when the app opens.${DB.settings.syncAt ? ' Last checked ' + new Date(DB.settings.syncAt).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + '.' : ''}</div>
         <div class="btn" data-x="syncnow" ${syncing ? 'style="opacity:.5;pointer-events:none"' : ''}>${syncing ? 'Syncing…' : 'Sync now'}</div>
@@ -3742,9 +3767,76 @@ function dataPage() {
             lastImport.empty.length ? `<br><br><b>No episodes on Trakt (${lastImport.empty.length}):</b> ${lastImport.empty.map(esc).join(', ')}` : ''}${
             lastImport.failed.length ? `<br><br><b>Could not load (${lastImport.failed.length}):</b> ${lastImport.failed.map(f => esc(f.x.show.title + ' (' + f.why + ')')).join(', ')}` : ''}</div>` : ''}`;
 }
+// ===== Complete the backup: every series' episode descriptions and ratings, every film's description and rating, and the cast and crew of
+// each, fetched and kept in the browser's database (it holds far more than the app's own storage) and written into backups.
+// People are kept once, by number (TMDB's person id, or t+Trakt's), in one list; a film or series only names their numbers:
+//   'p' {id: name} · 'm:'film {d, r} · 'mc:'film and 'sc:'series {c: [[id, character]…], w: [[id, job]…]} · 's:'series {e: {'season:episode': [description, rating]}}
+// It counts first, then fills with a bar each for series, films, and cast and crew. Two lanes at once: TMDB for films (one request each
+// brings the film and its credits, ~8 a second), Trakt for series (one request a series brings every season's episodes; one more its people)
+// and for films TMDB can't do. Only what's missing is fetched, so it stops and picks up again; people are written every 15s.
+const BF = { ph: 'idle' };
+let PEOPLE = null; const ppl = async () => PEOPLE || (PEOPLE = (await DRAWDB.get('dt', 'p')) || {});
+const pkey = (tmdb, trakt) => tmdb ? String(tmdb) : 't' + trakt;
+async function bfNeed() { const K = await DRAWDB.keys('dt'), tm = TM.ok(), byTm = m => tm && m.tmdb, can = m => byTm(m) || m.trakt;
+    const shows = DB.shows.filter(S => S.trakt);
+    const tv = shows.filter(S => !K.has('s:' + S.id)), mv = DB.movies.filter(m => can(m) && !K.has('m:' + m.id)), mc = DB.movies.filter(m => can(m) && !K.has('mc:' + m.id)), sc = shows.filter(S => !K.has('sc:' + S.id));
+    const tmL = [...new Set([...mv, ...mc].filter(byTm))], trL = [...tv.map(S => ['tv', S]), ...sc.map(S => ['sc', S]), ...mv.filter(m => !byTm(m)).map(m => ['mv', m]), ...mc.filter(m => !byTm(m)).map(m => ['mc', m])];
+    return { tmL, trL, t: { tv: tv.length, mv: mv.length, cc: mc.length + sc.length }, eps: tv.reduce((a, S) => a + S.seasons.reduce((b, s) => b + s.eps.length, 0), 0), mvNeed: new Set(mv), mcNeed: new Set(mc) }; }
+const bfMin = n => n < 1 ? 'under a minute' : n < 90 ? 'about ' + Math.ceil(n) + ' min' : 'about ' + (n / 60).toFixed(1).replace(/\.0$/, '') + ' hours';
+function bfHtml() { const B = BF;
+    if (B.ph === 'idle') return `<div class="note">Descriptions, ratings, and cast and crew are fetched as you open each film or episode, so a backup only has those. Fill in the rest first to have them all.</div><div class="btn" data-x="bfcount">Find what's missing</div>`;
+    if (B.ph === 'counting') return `<div class="note">Counting…</div>`;
+    const all = B.t.tv + B.t.mv + B.t.cc, doneN = B.d.tv + B.d.mv + B.d.cc, left = B.tmL.length + B.trL.length;
+    if (!all) return `<div class="note">Everything's filled in: every description, rating, and cast and crew list goes into your backups.</div><div class="btn" data-x="bfcount">Check again</div>`;
+    const rate = B.ph === 'run' && B.n - B.n0 > 5 ? (Date.now() - B.t0) / (B.n - B.n0) / 6e4 : null, eta = rate ? left * rate : (B.tmL.length * .13 + B.trL.length * .35) / 60;
+    const bar = (lab, k, sub) => B.t[k] ? `<div class="bfline"><span>${lab}</span><span>${B.d[k].toLocaleString()} / ${B.t[k].toLocaleString()}${sub ? ' · ' + sub : ''}</span></div><div class="bfbar"><i style="width:${(100 * B.d[k] / B.t[k]).toFixed(1)}%"></i></div>` : '';
+    const bars = bar('TV shows', 'tv', B.eps.toLocaleString() + ' episodes') + bar('Movies', 'mv') + bar('Cast & crew', 'cc');
+    if (B.ph === 'count') return `<div class="note">To fill in: ${B.t.tv.toLocaleString()} series (${B.eps.toLocaleString()} episodes), ${B.t.mv.toLocaleString()} films, and the cast and crew of ${B.t.cc.toLocaleString()}. ${(B.tmL.length + B.trL.length).toLocaleString()} requests, ${bfMin(eta)}${T.ok() ? '' : ' (series need a Trakt Client ID in Settings)'}. Keep the app open while it runs; stopped, it picks up where it was.</div>${bars}<div class="btn olive" data-x="bfgo">Start</div>`;
+    if (B.ph === 'done') return bars + `<div class="note">Done${B.fail ? ': ' + B.fail + ' could not be fetched (Check again to retry them)' : ''}. Save a backup now to keep it all.</div><div class="btn" data-x="bfcount">Check again</div>`;
+    return bars + `<div class="bfline"><span>${doneN.toLocaleString()} of ${all.toLocaleString()}</span><span>${B.ph === 'run' ? bfMin(eta) + ' left' : 'Paused'}</span></div><div class="btn" data-x="${B.ph === 'run' ? 'bfstop' : 'bfgo'}">${B.ph === 'run' ? 'Pause' : 'Carry on'}</div>`; }
+let bfRaf = 0; const bfDraw = () => { if (bfRaf) return; bfRaf = requestAnimationFrame(() => { bfRaf = 0; const el = $('bkfill'); if (el) el.innerHTML = bfHtml(); }); };
+async function bfCount() { if (BF.ph === 'run') return; BF.ph = 'counting'; bfDraw(); const n = await bfNeed();
+    Object.assign(BF, n, { ph: 'count', d: { tv: 0, mv: 0, cc: 0 }, fail: 0, n: 0 }); bfDraw(); }
+const r1 = x => x ? +(+x).toFixed(1) : 0;
+const bfPut = (k, v) => DRAWDB.put('dt', [[k, v]]);
+// a film from TMDB, with its credits in the same request
+async function bfFilmTM(m) { let r; try { r = await TM.get('/movie/' + m.tmdb + '?append_to_response=credits'); } catch (e) { if (!/ 404$/.test(e.message)) throw e; r = {}; }
+    const P = await ppl(), c = (r.credits && r.credits.cast) || [], w = (r.credits && r.credits.crew) || [];
+    c.concat(w).forEach(x => { P[x.id] = x.name; });
+    if (BF.mvNeed.has(m)) { bfPut('m:' + m.id, { d: (r.overview || '').trim(), r: r1(r.vote_average) }); BF.d.mv++; }
+    if (BF.mcNeed.has(m)) { bfPut('mc:' + m.id, { c: c.map(x => [x.id, x.character || '']), w: w.map(x => [x.id, x.job || '']) }); BF.d.cc++; }
+    if (!m.rt && r.runtime) m.rt = r.runtime; if (!m.g && r.genres) m.g = r.genres.map(g => g.name); }
+// Trakt's people for a film or series, by the same numbers (TMDB's where it knows them)
+async function bfPeople(path) { let r; try { r = await T.req(path + '/people'); } catch (e) { if (!/ 404/.test(e.message)) throw e; r = {}; }
+    const P = await ppl(), id = p => { const k = pkey(p.ids && p.ids.tmdb, p.ids && p.ids.trakt); P[k] = p.name; return /^\d+$/.test(k) ? +k : k; };
+    return { c: ((r && r.cast) || []).map(x => [id(x.person), (x.characters || [x.character]).filter(Boolean).join(' / ')]),
+        w: Object.values((r && r.crew) || {}).flat().map(x => [id(x.person), (x.jobs || [x.job]).filter(Boolean).join(', ')]) }; }
+async function bfTrakt([k, x]) {
+    if (k === 'tv') { let r; try { r = await T.req('/shows/' + x.trakt + '/seasons?extended=full,episodes'); } catch (e) { if (!/ 404/.test(e.message)) throw e; r = []; }
+        const e = {}; (r || []).forEach(sn => (sn.episodes || []).forEach(ep => { e[sn.number + ':' + ep.number] = [(ep.overview || '').trim(), r1(ep.rating)]; }));
+        S_rt(x, r); bfPut('s:' + x.id, { e }); BF.d.tv++; }
+    if (k === 'sc') { bfPut('sc:' + x.id, await bfPeople('/shows/' + x.trakt)); BF.d.cc++; }
+    if (k === 'mv') { let r; try { r = await T.req('/movies/' + x.trakt + '?extended=full'); } catch (e) { if (!/ 404/.test(e.message)) throw e; r = {}; }
+        bfPut('m:' + x.id, { d: ((r && r.overview) || '').trim(), r: r1(r && r.rating) }); if (!x.rt && r && r.runtime) x.rt = r.runtime; BF.d.mv++; }
+    if (k === 'mc') { bfPut('mc:' + x.id, await bfPeople('/movies/' + x.trakt)); BF.d.cc++; } }
+// episode lengths Trakt sends along, for any missing
+function S_rt(S, r) { const by = new Map((r || []).map(sn => [sn.number, new Map((sn.episodes || []).map(e => [e.number, e]))]));
+    S.seasons.forEach((s, k) => { const L = by.get(s.n ?? k + 1); s.eps.forEach((e, ee) => { const x = L && L.get(e.n || ee + 1); if (x && !e.r && x.runtime) e.r = x.runtime; }); }); }
+async function bfGo() { if (BF.ph === 'run' || !BF.t) return; BF.ph = 'run'; BF.t0 = Date.now(); BF.n0 = BF.n; bfDraw();
+    const keep = setInterval(() => { if (PEOPLE) bfPut('p', PEOPLE); save(); }, 15000);
+    const lane = async (L, fn) => { while (L.length && BF.ph === 'run') { const x = L[0];
+            try { await fn(x); } catch (e) { const o = x[1] || x; if ((o.bft = (o.bft || 0) + 1) < 3) { await new Promise(r => setTimeout(r, 3000)); continue; } BF.fail++; }
+            const o = x[1] || x; delete o.bft; L.shift(); BF.n++; bfDraw(); } };
+    await Promise.all([lane(BF.tmL, bfFilmTM), lane(BF.trL, bfTrakt)]);
+    clearInterval(keep); if (PEOPLE) bfPut('p', PEOPLE); save(); if (BF.ph === 'run') BF.ph = 'done'; bfDraw(); }
 function wireData() {
     const on = (x, f) => { const b = app.querySelector(`[data-x=${x}]`); if (b) b.onclick = f; };
-    on('saveb', () => { const b = new Blob([JSON.stringify({ app: 'Series Map', version: 1, saved: new Date().toISOString(), shows: DB.shows, movies: DB.movies, mgroups: DB.mgroups }, null, 1)], { type: 'application/json' });
+    // the settings go in too (Discover's tally and passes, the TMDB key, what's been brought in from Trakt, tabs and views), all but the Trakt sign-in, which stays on the phone
+    const bk = $('bkfill'); if (bk) bk.onclick = e => { const b = e.target.closest('[data-x]'); if (!b) return; e.stopPropagation(); const x = b.dataset.x;
+        if (x === 'bfcount') bfCount(); if (x === 'bfgo') bfGo(); if (x === 'bfstop') { BF.ph = 'pause'; bfDraw(); } };
+    on('saveb', async () => { const set = Object.assign({}, DB.settings); delete set.token; delete set.user;
+        if (PEOPLE) await DRAWDB.put('dt', [['p', PEOPLE]]); const dt = {}; (await DRAWDB.all('dt')).forEach((v, k) => { dt[k] = v; });
+        const b = new Blob([JSON.stringify({ app: 'Series Map', version: 3, saved: new Date().toISOString(), shows: DB.shows, movies: DB.movies, mgroups: DB.mgroups, settings: set, details: dt })], { type: 'application/json' });
         const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'series-map-backup-' + new Date().toISOString().slice(0, 10) + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); });
     on('loadb', () => $('bf').click());
     $('bf').onchange = () => loadBackup($('bf').files[0]);
@@ -4359,7 +4451,10 @@ function loadBackup(f) {
     if (!f) return; const r = new FileReader();
     r.onload = () => { try { const j = JSON.parse(r.result); if (!Array.isArray(j.shows)) throw 0;
             if (!confirm('Replace your ' + DB.shows.length + ' series with the ' + j.shows.length + ' in this backup?')) return;
-            DB.shows = j.shows; DB.shows.forEach((S, k) => { if (!S.color) S.color = COLORS[k % COLORS.length]; }); if (Array.isArray(j.movies)) { DB.movies = j.movies; DB.mgroups = j.mgroups || []; } save(); toast('Loaded ' + j.shows.length + ' series'); closeWin(); go({ name: 'main', tab: 'main' }); }
+            DB.shows = j.shows; DB.shows.forEach((S, k) => { if (!S.color) S.color = COLORS[k % COLORS.length]; }); if (Array.isArray(j.movies)) { DB.movies = j.movies; DB.mgroups = j.mgroups || []; }
+            // its settings, keeping this phone's Trakt sign-in (a backup never holds one)
+            if (j.details && typeof j.details === 'object') { PEOPLE = null; DRAWDB.put('dt', Object.entries(j.details)); }
+            if (j.settings && typeof j.settings === 'object') { const { token, user } = DB.settings; DB.settings = Object.assign({}, j.settings); delete DB.settings.token; delete DB.settings.user; if (token) { DB.settings.token = token; DB.settings.user = user; } } save(); toast('Loaded ' + j.shows.length + ' series'); closeWin(); go({ name: 'main', tab: 'main' }); }
         catch (e) { toast('That file is not a Series Map backup'); } }; r.readAsText(f);
 }
 
