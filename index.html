@@ -1390,6 +1390,7 @@ async function showStatus(S) {
 }
 async function epSummary(S, q, e) {
     const ep = S.seasons[q].eps[e]; if (ep.d !== undefined || ep.dq || !S.trakt) return; ep.dq = 1;
+    await new Promise(ok => setTimeout(ok, 750));      // after the coin's zoom: the kept series can be big to read
     const kept = await DRAWDB.get('dt', 's:' + S.id), x = kept && kept.e[(S.seasons[q].n ?? q + 1) + ':' + (ep.n || e + 1)];      // filled in for the backup already: no need to ask
     if (x) { ep.d = x[0]; save(); }
     else try { const r = await T.episode(S.trakt, S.seasons[q].n || q + 1, ep.n || e + 1); ep.d = ((r && r.overview) || '').trim(); save(); }
@@ -3828,7 +3829,10 @@ function S_rt(S, r) { const by = new Map((r || []).map(sn => [sn.number, new Map
 // updated, and anything that changed shown (one request, only for what's viewed, at most once a month each). Offline, it waits.
 const DTOLD = 30 * 864e5, dtBusy = new Set(), dtStale = r => !r || !r.at || Date.now() - r.at > DTOLD;
 let pplT = 0; const pplKeep = () => { if (!pplT) pplT = setTimeout(() => { pplT = 0; if (PEOPLE) bfPut('p', PEOPLE); }, 3000); };
-async function dtOnce(k, fn) { if (dtBusy.has(k) || navigator.onLine === false) return; dtBusy.add(k); try { await fn(); } catch (e) {} finally { dtBusy.delete(k); } }
+// it waits till what's opening has finished moving and the phone is idle: a whole series' episodes is a big reply to read, and read
+// during the coin's zoom it held the phone up long enough for the zoom to be skipped
+const dtIdle = () => new Promise(ok => setTimeout(() => (self.requestIdleCallback ? requestIdleCallback(ok, { timeout: 3000 }) : ok()), 1200));
+async function dtOnce(k, fn) { if (dtBusy.has(k) || navigator.onLine === false) return; dtBusy.add(k); try { await dtIdle(); await fn(); } catch (e) {} finally { dtBusy.delete(k); } }
 // a series: one request for every episode's description and rating
 function dtCheckShow(S) { if (!S.trakt || !T.ok()) return; dtOnce('s:' + S.id, async () => { const old = await DRAWDB.get('dt', 's:' + S.id); if (!dtStale(old)) return;
     const r = await T.req('/shows/' + S.trakt + '/seasons?extended=full,episodes'), e = {}; let ch = 0;
