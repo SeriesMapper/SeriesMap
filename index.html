@@ -3764,6 +3764,7 @@ function dataPage() {
         <div class="dv" style="--dv:#000">Views</div><div class="note">How your watching has flowed over time, and what's become of every series you've added.</div>
         <div class="brow"><div class="btn" data-x="stream">Watching stream</div><div class="btn" data-x="flow">What happens to shows</div></div>
         <div class="brow"><div class="btn" data-x="months">Months as rings</div></div>
+        <div class="brow"><div class="btn" data-x="tmpdays">Top watch days (temporary)</div></div><!-- TEMP-DAYS -->
         <div class="dv" style="--dv:#000">Trakt & TMDB</div>
         <div class="setc" data-x="api" role="button" style="height:60px;margin:0 0 6px"><div class="sl"><b>API status</b><i>${esc(T.rateText())}${TM.ok() ? ' · TMDB on' : ''}</i></div>${SET_SVG}</div>
         <div class="dv" style="--dv:#000">Artwork</div><div id="artStat">${artStat()}</div>
@@ -3876,9 +3877,39 @@ async function bfGo() { if (BF.ph === 'run' || !BF.t) return; BF.ph = 'run'; BF.
     await Promise.all([lane(BF.tmL, bfFilmTM), lane(BF.trL, bfTrakt)]);
     clearInterval(keep); if (PEOPLE) await bfPut('p', PEOPLE); save(); if (BF.ph === 'run') BF.ph = 'done';
     const K = await DRAWDB.keys('dt'); if (K) { const c = p => [...K].filter(k => k.startsWith(p)).length; BF.kept = { s: c('s:'), m: c('m:'), cc: c('mc:') + c('sc:'), p: Object.keys(PEOPLE || {}).length }; } bfDraw(); }
+// ===== TEMP-DAYS (temporary): the 10 days with the most episodes marked watched; a day opens to its episodes, each (or all) can be
+// set to an unknown date. Everything of it is marked TEMP-DAYS: to remove, delete this block and the lines tagged TEMP-DAYS. =====
+let tdEl = null, tdDay = null, tdSure = 0;
+function tdAll() { const by = new Map();
+    DB.shows.forEach(S => S.seasons.forEach((s, k) => s.eps.forEach((e, ee) => { if (!e.w || !realAt(e.wa)) return; const d = new Date(realAt(e.wa)), key = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+        (by.get(key) || by.set(key, []).get(key)).push([S, k, ee]); })));
+    return [...by].sort((a, b) => b[1].length - a[1].length || (a[0] < b[0] ? 1 : -1)).slice(0, 10); }
+function tmpDays() { tdEl = document.createElement('div'); tdEl.className = 'win sp on logwin'; tdEl.style.zIndex = 40; tdDay = null; tdSure = 0; document.body.appendChild(tdEl);
+    tdEl.onclick = ev => { const b = ev.target.closest('[data-td]'); if (!b) return; const x = b.dataset.td;
+        if (x === 'back') { if (tdDay) { tdDay = null; tdSure = 0; return tdDraw(); } tdEl.remove(); tdEl = null; return render(); }
+        if (x.startsWith('day:')) { tdDay = x.slice(4); tdSure = 0; return tdDraw(); }
+        const L = (tdAll().find(d => d[0] === tdDay) || [, []])[1];
+        if (x === 'all') { if (!tdSure) { tdSure = 1; return tdDraw(); } tdSure = 0; tdUnk(L); }
+        if (x.startsWith('one:')) { const [, id, k, ee] = x.split(':'); tdUnk(L.filter(r => r[0].id === id && r[1] === +k && r[2] === +ee)); }
+        tdDraw(); };
+    tdDraw(); }
+// to an unknown date, a series' episodes together (on Trakt their plays are replaced by one with no date, as the watch log does)
+function tdUnk(L) { const by = new Map(); L.forEach(([S, k, ee]) => (by.get(S) || by.set(S, []).get(S)).push([k, ee]));
+    by.forEach((E, S) => { const now = new Date().toISOString(), out = []; E.forEach(([k, ee]) => epTo(S, k, ee, 'unk', now, out)); trReplace(S, out, 'unknown'); S.updated = Date.now(); }); save(); }
+function tdDraw() { if (!tdEl) return; const days = tdAll(), fmt = k => new Date(k + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+    let body;
+    if (!tdDay) body = days.length ? days.map(([k, L], i) => `<div class="fm" data-td="day:${k}" style="cursor:pointer"><div class="n">${i + 1}</div><div class="t">${fmt(k)}</div><div class="ib">${L.length}</div></div>`).join('') : '<div class="note">No episodes with a watch date.</div>';
+    else { const L = (days.find(d => d[0] === tdDay) || [, []])[1];
+        body = `<div class="note">${L.length} episode${L.length === 1 ? '' : 's'} watched on ${fmt(tdDay)}${L.length ? '' : ' (none left on this day)'}</div>`
+            + (L.length ? `<div class="btn" data-td="all" style="${tdSure ? 'background:var(--color-1);color:#fff' : ''}">${tdSure ? 'Sure? Tap again' : 'Set all to an unknown date'}</div>` : '')
+            + L.map(([S, k, ee]) => { const e = S.seasons[k].eps[ee], code = String(S.seasons[k].n ?? k + 1).padStart(2, '0') + 'x' + String(e.n || ee + 1).padStart(2, '0');
+                return `<div class="fm w"><div class="n" style="width:58px;font-size:13px">${code}</div><div class="t">${esc(S.name)}<small style="display:block;opacity:.6">${esc(e.t || 'Episode ' + (e.n || ee + 1))}</small></div><div class="ib" data-td="one:${S.id}:${k}:${ee}" style="cursor:pointer;width:auto;padding:0 10px">Unknown</div></div>`; }).join(''); }
+    tdEl.innerHTML = `<div class="sh-head"><div class="bk" data-td="back">Back</div><h2>${tdDay ? fmt(tdDay) : 'Top watch days'}</h2></div><div class="body">${body}</div>`; }
+// ===== end TEMP-DAYS =====
 function wireData() {
     const on = (x, f) => { const b = app.querySelector(`[data-x=${x}]`); if (b) b.onclick = f; };
     // the settings go in too (Discover's tally and passes, the TMDB key, what's been brought in from Trakt, tabs and views), all but the Trakt sign-in, which stays on the phone
+    on('tmpdays', tmpDays);      // TEMP-DAYS
     const bk = $('bkfill'); if (bk) bk.onclick = e => { const b = e.target.closest('[data-x]'); if (!b) return; e.stopPropagation(); const x = b.dataset.x;
         if (x === 'bfcount') bfCount(); if (x === 'bfgo') bfGo(); if (x === 'bfstop') { BF.ph = 'pause'; bfDraw(); } };
     on('saveb', async () => { const set = Object.assign({}, DB.settings); delete set.token; delete set.user;
