@@ -1247,16 +1247,24 @@ const VIEWS = [['cards', 'Cards'], ['simple', 'Simple'], ['compact', 'Compact'],
 // Every series and film coin, once drawn, is kept in the browser's database (it holds far more than the app's own
 // storage), each with the key it was drawn for. At launch they're read back before the first page is shown, so the
 // map appears at once; a coin is drawn again only when its show or film has changed.
-const DRAWDB = (() => { let dbp = null;
-    const open = () => dbp || (dbp = new Promise((ok, no) => { if (!self.indexedDB) return no(); const rq = indexedDB.open('seriesmap-draw', 4);
+// It tells what went wrong (DRAWDB.err) rather than failing quietly; a failed open is tried again next time; a connection steps aside
+// when an updated copy of the app needs to change the database (else that copy waited on it for good, and saved nothing).
+const DRAWDB = (() => { let dbp = null; const D = { err: '' };
+    const open = () => dbp || (dbp = new Promise((ok, no) => { if (!self.indexedDB) return no(new Error('no database in this browser')); const rq = indexedDB.open('seriesmap-draw', 4);
         rq.onupgradeneeded = () => { const d = rq.result; ['cl', 'mv', 'pic', 'tk', 'dt'].forEach(n => { if (!d.objectStoreNames.contains(n)) d.createObjectStore(n); }); };
-        rq.onsuccess = () => ok(rq.result); rq.onerror = () => no(rq.error); }));
+        rq.onblocked = () => { D.err = 'the database is held by another open copy of the app: close it'; };
+        rq.onsuccess = () => { const d = rq.result; d.onversionchange = () => { d.close(); dbp = null; }; d.onclose = () => { dbp = null; }; D.err = ''; ok(d); };
+        rq.onerror = () => { D.err = (rq.error && rq.error.name) || 'could not open'; no(rq.error); }; }).catch(e => { dbp = null; throw e; }));
     const all = name => open().then(d => new Promise(ok => { const out = new Map(), tx = d.transaction(name), st = tx.objectStore(name), rq = st.openCursor();
         rq.onsuccess = () => { const c = rq.result; if (c) { out.set(c.key, c.value); c.continue(); } else ok(out); }; rq.onerror = () => ok(out); }));
-    const put = (name, entries, gone) => open().then(d => { const tx = d.transaction(name, 'readwrite'), st = tx.objectStore(name); entries.forEach(([k, v]) => st.put(v, k)); (gone || []).forEach(k => st.delete(k)); }).catch(() => {});
+    // resolves once written (true), or false, with the reason in D.err (most likely QuotaExceededError: the phone has no room)
+    const put = (name, entries, gone) => open().then(d => new Promise(ok => { const tx = d.transaction(name, 'readwrite'), st = tx.objectStore(name);
+        tx.oncomplete = () => ok(true); tx.onabort = tx.onerror = () => { D.err = (tx.error && tx.error.name) || 'not saved'; ok(false); };
+        entries.forEach(([k, v]) => st.put(v, k)); (gone || []).forEach(k => st.delete(k)); })).catch(e => { D.err = D.err || (e && e.name) || 'not saved'; return false; });
     const get = (name, k) => open().then(d => new Promise(ok => { const rq = d.transaction(name).objectStore(name).get(k); rq.onsuccess = () => ok(rq.result); rq.onerror = () => ok(undefined); })).catch(() => undefined);
-    const keys = name => open().then(d => new Promise(ok => { const rq = d.transaction(name).objectStore(name).getAllKeys(); rq.onsuccess = () => ok(new Set(rq.result)); rq.onerror = () => ok(new Set()); })).catch(() => new Set());
-    return { all, put, get, keys };
+    // null when it can't be read (not an empty set: that read as nothing kept, and everything was fetched again)
+    const keys = name => open().then(d => new Promise(ok => { const rq = d.transaction(name).objectStore(name).getAllKeys(); rq.onsuccess = () => ok(new Set(rq.result)); rq.onerror = () => ok(null); })).catch(() => null);
+    return Object.assign(D, { all, put, get, keys });
 })();
 // a Map that also writes what's put in it to the database, a batch at a time when the app is quiet
 class KeptMap extends Map {
@@ -3784,13 +3792,16 @@ function dataPage() {
 const BF = { ph: 'idle' };
 let PEOPLE = null; const ppl = async () => PEOPLE || (PEOPLE = (await DRAWDB.get('dt', 'p')) || {});
 const pkey = (tmdb, trakt) => tmdb ? String(tmdb) : 't' + trakt;
-async function bfNeed() { const K = await DRAWDB.keys('dt'), tm = TM.ok(), byTm = m => tm && m.tmdb, can = m => byTm(m) || m.trakt;
+async function bfNeed() { const K = await DRAWDB.keys('dt'); if (!K) return null; const tm = TM.ok(), byTm = m => tm && m.tmdb, can = m => byTm(m) || m.trakt;
     const shows = DB.shows.filter(S => S.trakt);
     const tv = shows.filter(S => !K.has('s:' + S.id)), mv = DB.movies.filter(m => can(m) && !K.has('m:' + m.id)), mc = DB.movies.filter(m => can(m) && !K.has('mc:' + m.id)), sc = shows.filter(S => !K.has('sc:' + S.id));
     const tmL = [...new Set([...mv, ...mc].filter(byTm))], trL = [...tv.map(S => ['tv', S]), ...sc.map(S => ['sc', S]), ...mv.filter(m => !byTm(m)).map(m => ['mv', m]), ...mc.filter(m => !byTm(m)).map(m => ['mc', m])];
     return { tmL, trL, t: { tv: tv.length, mv: mv.length, cc: mc.length + sc.length }, eps: tv.reduce((a, S) => a + S.seasons.reduce((b, s) => b + s.eps.length, 0), 0), mvNeed: new Set(mv), mcNeed: new Set(mc) }; }
 const bfMin = n => n < 1 ? 'under a minute' : n < 90 ? 'about ' + Math.ceil(n) + ' min' : 'about ' + (n / 60).toFixed(1).replace(/\.0$/, '') + ' hours';
-function bfHtml() { const B = BF;
+function bfHtml() { const B = BF, err = B.err ? `<div class="note" style="color:#ff8a80">${esc(B.err)}</div>` : '',
+        kept = B.kept ? `<div class="note">Kept on this phone now: ${B.kept.s.toLocaleString()} series, ${B.kept.m.toLocaleString()} films, ${B.kept.cc.toLocaleString()} cast lists, ${B.kept.p.toLocaleString()} people.</div>` : '';
+    return err + (B.ph === 'idle' ? '' : kept) + bfBody(); }
+function bfBody() { const B = BF;
     if (B.ph === 'idle') return `<div class="note">Descriptions, ratings, and cast and crew are fetched as you open each film or episode, so a backup only has those. Fill in the rest first to have them all.</div><div class="btn" data-x="bfcount">Find what's missing</div>`;
     if (B.ph === 'counting') return `<div class="note">Counting…</div>`;
     const all = B.t.tv + B.t.mv + B.t.cc, doneN = B.d.tv + B.d.mv + B.d.cc, left = B.tmL.length + B.trL.length;
@@ -3803,9 +3814,12 @@ function bfHtml() { const B = BF;
     return bars + `<div class="bfline"><span>${doneN.toLocaleString()} of ${all.toLocaleString()}</span><span>${B.ph === 'run' ? bfMin(eta) + ' left' : 'Paused'}</span></div><div class="btn" data-x="${B.ph === 'run' ? 'bfstop' : 'bfgo'}">${B.ph === 'run' ? 'Pause' : 'Carry on'}</div>`; }
 let bfRaf = 0; const bfDraw = () => { if (bfRaf) return; bfRaf = requestAnimationFrame(() => { bfRaf = 0; const el = $('bkfill'); if (el) el.innerHTML = bfHtml(); }); };
 async function bfCount() { if (BF.ph === 'run') return; BF.ph = 'counting'; bfDraw(); const n = await bfNeed();
+    if (!n) { BF.ph = 'idle'; BF.err = 'Couldn\'t read what\'s kept on this phone (' + (DRAWDB.err || 'database not open') + '). Nothing was counted; close other copies of the app and try again.'; return bfDraw(); }
+    BF.err = ''; const K = await DRAWDB.keys('dt'), P = await ppl(), c = p => [...K].filter(k => k.startsWith(p)).length;
+    BF.kept = { s: c('s:'), m: c('m:'), cc: c('mc:') + c('sc:'), p: Object.keys(P).length };
     Object.assign(BF, n, { ph: 'count', d: { tv: 0, mv: 0, cc: 0 }, fail: 0, n: 0 }); bfDraw(); }
 const r1 = x => x ? +(+x).toFixed(1) : 0;
-const bfPut = (k, v) => DRAWDB.put('dt', [[k, v]]);
+const bfPut = (k, v) => DRAWDB.put('dt', [[k, v]]).then(ok => { if (!ok && !BF.err) { BF.err = 'Stopped: this phone wouldn\'t save (' + DRAWDB.err + (/Quota/.test(DRAWDB.err) ? ': it\'s out of room' : '') + '). What was fetched since the last save is lost.'; if (BF.ph === 'run') BF.ph = 'pause'; bfDraw(); } return ok; });
 // a film from TMDB, with its credits in the same request
 async function bfFilmTM(m) { let r; try { r = await TM.get('/movie/' + m.tmdb + '?append_to_response=credits'); } catch (e) { if (!/ 404$/.test(e.message)) throw e; r = {}; }
     const P = await ppl(), c = (r.credits && r.credits.cast) || [], w = (r.credits && r.credits.crew) || [];
@@ -3860,14 +3874,16 @@ async function bfGo() { if (BF.ph === 'run' || !BF.t) return; BF.ph = 'run'; BF.
             try { await fn(x); } catch (e) { const o = x[1] || x; if ((o.bft = (o.bft || 0) + 1) < 3) { await new Promise(r => setTimeout(r, 3000)); continue; } BF.fail++; }
             const o = x[1] || x; delete o.bft; L.shift(); BF.n++; bfDraw(); } };
     await Promise.all([lane(BF.tmL, bfFilmTM), lane(BF.trL, bfTrakt)]);
-    clearInterval(keep); if (PEOPLE) bfPut('p', PEOPLE); save(); if (BF.ph === 'run') BF.ph = 'done'; bfDraw(); }
+    clearInterval(keep); if (PEOPLE) await bfPut('p', PEOPLE); save(); if (BF.ph === 'run') BF.ph = 'done';
+    const K = await DRAWDB.keys('dt'); if (K) { const c = p => [...K].filter(k => k.startsWith(p)).length; BF.kept = { s: c('s:'), m: c('m:'), cc: c('mc:') + c('sc:'), p: Object.keys(PEOPLE || {}).length }; } bfDraw(); }
 function wireData() {
     const on = (x, f) => { const b = app.querySelector(`[data-x=${x}]`); if (b) b.onclick = f; };
     // the settings go in too (Discover's tally and passes, the TMDB key, what's been brought in from Trakt, tabs and views), all but the Trakt sign-in, which stays on the phone
     const bk = $('bkfill'); if (bk) bk.onclick = e => { const b = e.target.closest('[data-x]'); if (!b) return; e.stopPropagation(); const x = b.dataset.x;
         if (x === 'bfcount') bfCount(); if (x === 'bfgo') bfGo(); if (x === 'bfstop') { BF.ph = 'pause'; bfDraw(); } };
     on('saveb', async () => { const set = Object.assign({}, DB.settings); delete set.token; delete set.user;
-        if (PEOPLE) await DRAWDB.put('dt', [['p', PEOPLE]]); const dt = {}; (await DRAWDB.all('dt')).forEach((v, k) => { dt[k] = v; });
+        if (PEOPLE) await DRAWDB.put('dt', [['p', PEOPLE]]); const dt = {};
+        try { (await DRAWDB.all('dt')).forEach((v, k) => { dt[k] = v; }); } catch (e) { toast('Saved without the filled-in details: they couldn\'t be read (' + (DRAWDB.err || e.name) + ')', 4000); }
         const b = new Blob([JSON.stringify({ app: 'Series Map', version: 3, saved: new Date().toISOString(), shows: DB.shows, movies: DB.movies, mgroups: DB.mgroups, settings: set, details: dt })], { type: 'application/json' });
         const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'series-map-backup-' + new Date().toISOString().slice(0, 10) + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); });
     on('loadb', () => $('bf').click());
