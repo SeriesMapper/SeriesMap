@@ -3879,18 +3879,20 @@ async function bfGo() { if (BF.ph === 'run' || !BF.t) return; BF.ph = 'run'; BF.
     const K = await DRAWDB.keys('dt'); if (K) { const c = p => [...K].filter(k => k.startsWith(p)).length; BF.kept = { s: c('s:'), m: c('m:'), cc: c('mc:') + c('sc:'), p: Object.keys(PEOPLE || {}).length }; } bfDraw(); }
 // ===== TEMP-DAYS (temporary): the 10 days with the most episodes marked watched; a day opens to its episodes, each (or all) can be
 // set to an unknown date. Everything of it is marked TEMP-DAYS: to remove, delete this block and the lines tagged TEMP-DAYS. =====
-let tdEl = null, tdDay = null, tdSure = 0;
+let tdEl = null, tdDay = null, tdSure = 0; const tdLock = new Set();      // locked: left as they are by Set all (kept while the app's open)
+const tdId = ([S, k, ee]) => S.id + ':' + k + ':' + ee, TD_LOCK = '<svg viewBox="0 0 24 24" style="width:20px;height:20px"><rect x="5" y="11" width="14" height="10" rx="2" fill="currentColor"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>';
 function tdAll() { const by = new Map();
     DB.shows.forEach(S => S.seasons.forEach((s, k) => s.eps.forEach((e, ee) => { if (!e.w || !realAt(e.wa)) return; const d = new Date(realAt(e.wa)), key = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
         (by.get(key) || by.set(key, []).get(key)).push([S, k, ee]); })));
-    return [...by].sort((a, b) => b[1].length - a[1].length || (a[0] < b[0] ? 1 : -1)).slice(0, 10); }
+    return [...by].sort((a, b) => b[1].length - a[1].length || (a[0] < b[0] ? 1 : -1)); }      // every day; the list shows the top 10
 function tmpDays() { tdEl = document.createElement('div'); tdEl.className = 'win sp on logwin'; tdEl.style.zIndex = 40; tdDay = null; tdSure = 0; document.body.appendChild(tdEl);
     tdEl.onclick = ev => { const b = ev.target.closest('[data-td]'); if (!b) return; const x = b.dataset.td;
         if (x === 'back') { if (tdDay) { tdDay = null; tdSure = 0; return tdDraw(); } tdEl.remove(); tdEl = null; return render(); }
         if (x.startsWith('day:')) { tdDay = x.slice(4); tdSure = 0; return tdDraw(); }
         const L = (tdAll().find(d => d[0] === tdDay) || [, []])[1];
-        if (x === 'all') { if (!tdSure) { tdSure = 1; return tdDraw(); } tdSure = 0; tdUnk(L); }
-        if (x.startsWith('one:')) { const [, id, k, ee] = x.split(':'); tdUnk(L.filter(r => r[0].id === id && r[1] === +k && r[2] === +ee)); }
+        if (x.startsWith('lock:')) { const id = x.slice(5); if (tdLock.has(id)) tdLock.delete(id); else tdLock.add(id); tdSure = 0; return tdDraw(); }
+        if (x === 'all') { if (!tdSure) { tdSure = 1; return tdDraw(); } tdSure = 0; tdUnk(L.filter(r => !tdLock.has(tdId(r)))); }
+        if (x.startsWith('one:')) { const [, id, k, ee] = x.split(':'); if (!tdLock.has(id + ':' + k + ':' + ee)) tdUnk(L.filter(r => r[0].id === id && r[1] === +k && r[2] === +ee)); }
         tdDraw(); };
     tdDraw(); }
 // to an unknown date, a series' episodes together (on Trakt their plays are replaced by one with no date, as the watch log does)
@@ -3898,12 +3900,12 @@ function tdUnk(L) { const by = new Map(); L.forEach(([S, k, ee]) => (by.get(S) |
     by.forEach((E, S) => { const now = new Date().toISOString(), out = []; E.forEach(([k, ee]) => epTo(S, k, ee, 'unk', now, out)); trReplace(S, out, 'unknown'); S.updated = Date.now(); }); save(); }
 function tdDraw() { if (!tdEl) return; const days = tdAll(), fmt = k => new Date(k + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
     let body;
-    if (!tdDay) body = days.length ? days.map(([k, L], i) => `<div class="fm" data-td="day:${k}" style="cursor:pointer"><div class="n">${i + 1}</div><div class="t">${fmt(k)}</div><div class="ib">${L.length}</div></div>`).join('') : '<div class="note">No episodes with a watch date.</div>';
+    if (!tdDay) body = days.length ? days.slice(0, 10).map(([k, L], i) => `<div class="fm" data-td="day:${k}" style="cursor:pointer"><div class="n">${i + 1}</div><div class="t">${fmt(k)}</div><div class="ib">${L.length}</div></div>`).join('') : '<div class="note">No episodes with a watch date.</div>';
     else { const L = (days.find(d => d[0] === tdDay) || [, []])[1];
         body = `<div class="note">${L.length} episode${L.length === 1 ? '' : 's'} watched on ${fmt(tdDay)}${L.length ? '' : ' (none left on this day)'}</div>`
-            + (L.length ? `<div class="btn" data-td="all" style="${tdSure ? 'background:var(--color-1);color:#fff' : ''}">${tdSure ? 'Sure? Tap again' : 'Set all to an unknown date'}</div>` : '')
+            + (L.length ? (() => { const nl = L.filter(r => tdLock.has(tdId(r))).length; return `<div class="btn" data-td="all" style="${tdSure ? 'background:var(--color-1);color:#fff' : ''}">${tdSure ? 'Sure? Tap again' : 'Set all to an unknown date' + (nl ? ' · ' + nl + ' locked' : '')}</div>`; })() : '')
             + L.map(([S, k, ee]) => { const e = S.seasons[k].eps[ee], code = String(S.seasons[k].n ?? k + 1).padStart(2, '0') + 'x' + String(e.n || ee + 1).padStart(2, '0');
-                return `<div class="fm w"><div class="n" style="width:58px;font-size:13px">${code}</div><div class="t">${esc(S.name)}<small style="display:block;opacity:.6">${esc(e.t || 'Episode ' + (e.n || ee + 1))}</small></div><div class="ib" data-td="one:${S.id}:${k}:${ee}" style="cursor:pointer;width:auto;padding:0 10px">Unknown</div></div>`; }).join(''); }
+                return `<div class="fm w"><div class="n" style="width:58px;font-size:13px">${code}</div><div class="t">${esc(S.name)}<small style="display:block;opacity:.6">${esc(e.t || 'Episode ' + (e.n || ee + 1))}</small></div>${(() => { const lk = tdLock.has(S.id + ':' + k + ':' + ee); return `<div class="ib" data-td="lock:${S.id}:${k}:${ee}" style="background:${lk ? 'var(--gold)' : '#fff'};color:${lk ? '#fff' : '#9a9a9a'}">${TD_LOCK}</div><div class="ib" ${lk ? '' : `data-td="one:${S.id}:${k}:${ee}"`} style="cursor:${lk ? 'default' : 'pointer'};width:auto;padding:0 10px;${lk ? 'opacity:.35' : ''}">Unknown</div>`; })()}</div>`; }).join(''); }
     tdEl.innerHTML = `<div class="sh-head"><div class="bk" data-td="back">Back</div><h2>${tdDay ? fmt(tdDay) : 'Top watch days'}</h2></div><div class="body">${body}</div>`; }
 // ===== end TEMP-DAYS =====
 function wireData() {
