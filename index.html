@@ -226,7 +226,9 @@
     .logwin .fm .ib.red { background: var(--color-1); color: #fff; } .logwin .fm .t { white-space: normal; }
     /* a series' watch log: a short card for each season, then its episodes; the right-hand square says watched (✓) and owned, and opens the list to change them */
     .lgsd { display: flex; justify-content: space-between; align-items: center; margin: 12px 0 5px; padding: 5px 12px; background: #000; color: #fff; border-radius: 8px; font: 800 12px Arial, sans-serif; letter-spacing: .8px; text-transform: uppercase; }
-    .lgsd span { color: rgba(255,255,255,.6); }
+    .lgsd span { color: rgba(255,255,255,.6); } .lgsd { cursor: pointer; } .lgsd em { margin-right: 8px; padding: 1px 6px; border-radius: 4px; background: var(--gold); color: #000; font-style: normal; font-size: 10px; }
+    .lgsd.all { margin-top: 0; padding: 9px 12px; background: var(--done); color: #000; border: 3px solid #000; } .lgsd.all span { color: rgba(0,0,0,.65); }
+    .lgsd.open { position: relative; z-index: 8; margin-bottom: 0; border-radius: 8px 8px 0 0; }
     .fm.lg .t small { display: block; margin-top: 2px; font-size: .78em; font-weight: 600; opacity: .6; }
     .fm.lg .ck { flex: none; width: 58px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; border-left: 3px solid #000; background: #fff; color: #000; cursor: pointer; }
     .fm.lg .ck b { font: 900 20px/1 Arial, sans-serif; } .fm.lg .ck span { font: 800 8px Arial, sans-serif; letter-spacing: .4px; text-transform: uppercase; }
@@ -240,7 +242,7 @@
     .lgdd { position: relative; z-index: 8; display: flex; flex-direction: column; gap: 4px; margin: 0 0 4px; padding: 4px; background: var(--bg-3); border: 3px solid #000; border-top-width: 0; border-radius: 0 0 8px 8px; }
     .lgacts { display: flex; height: 45px; box-sizing: border-box; border: 3px solid #000; border-radius: 8px; overflow: hidden; background: #fff; }
     .lgo { flex: 1 1 0; min-width: 0; margin: 0; padding: 0 4px; border: 0; border-radius: 0; background: #fff; color: #000; font: 600 11.5px Arial, sans-serif; letter-spacing: .2px; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
-    .lgo + .lgo { border-left: 3px solid #000; } .lgo.on { background: var(--done); } .lgo:disabled { color: rgba(0,0,0,.3); cursor: default; }
+    .lgo + .lgo { border-left: 3px solid #000; } .lgo.on { background: var(--done); } .lgo.sure { background: var(--color-1); color: #fff; } .lgo:disabled { color: rgba(0,0,0,.3); cursor: default; }
     .ask { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.55); display: flex; align-items: flex-end; justify-content: center; padding: 12px 12px calc(12px + env(safe-area-inset-bottom)); }
     .ask-box { width: 100%; max-width: 480px; padding: 12px; background: var(--bg-2); border: 3px solid #000; border-radius: 12px; }
     .ask-t { font: 800 16px var(--sans); color: #fff; text-align: center; } .ask-q { margin: 2px 0 6px; font-size: 13px; color: rgba(255,255,255,.7); text-align: center; }
@@ -2110,34 +2112,65 @@ const slogWhen = at => at ? new Date(at).toLocaleDateString(undefined, { weekday
 const slogLocal = S => { const L = []; S.seasons.forEach((s, k) => s.eps.forEach((e, ee) => { if (e.w) L.push({ k, ee, at: realAt(e.wa) }); })); return L; };
 // every episode, season by season under a short divider; on the right of each, whether it's watched and whether it's owned.
 // Tapping that opens a list under it to set either (one open at a time, opening and closing at once).
-let slogDD = null;      // the episode whose list is open: 'season:episode'
+let slogDD = null, slogSure = null;      // slogSure: a season's or the series' option tapped once, waiting for the second tap      // the episode whose list is open: 'season:episode'
 function openShowLog(S) {
     logEl = document.createElement('div'); logEl.className = 'win sp on logwin'; logEl.style.zIndex = 40; slogDD = null; document.body.appendChild(logEl);
     logEl.onclick = ev => { const b = ev.target.closest('[data-lx]'); if (!b) return; const x = b.dataset.lx;
         if (x === 'back') { logEl.remove(); logEl = null; return openMore(S); }
-        if (x === 'dim') { slogDD = null; return drawShowLog(S); }
-        const [a, k, ee] = x.split(':'); if (a === 'dd') { slogDD = slogDD === k + ':' + ee ? null : k + ':' + ee; return drawShowLog(S); }
-        epSet(S, +k, +ee, a); slogDD = null; drawShowLog(S); };
+        if (x === 'dim') { slogDD = slogSure = null; return drawShowLog(S); }
+        const [a, k, ee] = x.split(':'); if (a === 'dd') { slogDD = slogDD === k + ':' + ee ? null : k + ':' + ee; slogSure = null; return drawShowLog(S); }
+        if ((k === 's' || k === 'a') && slogSure !== x) { slogSure = x; return drawShowLog(S); }      // a whole season or the series: Sure? first
+        slogSure = null;
+        if (k === 's' || k === 'a') groupSet(S, k === 'a' ? null : +ee, a); else epSet(S, +k, +ee, a); slogDD = null; drawShowLog(S); };
     drawShowLog(S); }
-// watched now, played on an unknown date, not watched, or owned (on and off)
-function epSet(S, k, ee, a) { const ep = S.seasons[k].eps[ee];
-    if (a === 'own' || a === 'unown') { if (a === 'own') ep.o = 1; else delete ep.o; S.updated = Date.now(); return save(); }
-    if (a === 'not') return tick(S, k, ee, false);
+// Trakt, when an episode's state is changed rather than first set: every play of them taken off, then one put back with the new date ('unknown': none),
+// so Trakt ends up as it is here (done straight away, in that order: the queue sends adds before removes)
+function trReplace(S, L, when) { if (!T.on() || !S.trakt || !L.length) return;
+    const mk = at => { const ss = {}; L.forEach(([k, ee]) => (ss[S.seasons[k].n] = ss[S.seasons[k].n] || []).push(Object.assign({ number: S.seasons[k].eps[ee].n || ee + 1 }, at ? { watched_at: at } : {})));
+        return { shows: [{ ids: { trakt: S.trakt }, seasons: Object.entries(ss).map(([n, episodes]) => ({ number: +n, episodes })) }] }; };
+    T.req('/sync/history/remove', { method: 'POST', body: mk(null), auth: true }).then(() => T.req('/sync/history', { method: 'POST', body: mk(when), auth: true })).catch(e => toast('Trakt sync: ' + e.message)); }
+// one episode, set to what's chosen: watched today, played on an unknown date, not watched, watched again today (a rewatch: one more play), or owned or not
+// (a: now, unk, not, rw, own, unown). L collects the episodes whose plays change, for trReplace; given, it's left to the caller to send them.
+function epTo(S, k, ee, a, now, L) { const ep = S.seasons[k].eps[ee];
+    if (a === 'own' || a === 'unown') { if (a === 'own') ep.o = 1; else delete ep.o; return; }
+    if (a === 'not' || a === 'wl') { if (ep.w) { ep.w = 0; delete ep.wa; delete ep.pl; T.send(S, k, ee, false); } return; }
     if (!aired(ep)) return;
-    if (a === 'now') { if (ep.w && realAt(ep.wa)) return; ep.w = 1; ep.wa = new Date().toISOString(); S.updated = S.lastTick = Date.now(); save(); T.send(S, k, ee, true); }
-    if (a === 'unk') { if (ep.w && !realAt(ep.wa)) return; const was = ep.w; ep.w = 1; delete ep.wa; S.updated = Date.now(); save(); if (!was) T.send(S, k, ee, true, 'unknown'); } }
+    if (!ep.w) { ep.w = 1; if (a === 'unk') { delete ep.wa; T.send(S, k, ee, true, 'unknown'); } else { ep.wa = now; T.send(S, k, ee, true, now); } return; }
+    if (a === 'rw') { ep.pl = (ep.pl || 1) + 1; ep.wa = now; T.send(S, k, ee, true, now); return; }
+    if (a === 'now') ep.wa = now; else delete ep.wa; delete ep.pl; L.push([k, ee]); }
+function epSet(S, k, ee, a) { const now = new Date().toISOString(), L = []; epTo(S, k, ee, a, now, L); trReplace(S, L, a === 'unk' ? 'unknown' : now);
+    if (a === 'now' || a === 'unk' || a === 'rw') S.lastTick = Date.now(); S.updated = Date.now(); save(); }
+// a whole season (q) or the whole series (q null) at once: watched today, played on an unknown date, not watched, or onto the watchlist
+// (as a film: the watchlist is for what's not watched, so its episodes are unmarked). Episodes not out yet are left alone.
+function groupSet(S, q, a) { const now = new Date().toISOString(), ks = q === null ? S.seasons.map((_, k) => k) : [q], L = [];
+    ks.forEach(k => S.seasons[k].eps.forEach((e, ee) => epTo(S, k, ee, a, now, L))); trReplace(S, L, a === 'unk' ? 'unknown' : now);
+    // the watchlist: kept here, and on Trakt's watchlist when it's linked (the series, or just that season)
+    const wl = a === 'wl', body = { shows: [Object.assign({ ids: { trakt: S.trakt } }, q === null ? {} : { seasons: [{ number: S.seasons[q].n }] })] };
+    const was = q === null ? S.wl || S.seasons.some(s => s.wl) : S.wl || S.seasons[q].wl;
+    if (q === null) { if (wl) S.wl = 1; else delete S.wl; S.seasons.forEach(s => delete s.wl); }
+    else { if (wl) { if (!S.wl) S.seasons[q].wl = 1; } else { delete S.seasons[q].wl; if (S.wl) { delete S.wl; S.seasons.forEach((s, k) => { if (k !== q) s.wl = 1; }); } } }
+    if (T.on() && S.trakt && (wl || was)) T.req(wl ? '/sync/watchlist' : '/sync/watchlist/remove', { method: 'POST', body, auth: true }).catch(() => {});
+    if (a === 'now' || a === 'unk' || a === 'rw') S.lastTick = Date.now(); S.updated = Date.now(); save(); }
+// where a set of episodes stands, for the option to light: all out watched (dated or not), none, or on the watchlist
+const grpSt = (eps, wl) => { const o = eps.filter(aired); return wl ? 'wl' : o.length && o.every(e => e.w) ? (o.some(e => realAt(e.wa)) ? 'now' : 'unk') : eps.some(e => e.w) ? '' : 'not'; };
 function drawShowLog(S) {
     if (!logEl) return; const keep = logEl.querySelector('.body'), top = keep ? keep.scrollTop : 0, all = S.seasons.reduce((a, s) => a + s.eps.length, 0), seen = slogLocal(S).length;
     const row = (s, k, e, ee) => { const id = k + ':' + ee, out = aired(e), at = realAt(e.wa), open = slogDD === id;
-        const when = e.w ? (at ? 'Watched ' + slogWhen(at) : 'Played · date unknown') : out ? (e.a ? 'Aired ' + airDay(e.a) : 'Not watched') : 'Airs ' + airDay(e.a);
+        const when = e.w ? (at ? 'Watched ' + slogWhen(at) : 'Played · date unknown') + (e.pl > 1 ? ' · ' + e.pl + ' plays' : '') : out ? (e.a ? 'Aired ' + airDay(e.a) : 'Not watched') : 'Airs ' + airDay(e.a);
         const opt = (a, l, on, off) => `<button class="lgo${on ? ' on' : ''}${off ? ' off' : ''}" ${off ? 'disabled' : `data-lx="${a}:${k}:${ee}"`}>${l}</button>`;
         return `<div class="fm lg${e.w ? ' w' : ''}${out ? '' : ' u'}${open ? ' open' : ''}"><div class="n">${e.n || ee + 1}</div><div class="t">${esc(e.t || 'Episode ' + (e.n || ee + 1))}<small>${when}</small></div>`
             + `<div class="ck${e.w ? ' on' : ''}${open ? ' open' : ''}" data-lx="dd:${k}:${ee}"><b>${e.w ? '✓' : out ? '' : '—'}</b>${e.o ? '<span>Owned</span>' : ''}</div></div>`
-            + (open ? `<div class="lgdd"><div class="lgacts">${opt('now', 'Watched today', e.w && at, !out)}${opt('unk', 'Date unknown', e.w && !at, !out)}${opt('not', 'Not watched', !e.w)}</div><div class="lgacts">${opt('own', 'Owned', e.o)}${opt('unown', 'Not owned', !e.o)}</div></div>` : ''); };
+            + (open ? `<div class="lgdd"><div class="lgacts">${opt('now', 'Watched today', e.w && at, !out)}${opt('unk', 'Date unknown', e.w && !at, !out)}</div><div class="lgacts">${opt('not', 'Not watched', !e.w)}${opt('rw', 'Rewatch', 0, !e.w)}</div><div class="lgacts">${opt('own', 'Owned', e.o)}${opt('unown', 'Not owned', !e.o)}</div></div>` : ''); };
+    // a whole season's or the series' card: tap it for the same dropdown, to mark all its episodes at once
+    const grp = (id, title, eps, wl) => { const open = slogDD === id, st = grpSt(eps, wl), [g, q] = id.split(':'), w = eps.filter(e => e.w).length;
+        const opt = (a, l, off) => { const sure = slogSure === a + ':' + g + ':' + q; return `<button class="lgo${sure ? ' sure' : st === a ? ' on' : ''}" ${off ? 'disabled' : `data-lx="${a}:${g}:${q}"`}>${sure ? 'Sure? Tap again' : l}</button>`; };
+        return `<div class="lgsd${open ? ' open' : ''}${g === 'a' ? ' all' : ''}" data-lx="dd:${g}:${q}"><b>${title}</b><span>${wl ? '<em>Watchlist</em>' : ''}${w} / ${eps.length}${st === 'now' || st === 'unk' ? ' ✓' : ''}</span></div>`
+            + (open ? `<div class="lgdd"><div class="lgacts">${opt('now', 'Watched today')}${opt('unk', 'Date unknown')}</div><div class="lgacts">${opt('not', 'Not watched')}${opt('wl', 'Watchlist')}</div><div class="lgacts">${opt('rw', 'Rewatch', !w)}</div></div>` : ''); };
     logEl.classList.toggle('ddon', !!slogDD);
     logEl.innerHTML = `<div class="sh-head"><div class="bk" data-lx="back">Back</div><h2>Watch log</h2></div><div class="lgdim" data-lx="dim"></div><div class="body">
         <div class="nx"><div class="nl"><div class="k">${seen} of ${all} watched</div><div class="t">${esc(S.name)}</div></div></div>
-        ${S.seasons.map((s, k) => s.eps.length ? `<div class="lgsd"><b>Season ${s.n || k + 1}</b><span>${s.eps.filter(e => e.w).length} / ${s.eps.length}</span></div>` + s.eps.map((e, ee) => row(s, k, e, ee)).join('') : '').join('')}</div>`;
+        ${grp('a:0', 'Whole series', S.seasons.flatMap(s => s.eps), S.wl)}
+        ${S.seasons.map((s, k) => s.eps.length ? grp('s:' + k, 'Season ' + (s.n || k + 1), s.eps, S.wl || s.wl) + s.eps.map((e, ee) => row(s, k, e, ee)).join('') : '').join('')}</div>`;
     const b = logEl.querySelector('.body'); if (b) b.scrollTop = top; }
 // two playlists made by themselves, kept up as films are played and come out:
 //  Watchlist: every film out and not played yet, in release order. It takes over a Watchlist already here (from Trakt, or
