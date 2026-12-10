@@ -244,6 +244,7 @@
     .lgo { flex: 1 1 0; min-width: 0; margin: 0; padding: 0 4px; border: 0; border-radius: 0; background: #fff; color: #000; font: 600 11.5px Arial, sans-serif; letter-spacing: .2px; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
     .bfbar { height: 14px; margin: 4px 0 6px; border: 3px solid #000; border-radius: 8px; background: #fff; overflow: hidden; } .bfbar i { display: block; height: 100%; background: var(--done); }
     .bfline { display: flex; justify-content: space-between; margin-bottom: 6px; font: 700 12px Arial, sans-serif; color: rgba(255,255,255,.7); }
+    .rlcards { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; } .rlcards .oc { margin: 0; }
     .lgo + .lgo { border-left: 3px solid #000; } .lgo.on { background: var(--done); } .lgo.sure { background: var(--color-1); color: #fff; } .lgo:disabled { color: rgba(0,0,0,.3); cursor: default; }
     .ask { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.55); display: flex; align-items: flex-end; justify-content: center; padding: 12px 12px calc(12px + env(safe-area-inset-bottom)); }
     .ask-box { width: 100%; max-width: 480px; padding: 12px; background: var(--bg-2); border: 3px solid #000; border-radius: 12px; }
@@ -1835,7 +1836,7 @@ function renderMain() {
     else if (tab === 'data') body = dataPage();
     else body = settingsPage();
     if (film && tab !== 'data' && tab !== 'settings' && tab !== 'list') body = tab === 'main' ? moviesPage() : tab === 'soon' ? moviesSoon() : tsPage(true);
-    if (tab === 'list') body = lsecNow() === 'tpl' ? tvPlaylists() : moviesPage();
+    if (tab === 'list') body = moviesPage();
     // top row: Movies, Television, and Data and Settings (shared by both); the second row only for Movies and Television
     const shared = tab === 'data' || tab === 'settings' || tab === 'list', topAct = shared ? tab : film ? 'movies' : 'tv';
     const kindRow = `<div class="gt-top kind-row">${[['movies', 'Movies', 'var(--color-7)', 'kind'], ['tv', 'Television', 'var(--color-11)', 'kind'], ['list', 'List', 'var(--color-4)', 'tab'], ['data', 'Data', 'var(--color-2)', 'tab'], ['settings', 'Settings', 'var(--color-5)', 'tab']].map(([id, label, color, at]) => `<div class="gt-tab ${id === topAct ? 'active' : ''}" data-${at}="${id}" style="--tab-color:${color}"><span>${label}</span></div>`).join('')}</div>`;
@@ -2207,6 +2208,8 @@ function autoWL() { if (!DB.movies || !DB.mgroups) return; mUnplayFuture();
     if (!G) { G = { id: uid(), kind: 'list', name: 'Watchlist', color: COLORS[DB.mgroups.length % COLORS.length], films: [], tl: 'watchlist' }; DB.mgroups.push(G); }
     const ids = DB.movies.filter(m => !m.w && mOut(m)).sort((a, b) => relKey(a).localeCompare(relKey(b)) || a.t.localeCompare(b.t)).map(m => m.id);
     G.auto = 'unplayed'; G.tl = 'watchlist'; if (G.films.join() !== ids.join()) G.films = ids;
+    // Episode Roulette: the first TV playlist (kind tlist), made by itself each day (see roulette)
+    if (!DB.mgroups.some(g => g.auto === 'roulette')) DB.mgroups.push({ id: uid(), kind: 'tlist', name: 'Episode Roulette', color: 'color-11', films: [], auto: 'roulette' });
     let K = DB.mgroups.find(g => g.auto === 'soon');
     if (!K) { K = { id: uid(), kind: 'list', name: 'Coming soon', color: COLORS[DB.mgroups.length % COLORS.length], films: [], auto: 'soon' }; DB.mgroups.push(K); }
     const soon = DB.movies.filter(m => !m.w && !mOut(m)), dated = soon.filter(m => m.rel).sort((a, b) => a.rel.localeCompare(b.rel) || a.t.localeCompare(b.t)),
@@ -2236,7 +2239,18 @@ function askPlayed(m, done, again) {
 // a coming film's colour by how far off its year is: this year red, then orange, yellow, green, blue, purple, pink (dimmed
 // into charcoal); later or no date, none
 const SOONC = ['#814444', '#805a3c', '#888142', '#3a7051', '#446078', '#5f576f', '#785262'], soonCol = m => (m.rel && SOONC[+m.rel.slice(0, 4) - new Date().getFullYear()]) || '';
+// ----- Episode Roulette: five series you're partway through, each with its next episode, picked at random from the day's date:
+// the same five all day, five new ones tomorrow. A series stays with its new next episode as you watch; finished, the day's shuffle tops it up.
+const dayRnd = seed => { let h = 2166136261; for (const c of seed) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+    return () => { h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); h ^= h >>> 16; return (h >>> 0) / 4294967296; }; };
+const dayKey = () => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
+function roulette() { const rnd = dayRnd('roulette ' + dayKey());
+    const C = DB.shows.filter(S => S.seasons.some(s => s.eps.some(e => e.w))).map(S => [S, nextEp(S)]).filter(([S, n]) => n && aired(S.seasons[n[0]].eps[n[1]]));
+    C.sort((a, b) => (a[0].id < b[0].id ? -1 : 1)); for (let i = C.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [C[i], C[j]] = [C[j], C[i]]; }
+    return C.slice(0, 5).map(([S, [q, e]]) => ({ S, q, e })); }
 function mView(G) {
+    if (G.kind === 'tlist') { const P = roulette(), n = P.length, F = P.map(() => false);      // its coin: a node for each of today's episodes
+        return { name: G.name, kind: 'list', flat: true, noNext: true, seasons: [n], w: [F], u: [F], t: [F], o: [F], noTab: true, noProg: true, sub: `•${n} UP NEXT TODAY•` }; }
     const f = grpFilms(G), n = f.length, w = f.filter(m => m.w).length;
     const v = { name: G.name, kind: G.kind, flat: true, noNext: true, seasons: [n], w: [f.map(m => !!m.w)], u: [f.map(m => !mOut(m))], t: [f.map(m => !mOut(m) && !m.rel)] };      // t: no release date yet (TBA)
     // Coming soon: each film's ring by how far off its year is: this year red, then orange, yellow, green, blue, purple, pink; later, grey
@@ -2319,8 +2333,9 @@ function drawGroup(G, raw, size, back) {
         const frac = it.reduce((a, x) => a + (x.t === 'f' ? (x.done ? 1 : 0) : x.n ? x.w / x.n : 0), 0) / n;
         const nodes = it.map(x => ({ g: x.t === 'f' ? drawFilm(x.o, true, 0, false, true).g : drawSeasonCoin(x.o, x.q, true).g, done: x.done, started: x.started }));
         return drawPath({ name: G.name, sub: done === n ? '•COMPLETE•' : `•${done} OF ${n}•`, all: done === n, caught: frCaught(G), frac, nodes }, raw, size); }
-    if (!G.films.some(MV)) { const r = mRings(raw, size, 'rgba(255,255,255,.16)', G.kind === 'list');
-        const g = r.g + bandText(r.C, r.C, (r.RI + r.RO) / 2, G.name.toUpperCase(), G.auto === 'soon' ? '•NOTHING COMING•' : G.auto === 'owned' ? '•NONE OWNED•' : G.auto ? '•ALL WATCHED•' : G.kind === 'list' ? '•PLAYLIST · EMPTY•' : '•NO FILMS YET•', r.FS, '#fff', 'rgba(255,255,255,.8)');
+    if (G.kind === 'tlist' && roulette().length) { const d = drawShow(mView(G), 0, true); return raw ? d : `<svg viewBox="0 0 ${d.SZ} ${d.SZ}">${d.g}</svg>`; }
+    if (!G.films.some(MV)) { const r = mRings(raw, size, 'rgba(255,255,255,.16)', G.kind === 'list' || G.kind === 'tlist');
+        const g = r.g + bandText(r.C, r.C, (r.RI + r.RO) / 2, G.name.toUpperCase(), G.auto === 'soon' ? '•NOTHING COMING•' : G.auto === 'roulette' ? '•NOTHING IN PROGRESS•' : G.auto === 'owned' ? '•NONE OWNED•' : G.auto ? '•ALL WATCHED•' : G.kind === 'list' ? '•PLAYLIST · EMPTY•' : '•NO FILMS YET•', r.FS, '#fff', 'rgba(255,255,255,.8)');
         return raw ? { g, SZ: r.SZ } : `<svg viewBox="0 0 ${r.SZ} ${r.SZ}">${g}</svg>`; }
     if (raw) return drawShow(mView(G), 0, true);
     const d = drawShow(mView(G), 0, true); return `<svg viewBox="0 0 ${d.SZ} ${d.SZ}">${d.g}</svg>`;
@@ -2342,7 +2357,8 @@ function drawFilm(m, raw, size, back, inner) {      // back: a Back tab under th
 const MDRAWN = new KeptMap('mv');
 const mSig = key => { const [k, id] = key.split(':');
     if (k === 's') { const m = MV(id); return m ? [m.t, m.w, mOut(m), m.y, mOwn(m) ? 'o2' : ''].join('|') : ''; }
-    const G = DB.mgroups.find(x => x.id === id); return G ? 'n8|' + G.name + '|' + G.kind + '|' + grpFilms(G).map(m => m.id + (m.w ? 1 : 0) + (mOut(m) ? 1 : 0) + (mOwn(m) ? 'o' : '')).join(',') + '|' + (G.kind === 'fr' ? grpItems(G).map(x => x.id + ':' + (x.t === 's' ? lookKey(x.o) : '')).join(',') + '|' + frCaught(G) : '') + (G.auto === 'soon' ? '|' + new Date().getFullYear() : '') : ''; };      // Coming soon's colours go by the year: a new year draws it again
+    const G = DB.mgroups.find(x => x.id === id); if (G && G.kind === 'tlist') return 'rl1|' + dayKey() + '|' + roulette().map(p => p.S.id + ':' + p.q + ':' + p.e).join(',');
+    return G ? 'n8|' + G.name + '|' + G.kind + '|' + grpFilms(G).map(m => m.id + (m.w ? 1 : 0) + (mOut(m) ? 1 : 0) + (mOwn(m) ? 'o' : '')).join(',') + '|' + (G.kind === 'fr' ? grpItems(G).map(x => x.id + ':' + (x.t === 's' ? lookKey(x.o) : '')).join(',') + '|' + frCaught(G) : '') + (G.auto === 'soon' ? '|' + new Date().getFullYear() : '') : ''; };      // Coming soon's colours go by the year: a new year draws it again
 const mDraw = key => { const [k, id] = key.split(':'); return k === 's' ? drawFilm(MV(id), true) : drawGroup(DB.mgroups.find(x => x.id === id), true); };
 const mReady = key => { const c = MDRAWN.get(key); return c && c.sig === mSig(key) ? c.d : null; };
 const M_EMPTY = { SZ: 400, g: '<circle cx="200" cy="200" r="194.5" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="9"/><circle cx="200" cy="200" r="140.5" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="9"/>' };
@@ -2370,8 +2386,7 @@ const MSECS = [['all', 'All', 'var(--color-1)'], ['fr', 'Franchises', 'var(--col
 const LSECS = [['mpl', 'Movie playlists', 'var(--color-2)'], ['tpl', 'TV playlists', 'var(--color-11)'], ['fr', 'Franchises', 'var(--color-5)']];
 const lsecNow = () => DB.settings.lsec || 'mpl';
 // what the films' page shows: in the List tab, its playlists or franchises; under Movies, every film
-const msecNow = () => screen.tab === 'list' ? (lsecNow() === 'fr' ? 'fr' : 'lists') : 'all';
-const tvPlaylists = () => '<div class="empty">NO TV PLAYLISTS YET</div>';
+const msecNow = () => screen.tab === 'list' ? (lsecNow() === 'fr' ? 'fr' : lsecNow() === 'tpl' ? 'tpl' : 'lists') : 'all';
 function moviesPage() { return '<div id="mpslot"></div>'; }
 const MPAGE = new Map();      // each of All · Franchises · Films · Playlists, built once and kept until the films change
 function mountMPage(slot) {
@@ -2381,7 +2396,7 @@ function mountMPage(slot) {
     slot.appendChild(c.node);
 }
 function moviesPageHTML() {
-    if (!DB.movies.length && !DB.mgroups.length) return '<div class="empty">NO FILMS YET — TAP ADD NEW</div>';
+    if (!DB.movies.length && !DB.mgroups.length && sec !== 'tpl') return '<div class="empty">NO FILMS YET — TAP ADD NEW</div>';
     // the page's real width: an installed app can start with no width yet (innerWidth 0), which drew every cluster
     // at no size, piled on each other; it's drawn again once the width comes in
     const vw = document.documentElement.clientWidth || innerWidth || 0, sec = msecNow(), W = (vw >= 200 ? vw : 360) - 8;
@@ -2394,6 +2409,7 @@ function moviesPageHTML() {
     let h = '';
     if (sec === 'fr') h += part(fr.map(G => 'g:' + G.id), 'NO FRANCHISES YET — ADD NEW › FRANCHISE');
     else if (sec === 'lists') h += part(ls.map(G => 'g:' + G.id), 'NO PLAYLISTS YET — ADD NEW › PLAYLIST');
+    else if (sec === 'tpl') h += part(DB.mgroups.filter(G => G.kind === 'tlist').map(G => 'g:' + G.id), 'NO TV PLAYLISTS YET');
     else h += part(films.map(m => 's:' + m.id), 'NO FILMS YET — ADD NEW › TRAKT');
     return h;
 }
@@ -2653,7 +2669,7 @@ function mGrow(el, key) {
     const field = el.closest('.mfield'), head = app.querySelector(':scope > .fix-top'), foot = app.querySelector('.fix-foot');
     // the window, drawn out of sight first, says where the coin ends up
     openMo(key); const gl = key.startsWith('g:') && DB.mgroups.find(x => 'g:' + x.id === key);
-    if (key.startsWith('s:') || (gl && gl.kind === 'list')) { mo.gone = key; drawMo(); }      // a film or playlist: its head is gone before it's measured, as it will be
+    if (key.startsWith('s:') || (gl && (gl.kind === 'list' || gl.kind === 'tlist'))) { mo.gone = key; drawMo(); }      // a film or playlist: its head is gone before it's measured, as it will be
     win.style.visibility = 'hidden'; const bg = win.querySelector('.body > .big'); if (!bg) { win.style.visibility = ''; return; }
     const T = bg.getBoundingClientRect(), C0 = el.getBoundingClientRect(), d = mReady(key);
     if (d) el.innerHTML = svgOf(d.g);      // the live drawing, sharp as it grows
@@ -2711,7 +2727,13 @@ function drawMo(keepScroll) {
             <div class="dv">Film</div><div class="btn ${sure === 'mdel:' + m.id ? 'red' : ''}" data-mx="delfilm">${sure === 'mdel:' + m.id ? 'Sure? Remove from your library' : 'Remove from your library'}</div>`; }
     } else { const G = DB.mgroups.find(x => x.id === id); if (!G) { closeWin(); return render(); } head = G.name;
         const f = grpFilms(G);
-        if (!mo.edit && G.kind === 'fr') { const it = grpItems(G);      // no Up next in franchises or playlists: just the coin and the list
+        if (G.kind === 'tlist') { const P = roulette();      // the coin made small enough that all five cards fit under it, no scrolling
+            const rs = Math.max(160, Math.min(pageW() - 8, (innerHeight || 800) - P.length * 70 - 36)); win.style.setProperty('--ring', rs + 'px');
+            body = `<div class="big">${bigSvg(drawGroup(G, true, 0, true))}</div><div class="simple rlcards">${P.length ? P.map(({ S, q, e }) => { const s = S.seasons[q], ep = s.eps[e], sn = s.n || q + 1;
+                    return `<div class="oc v5 up" data-mx="rl:${S.id}" style="--cloth:var(--${S.color})"><span class="art-sec" data-art-for="${S.id}" data-sn="${sn}" style="background:var(--${S.color})"><b class="se">S${sn}<br>E${e + 1}</b>${poster(S, sn)}</span>
+                        <div class="bd"><span class="k ell">${esc(S.name)}</span><span class="et ell">${esc(ep.t || 'Episode ' + (e + 1))}</span><span class="mt ell">S${pad(sn, 10)} · E${pad(e + 1, 10)}${ep.r ? ' · ' + ep.r + ' min' : ''}${ep.a ? ' · ' + airDay(ep.a) : ''}</span></div></div>`; }).join('')
+                : '<div class="note">Nothing in progress: start a series and it can turn up here.</div>'}</div>`;
+        } else if (!mo.edit && G.kind === 'fr') { const it = grpItems(G);      // no Up next in franchises or playlists: just the coin and the list
             // up to ten: the ring, as on the main page; more: the road across the screen
             body = `${it.length <= 10 ? `<div class="big">${bigSvg(drawGroup(G, true))}</div>` : `<div class="story">${drawStory(G, pageW())}</div>`}
                 <div class="dv">Release order</div>
@@ -2766,7 +2788,7 @@ function drawMo(keepScroll) {
             <div class="brow"><div class="btn" data-x="back">Done</div></div>`; }
     // a film's own window: its head slides up off the screen as it opens (Back is the tab on the coin); drawn again, it stays gone
     const GL = k === 'g' && DB.mgroups.find(x => x.id === id);      // a playlist's own window goes the same way
-    const film = (k === 's' && !mo.pick && !mo.set && !mo.cast && !mo.person) || (GL && GL.kind === 'list' && !mo.edit && !mo.det && !mo.sug), gone = film && mo.gone === mo.key;
+    const film = (k === 's' && !mo.pick && !mo.set && !mo.cast && !mo.person) || (GL && (GL.kind === 'list' || GL.kind === 'tlist') && !mo.edit && !mo.det && !mo.sug), gone = film && mo.gone === mo.key;
     win.innerHTML = `<div class="sh-head${gone ? ' away' : ''}"><div class="bk" data-x="back">Back</div><h2><span>${esc(head)}</span></h2></div><div class="body${mo.sug && T.ok() ? ' dbody' : ''}">${body}</div>`;
     if (mo.sug) discDraw();
     if (film && !gone) { mo.gone = mo.key; const h = win.querySelector('.sh-head'); requestAnimationFrame(() => requestAnimationFrame(() => h.classList.add('away'))); }
@@ -2787,6 +2809,9 @@ async function moTrakt() { if (!T.ok() || !mo.term.trim() || mo.busy) return; mo
 function moClick(ev) {
     const el = ev.target.closest('[data-x],[data-dx],[data-mw],[data-mx],[data-mown],[data-min],[data-mgo],[data-mnew],[data-mser],[data-mrms],[data-madds],.pn,[data-mcol],[data-mup],[data-mdn],[data-mrm],[data-madd],[data-mtadd]'); if (!el) return;
     const d = el.dataset, [k, id] = mo.key.split(':'), G = k === 'g' ? DB.mgroups.find(x => x.id === id) : null;
+    if (d.mx && d.mx.startsWith('rl:')) { const sid = d.mx.slice(3); closeWin(); mo = null; mGrown = null; winOff();      // Episode Roulette's card: to that series
+        DB.settings.kind = 'tv'; screen.tab = 'main'; save(); window.scrollTo(0, 0); render();
+        if (LIB().view === 'clusters' && app.querySelector(`.field .cl[data-open="${sid}"]`)) return setTimeout(() => growCluster(sid), 60); return go({ name: 'series', id: sid }); }
     if (!(d.mx === 'delfilm' || d.mx === 'delgroup')) sure = null;
     if (d.x === 'back') { if (mo.person) { mo.person = null; return drawMo(); } if (mo.cast) { mo.cast = false; return drawMo(); } if (mo.edit) { mo.edit = false; return drawMo(); } if (mo.pick) { mo.pick = false; return drawMo(); } if (mo.set) { mo.set = false; return drawMo(); }
         if (mo.det || mo.sug) { mo.det = mo.sug = false; return drawMo(); }
