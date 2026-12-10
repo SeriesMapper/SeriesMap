@@ -2730,8 +2730,12 @@ function drawMo(keepScroll) {
         if (G.kind === 'tlist') { const P = roulette();      // the coin made small enough that all five cards fit under it, no scrolling
             const rs = Math.max(160, Math.min(pageW() - 8, (innerHeight || 800) - P.length * 70 - 36)); win.style.setProperty('--ring', rs + 'px');
             body = `<div class="big">${bigSvg(drawGroup(G, true, 0, true))}</div><div class="simple rlcards">${P.length ? P.map(({ S, q, e }) => { const s = S.seasons[q], ep = s.eps[e], sn = s.n || q + 1;
+                    // the episode before it (the last one watched): when it was played, and how many days ago, if it has a date
+                    let prev = null; S.seasons.forEach((x, qq) => x.eps.forEach((y, ee) => { if (y.w && (qq < q || (qq === q && ee < e))) prev = y; }));
+                    const last = prev && realAt(prev.wa), ago = last ? Math.max(0, Math.round((new Date().setHours(0, 0, 0, 0) - new Date(last).setHours(0, 0, 0, 0)) / 864e5)) : 0;
                     return `<div class="oc v5 up" data-mx="rl:${S.id}" style="--cloth:var(--${S.color})"><span class="art-sec" data-art-for="${S.id}" data-sn="${sn}" style="background:var(--${S.color})"><b class="se">S${sn}<br>E${e + 1}</b>${poster(S, sn)}</span>
-                        <div class="bd"><span class="k ell">${esc(S.name)}</span><span class="et ell">${esc(ep.t || 'Episode ' + (e + 1))}</span><span class="mt ell">S${pad(sn, 10)} · E${pad(e + 1, 10)}${ep.r ? ' · ' + ep.r + ' min' : ''}${ep.a ? ' · ' + airDay(ep.a) : ''}</span></div></div>`; }).join('')
+                        <div class="bd"><span class="k ell">${esc(S.name)}</span><span class="et ell">${esc(ep.t || 'Episode ' + (e + 1))}</span><span class="mt ell">${last ? 'Last played ' + airDay(last) : `S${pad(sn, 10)} · E${pad(e + 1, 10)}${ep.r ? ' · ' + ep.r + ' min' : ''}${ep.a ? ' · ' + airDay(ep.a) : ''}`}</span></div>
+                        ${last ? `<span class="cks un"><span class="un-n">${ago}</span><span class="un-u" style="text-align:center;line-height:1.1">DAY${ago === 1 ? '' : 'S'}<br>AGO</span></span>` : ''}</div>`; }).join('')
                 : '<div class="note">Nothing in progress: start a series and it can turn up here.</div>'}</div>`;
         } else if (!mo.edit && G.kind === 'fr') { const it = grpItems(G);      // no Up next in franchises or playlists: just the coin and the list
             // up to ten: the ring, as on the main page; more: the road across the screen
