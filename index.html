@@ -1413,7 +1413,7 @@ function nbInfo(S, sel) {
         else if (!aired(ep)) { const dd = ep.a ? Math.max(0, Math.ceil((Date.parse(ep.a) - Date.now()) / 86400e3)) : null; bar = `<div class="nb-wait">${dd === null ? 'Air date <b>TBA</b>' : dd <= 1 ? 'Out <b>' + (dd ? 'tomorrow' : 'today') + '</b>' : 'Airs in <b>' + dd + '</b> days'}</div>`; }
         const lead = isNext ? 'Up next' : ep.w ? 'Watched' : !aired(ep) ? 'Coming' : 'Not watched';
         const m = [ep.r ? ep.r + ' min' : '', ep.a ? airDay(ep.a) : 'Date TBA'].filter(Boolean).map(x => `<span>${x}</span>`).join('') + (ep.o ? '<span><i></i>Owned</span>' : '');
-        if (ep.d === undefined) epSummary(S, q, e);
+        if (ep.d === undefined) epSummary(S, q, e); else dtCheckShow(S);
         return { key: S.id + ':' + q + ':' + e + (ep.w ? 'w' : ''), bar, html: `<div class="nb-t">${esc(ep.t || 'Episode ' + (e + 1))}</div><div class="nb-m">${m}</div><div class="nb-d" data-k="${S.id}:${q}:${e}"><span>${esc(ep.d || '')}</span></div>` }; }
     const left = S.seasons.some(x => x.eps.some(e => !e.w)), na = nextAir(S), st = showState(S), last = S.seasons[lastQ];
     const k = 'Caught up · Season ' + (last ? last.n || lastQ + 1 : 1), done = S.seasons.reduce((a, x) => a + x.eps.length, 0);
@@ -2542,7 +2542,7 @@ function filmCard(m) {
     const out = mOut(m), day = d => new Date(d).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
     const tag = m.w ? (m.wa ? `<span class="dt gr">Last played ${day(m.wa)}</span>` : '<span class="dt gr">Played · date unknown</span>') : `<span class="dt">${out ? 'Released' : 'Releases'}${m.rel ? ' ' + mDay(m.rel) : ''}</span>`;
     const days = !out && m.rel ? Math.max(0, Math.ceil((Date.parse(m.rel) - Date.now()) / 86400e3)) : null;
-    if (m.d === undefined) filmSummary(m);
+    if (m.d === undefined) filmSummary(m); else dtCheckFilm(m);
     return `<div class="fcard ${m.w ? 'gold' : ''}" data-fc="${m.id}"><div class="fk">${[m.y, m.rt ? m.rt + ' min' : '', m.cert].filter(Boolean).join(' · ')}</div><div class="ft">${esc(m.t)}</div>
         <div class="nb-m">${tag}${mOwn(m) ? '<span><i></i>Owned</span>' : ''}</div><div class="nb-d"><span>${esc(m.d || '')}</span></div>
         ${out ? `<div class="nb-tr ${m.w ? 'rew' : ''}"><div class="nb-fill"></div><div class="nb-lab">${m.w ? 'Slide to mark as rewatched' : 'Slide to mark as watched'}</div><div class="nb-knob">${NB_CK}<div class="nb-ring"></div></div></div>`
@@ -2571,6 +2571,7 @@ async function castLoad(m) { const kept = async e => { if (await castKept(m)) re
     if (!TM.ok()) return kept(new Error('Add a TMDB key in Settings to see the cast'));
     const id = await mTmdb(m).catch(() => null); if (!id) return kept(new Error('TMDB doesn\'t know this film'));
     return tkGet('cc:' + id, 30, async () => { const r = await TM.get('/movie/' + id + '/credits');
+        ppl().then(P => { (r.cast || []).concat(r.crew || []).forEach(x => { P[x.id] = x.name; }); pplKeep(); bfPut('mc:' + m.id, { c: (r.cast || []).map(x => [x.id, x.character || '']), w: (r.crew || []).map(x => [x.id, x.job || '']), at: Date.now() }); });
         const crew = []; (r.crew || []).filter(x => CREW_JOBS.includes(x.job)).sort((a, b) => CREW_JOBS.indexOf(a.job) - CREW_JOBS.indexOf(b.job)).forEach(x => { const o = crew.find(c => c.id === x.id); if (o) o.c += ', ' + x.job; else crew.push({ id: x.id, n: x.name, c: x.job, p: x.profile_path || null }); });
         return { cast: (r.cast || []).sort((a, b) => a.order - b.order).slice(0, 40).map(x => ({ id: x.id, n: x.name, c: x.character || '', p: x.profile_path || null })), crew: crew.slice(0, 12) }; }).catch(kept); }
 const castFace = n => { const h = [...n].reduce((a, c) => a + c.charCodeAt(0), 0) % 360, ini = n.split(' ').map(w => w[0]).slice(0, 2).join('');
@@ -2603,7 +2604,8 @@ async function filmSummary(m) { if (m.dq) return; m.dq = 1;
     if (kept && kept.d !== undefined) { m.d = kept.d; save(); }
     else { if (!m.trakt) { delete m.dq; return; }
         try { const r = await T.req('/movies/' + m.trakt + '?extended=full'); m.d = ((r && r.overview) || '').trim(); if (r && r.certification) m.cert = r.certification; save(); } catch (e) { delete m.dq; return; } }
-    delete m.dq; const c = win.querySelector(`.fcard[data-fc="${m.id}"]`); if (c) { c.querySelector('.nb-d span').textContent = m.d; c.querySelector('.fk').textContent = [m.y, m.rt ? m.rt + ' min' : '', m.cert].filter(Boolean).join(' · '); nbLines(c); } }
+    delete m.dq; filmDescShow(m); }
+function filmDescShow(m) { const c = win.querySelector(`.fcard[data-fc="${m.id}"]`); if (c) { c.querySelector('.nb-d span').textContent = m.d; c.querySelector('.fk').textContent = [m.y, m.rt ? m.rt + ' min' : '', m.cert].filter(Boolean).join(' · '); nbLines(c); } }
 // the film card's slider: the same feel as Up next. At the end it closes round the knob, ripples, and the film is played.
 function filmHook(card) {
     const tr = card.querySelector('.nb-tr'); nbLines(card); if (!tr) return; const k = tr.querySelector('.nb-knob'), fill = tr.querySelector('.nb-fill'), lab = tr.querySelector('.nb-lab'), m = MV(card.dataset.fc);
@@ -3803,8 +3805,8 @@ const bfPut = (k, v) => DRAWDB.put('dt', [[k, v]]);
 async function bfFilmTM(m) { let r; try { r = await TM.get('/movie/' + m.tmdb + '?append_to_response=credits'); } catch (e) { if (!/ 404$/.test(e.message)) throw e; r = {}; }
     const P = await ppl(), c = (r.credits && r.credits.cast) || [], w = (r.credits && r.credits.crew) || [];
     c.concat(w).forEach(x => { P[x.id] = x.name; });
-    if (BF.mvNeed.has(m)) { bfPut('m:' + m.id, { d: (r.overview || '').trim(), r: r1(r.vote_average) }); BF.d.mv++; }
-    if (BF.mcNeed.has(m)) { bfPut('mc:' + m.id, { c: c.map(x => [x.id, x.character || '']), w: w.map(x => [x.id, x.job || '']) }); BF.d.cc++; }
+    if (BF.mvNeed.has(m)) { bfPut('m:' + m.id, { d: (r.overview || '').trim(), r: r1(r.vote_average), at: Date.now() }); BF.d.mv++; }
+    if (BF.mcNeed.has(m)) { bfPut('mc:' + m.id, { c: c.map(x => [x.id, x.character || '']), w: w.map(x => [x.id, x.job || '']), at: Date.now() }); BF.d.cc++; }
     if (!m.rt && r.runtime) m.rt = r.runtime; if (!m.g && r.genres) m.g = r.genres.map(g => g.name); }
 // Trakt's people for a film or series, by the same numbers (TMDB's where it knows them)
 async function bfPeople(path) { let r; try { r = await T.req(path + '/people'); } catch (e) { if (!/ 404/.test(e.message)) throw e; r = {}; }
@@ -3814,14 +3816,36 @@ async function bfPeople(path) { let r; try { r = await T.req(path + '/people'); 
 async function bfTrakt([k, x]) {
     if (k === 'tv') { let r; try { r = await T.req('/shows/' + x.trakt + '/seasons?extended=full,episodes'); } catch (e) { if (!/ 404/.test(e.message)) throw e; r = []; }
         const e = {}; (r || []).forEach(sn => (sn.episodes || []).forEach(ep => { e[sn.number + ':' + ep.number] = [(ep.overview || '').trim(), r1(ep.rating)]; }));
-        S_rt(x, r); bfPut('s:' + x.id, { e }); BF.d.tv++; }
-    if (k === 'sc') { bfPut('sc:' + x.id, await bfPeople('/shows/' + x.trakt)); BF.d.cc++; }
+        S_rt(x, r); bfPut('s:' + x.id, { e, at: Date.now() }); BF.d.tv++; }
+    if (k === 'sc') { bfPut('sc:' + x.id, Object.assign(await bfPeople('/shows/' + x.trakt), { at: Date.now() })); BF.d.cc++; }
     if (k === 'mv') { let r; try { r = await T.req('/movies/' + x.trakt + '?extended=full'); } catch (e) { if (!/ 404/.test(e.message)) throw e; r = {}; }
-        bfPut('m:' + x.id, { d: ((r && r.overview) || '').trim(), r: r1(r && r.rating) }); if (!x.rt && r && r.runtime) x.rt = r.runtime; BF.d.mv++; }
-    if (k === 'mc') { bfPut('mc:' + x.id, await bfPeople('/movies/' + x.trakt)); BF.d.cc++; } }
+        bfPut('m:' + x.id, { d: ((r && r.overview) || '').trim(), r: r1(r && r.rating), at: Date.now() }); if (!x.rt && r && r.runtime) x.rt = r.runtime; BF.d.mv++; }
+    if (k === 'mc') { bfPut('mc:' + x.id, Object.assign(await bfPeople('/movies/' + x.trakt), { at: Date.now() })); BF.d.cc++; } }
 // episode lengths Trakt sends along, for any missing
 function S_rt(S, r) { const by = new Map((r || []).map(sn => [sn.number, new Map((sn.episodes || []).map(e => [e.number, e]))]));
     S.seasons.forEach((s, k) => { const L = by.get(s.n ?? k + 1); s.eps.forEach((e, ee) => { const x = L && L.get(e.n || ee + 1); if (x && !e.r && x.runtime) e.r = x.runtime; }); }); }
+// ----- checked when looked at: what's kept shows at once; behind it, if its record is over a month old, it's fetched again, the record
+// updated, and anything that changed shown (one request, only for what's viewed, at most once a month each). Offline, it waits.
+const DTOLD = 30 * 864e5, dtBusy = new Set(), dtStale = r => !r || !r.at || Date.now() - r.at > DTOLD;
+let pplT = 0; const pplKeep = () => { if (!pplT) pplT = setTimeout(() => { pplT = 0; if (PEOPLE) bfPut('p', PEOPLE); }, 3000); };
+async function dtOnce(k, fn) { if (dtBusy.has(k) || navigator.onLine === false) return; dtBusy.add(k); try { await fn(); } catch (e) {} finally { dtBusy.delete(k); } }
+// a series: one request for every episode's description and rating
+function dtCheckShow(S) { if (!S.trakt || !T.ok()) return; dtOnce('s:' + S.id, async () => { const old = await DRAWDB.get('dt', 's:' + S.id); if (!dtStale(old)) return;
+    const r = await T.req('/shows/' + S.trakt + '/seasons?extended=full,episodes'), e = {}; let ch = 0;
+    (r || []).forEach(sn => (sn.episodes || []).forEach(ep => { e[sn.number + ':' + ep.number] = [(ep.overview || '').trim(), r1(ep.rating)]; }));
+    S_rt(S, r); bfPut('s:' + S.id, { e, at: Date.now() });
+    S.seasons.forEach((s, q) => s.eps.forEach((ep, ee) => { const x = e[(s.n ?? q + 1) + ':' + (ep.n || ee + 1)]; if (!x || ep.d === undefined || ep.d === x[0]) return; ep.d = x[0]; ch = 1;
+        const el = $('nextbox') && $('nextbox').querySelector(`.nb-d[data-k="${S.id}:${q}:${ee}"] span`); if (el) { el.textContent = ep.d; nbLines(el.closest('.nb-ep')); } }));
+    if (ch) save(); }); }
+// a film: from TMDB with its credits in one request (or Trakt's, two)
+function dtCheckFilm(m) { if (!(TM.ok() && m.tmdb) && !(m.trakt && T.ok())) return; dtOnce('m:' + m.id, async () => { const old = await DRAWDB.get('dt', 'm:' + m.id); if (!dtStale(old)) return;
+    let d, rat, cc;
+    if (TM.ok() && m.tmdb) { const r = await TM.get('/movie/' + m.tmdb + '?append_to_response=credits'), P = await ppl(), c = (r.credits && r.credits.cast) || [], w = (r.credits && r.credits.crew) || [];
+        c.concat(w).forEach(x => { P[x.id] = x.name; }); pplKeep(); d = (r.overview || '').trim(); rat = r1(r.vote_average); cc = { c: c.map(x => [x.id, x.character || '']), w: w.map(x => [x.id, x.job || '']) };
+        if (!m.rt && r.runtime) m.rt = r.runtime; }
+    else { const r = await T.req('/movies/' + m.trakt + '?extended=full'); d = ((r && r.overview) || '').trim(); rat = r1(r && r.rating); cc = await bfPeople('/movies/' + m.trakt); pplKeep(); }
+    bfPut('m:' + m.id, { d, r: rat, at: Date.now() }); bfPut('mc:' + m.id, Object.assign(cc, { at: Date.now() })); CASTK.delete(m.id);
+    if (d && m.d !== d) { m.d = d; save(); filmDescShow(m); } }); }
 async function bfGo() { if (BF.ph === 'run' || !BF.t) return; BF.ph = 'run'; BF.t0 = Date.now(); BF.n0 = BF.n; bfDraw();
     const keep = setInterval(() => { if (PEOPLE) bfPut('p', PEOPLE); save(); }, 15000);
     const lane = async (L, fn) => { while (L.length && BF.ph === 'run') { const x = L[0];
