@@ -131,6 +131,15 @@
     .setc .sl { flex: 1; min-width: 0; display: flex; flex-direction: column; text-align: left; }
     .setc .sl b { font-size: 17px; font-weight: 700; color: #fff; } .setc .sl i { font: 700 11px Arial, sans-serif; font-style: normal; letter-spacing: .6px; text-transform: uppercase; color: rgba(255,255,255,.5); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .setc svg { flex: none; width: 20px; height: 20px; fill: none; stroke: rgba(255,255,255,.7); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+    /* the opened series' two round buttons, in the coin's empty corners: watch log top-left, settings bottom-right */
+    .zbtn { position: fixed; z-index: 15; border-radius: 50%; background: var(--bg-2); border: 3px solid rgba(255,255,255,.16); display: flex; align-items: center; justify-content: center; cursor: pointer;
+        -webkit-user-select: none; user-select: none; opacity: 0; transform: scale(0); pointer-events: none; transition: none; }
+    /* in: from nothing once the coin has settled, a little past full size and back; out: a quick spring to nothing before the coin shrinks */
+    .zbtn.on { opacity: 1; transform: none; pointer-events: auto; transition: transform .4s cubic-bezier(.34,1.65,.6,1), opacity .08s; }
+    .zbtn.on.delay { transition-delay: .74s; }
+    .zbtn.on.out { transform: scale(0); opacity: 0; pointer-events: none; transition: transform .15s cubic-bezier(.5,-.45,.9,.5), opacity .05s .1s; }
+    .zbtn svg { width: 56%; height: 56%; fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+    body.winon .zbtn { content-visibility: hidden; }
     #setcard { position: fixed; z-index: 15; height: 60px; opacity: 0; transform: translateY(10px); pointer-events: none; transition: opacity .12s, transform .12s; }
     #setcard.on { opacity: 1; transform: none; pointer-events: auto; } #setcard.on.delay { transition: opacity .25s .6s, transform .3s .6s cubic-bezier(.2,.8,.3,1); }
     .fcard + .setc, .fcard + .setc + .setc, .setc.pl { height: 60px; margin: 0 auto 8px; border-width: 6px; }
@@ -641,7 +650,7 @@
 </head>
 <body>
 <div id="app"></div>
-<div id="nextbox"></div><div id="setcard" class="setc" data-a="setcard" role="button"></div>
+<div id="nextbox"></div><div id="setcard" class="setc" data-a="setcard" role="button"></div><div id="zlog" class="zbtn" data-a="zlog" role="button" aria-label="Watch log"></div><div id="zset" class="zbtn" data-a="setcard" role="button" aria-label="Settings"></div>
 <div id="zoom"></div>
 <div class="win" id="win"></div>
 <div class="toast" id="toast"></div>
@@ -1437,7 +1446,8 @@ function mountField(slot, list, width) {
 // under the grown series: the Up next card. The episode, its length, air date, whether you own it, a finale tag and its
 // summary (up to four lines, centred, so the card never changes size), and a bar you slide across to mark it watched.
 // When there's nothing left to watch it says what's coming: a countdown, renewed, renewal unknown, ended or canceled.
-const NB_H = 300, SET_H = 60 + 8,      // the watch card's height; the Settings card under it and its gap
+const NB_H = 300, SET_H = 0,      // the watch card's height; room under it (the Settings card is now the gear on the coin)
+    ZB_GEAR = '<svg viewBox="0 0 24 24"><path d="M10.53 4.75 L10.85 2.47 L13.15 2.47 L13.47 4.75 L16.09 5.83 L17.93 4.45 L19.55 6.07 L18.17 7.91 L19.25 10.53 L21.53 10.85 L21.53 13.15 L19.25 13.47 L18.17 16.09 L19.55 17.93 L17.93 19.55 L16.09 18.17 L13.47 19.25 L13.15 21.53 L10.85 21.53 L10.53 19.25 L7.91 18.17 L6.07 19.55 L4.45 17.93 L5.83 16.09 L4.75 13.47 L2.47 13.15 L2.47 10.85 L4.75 10.53 L5.83 7.91 L4.45 6.07 L6.07 4.45 L7.91 5.83 Z"/><circle cx="12" cy="12" r="3"/></svg>', ZB_CLOCK = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6"/><path d="M12 7.2V12l3.4 2.2"/></svg>',
     SET_SVG = '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>', NB_CK = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 // what a show is doing now: 'ended', 'canceled', 'renewed' (coming back, no date), or 'unknown'
 function showState(S) {
@@ -1503,14 +1513,19 @@ function drawNextBox(fresh, quiet) {
     const foot = app.querySelector('.fix-foot'); if (foot) foot.classList.toggle('away', !!S);
     const head = app.querySelector(':scope > .fix-top'); if (head) head.classList.toggle('away', !!S);      // the headers go up together
     const sc = $('setcard');
-    if (!S) { sc.className = 'setc'; box.className = ''; box.innerHTML = ''; box.dataset.k = ''; if (sOpen) { const o = $('sgrow'); if (o) o.remove(); sOpen = null; app.querySelectorAll('.cl').forEach(c => c.style.visibility = ''); } return; }
+    const zl = $('zlog'), zs = $('zset');
+    if (!S) { zl.className = zs.className = 'zbtn'; sc.className = 'setc'; box.className = ''; box.innerHTML = ''; box.dataset.k = ''; if (sOpen) { const o = $('sgrow'); if (o) o.remove(); sOpen = null; app.querySelectorAll('.cl').forEach(c => c.style.visibility = ''); } return; }
     if (box.dataset.busy) return;
     const b = geo.box, bw = Math.max(2, 9 * geo.R / 200);     // the rings are 9 wide at the 400 the series is drawn at
     Object.assign(box.style, { left: '8px', top: b.top + 'px', width: (pageW() - 16) + 'px', height: b.h + 'px', borderWidth: bw.toFixed(1) + 'px' });      // the page's full width, a margin each side
-    Object.assign(sc.style, { left: '8px', top: (b.top + b.h + 8) + 'px', width: (pageW() - 16) + 'px', borderWidth: bw.toFixed(1) + 'px' });
-    const inG = DB.mgroups.filter(G => (G.shows || []).includes(S.id)).length;
-    sc.innerHTML = `<div class="sl"><b>Settings</b><i>${['Color', S.trakt ? 'Trakt' : '', inG ? inG + (inG === 1 ? ' franchise' : ' franchises') : '', 'Progress', 'Series'].filter(Boolean).join(' · ')}</i></div>${SET_SVG}`;
-    if (fresh) { sc.classList.remove('on', 'delay'); requestAnimationFrame(() => requestAnimationFrame(() => sc.classList.add('on', 'delay'))); } else sc.classList.add('on');
+    sc.className = 'setc';      // the old Settings card stays put away
+    // the coin's square: its empty corners hold the round buttons, each as big as fits between the rings and the square's edges
+    const cR = geo.R, cx = b.left + cR, cy = b.top - 14 - cR, rho = cR * (Math.SQRT2 - 1) / (Math.SQRT2 + 1), D = Math.min(56, 2 * rho * .86), off = rho * Math.SQRT1_2 * 1.0;
+    const place = (el, sx, sy) => Object.assign(el.style, { width: D + 'px', height: D + 'px', left: (cx + sx * (cR - rho) - D / 2) + 'px', top: (cy + sy * (cR - rho) - D / 2) + 'px', borderWidth: Math.max(2, bw * .6).toFixed(1) + 'px' });
+    place(zl, -1, -1); place(zs, 1, 1); zs.innerHTML = ZB_GEAR; zl.innerHTML = ZB_CLOCK;
+    const hasLog = S.seasons.some(s => s.eps.some(e => e.w));      // the watch log only when something's been played
+    for (const [el, show] of [[zl, hasLog], [zs, true]]) { if (!show) { el.className = 'zbtn'; continue; }
+        if (fresh) { el.classList.remove('on', 'delay'); requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('on', 'delay'))); } else el.classList.add('on'); }
     if (nbSel && nbSel.id !== S.id) nbSel = null;
     const sel = nbGetSel(S), I = nbInfo(S, sel); if (quiet && box.dataset.k === I.key + (I.end ? I.end.w : '')) return;
     if (quiet && box.dataset.id === S.id && box.querySelector('.nb-eps')) return nbSwap(0);      // the same series: the new news slides in
@@ -1760,6 +1775,9 @@ addEventListener('click', ev => { const el = ev.target.closest('.field .cl'); if
 function growCluster(id) {
     const field = app.querySelector('.field'); if (!field) return render();
     const opening = big !== id, was = big;
+    if (!opening) { const zb = [...document.querySelectorAll('.zbtn.on:not(.out)')]; if (zb.length && !growCluster.popping) {      // the round buttons spring away first, then the coin shrinks
+        growCluster.popping = true; zb.forEach(b => b.classList.remove('delay')); void document.body.offsetWidth; zb.forEach(b => b.classList.add('out'));
+        return setTimeout(() => { growCluster.popping = false; if (big === id) growCluster(id); }, 160); } }
     if (opening && was) { growCluster(was); return setTimeout(() => growCluster(id), 560); }   // one at a time: put the open one back first
     const list = libList(), width = field.offsetWidth, f = field.getBoundingClientRect();
     const keep = big; big = null; const base = fieldLayout(list, width).pos; big = keep;
@@ -2198,10 +2216,10 @@ const LG_OWN = '<svg viewBox="0 0 24 24" style="width:20px;height:20px"><circle 
 const lgPill = (o, w, ao, aw, off, open, sure) => `<span class="lgpill${open ? ' open' : ''}"><i class="o${o ? ' on' : ''}${off ? ' off' : ''}${sure ? ' sure' : ''}" ${ao}>${sure ? '?' : LG_OWN}</i><i class="w${w ? ' on' : ''}" ${aw}>${LG_CK}</i></span>`;
 const LG_CK = '<svg viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 let slogDD = null, slogSure = null;      // slogSure: a season's or the series' option tapped once, waiting for the second tap      // the episode whose list is open: 'season:episode'
-function openShowLog(S) {
+function openShowLog(S, home) {
     logEl = document.createElement('div'); logEl.className = 'win sp on logwin'; logEl.style.zIndex = 40; slogDD = null; document.body.appendChild(logEl);
     logEl.onclick = ev => { const b = ev.target.closest('[data-lx]'); if (!b) return; const x = b.dataset.lx;
-        if (x === 'back') { logEl.remove(); logEl = null; return openMore(S); }
+        if (x === 'back') { logEl.remove(); logEl = null; if (home) { drawNextBox(false, true); return; } return openMore(S); }
         if (x === 'dim') { slogDD = slogSure = null; return drawShowLog(S); }
         const [a, k, ee] = x.split(':'); if (a === 'dd') { slogDD = slogDD === k + ':' + ee ? null : k + ':' + ee; slogSure = null; return drawShowLog(S); }
         if (a === 'gown') { if (slogSure !== x) { slogSure = x; return drawShowLog(S); } slogSure = null; const eps = k === 'a' ? S.seasons.flatMap(s => s.eps) : S.seasons[+ee].eps, out = eps.filter(aired);
@@ -3365,7 +3383,8 @@ document.addEventListener('click', ev => {
     if (a === 'search') { ev.stopPropagation(); if (DB.settings.kind === 'movies') msearching = true; else searching = true; render(); const n = $('sort-q'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); window.scrollTo(0, 0); return; }
     if (a === 'unsearch') return unSearch();
     if (a === 'sortwin') { const mv = DB.settings.kind === 'movies'; if (mv ? msearching : searching) { $('sort-q').focus(); return; } return mv ? openMSortWin() : openSortWin(); }
-    if (a === 'setcard') { const X = DB.shows.find(x => x.id === big); return X && openMore(X); }      // the opened series' Settings card
+    if (a === 'setcard') { const X = DB.shows.find(x => x.id === big); return X && openMore(X); }
+    if (a === 'zlog') { const X = DB.shows.find(x => x.id === big); return X && openShowLog(X, true); }      // straight to the watch log; Back comes back to the coin      // the opened series' Settings card
     if (a === 'add') return DB.settings.kind === 'movies' ? openMovieAdd() : openAdd();
     if (a === 'addfilm') return openMovieAdd();      // the List tab's franchises: a film to add
     if (a === 'pldisc') return openListDeck();
