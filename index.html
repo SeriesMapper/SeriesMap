@@ -281,9 +281,9 @@
     .bfline { display: flex; justify-content: space-between; margin-bottom: 6px; font: 700 12px Arial, sans-serif; color: rgba(255,255,255,.7); }
     /* Movies' views */
     .mban { display: flex; flex-direction: column; gap: 6px; padding: 2px 0 8px; }
-    .mban .bn { position: relative; aspect-ratio: 5.4; border-radius: 12px; overflow: hidden; background: var(--bg-2); border: 3px solid #000; cursor: pointer; }
+    .mban .bn { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: var(--bg-2); border: 3px solid #000; cursor: pointer; }
     .mban .bn img, .mpos .ps img, .mdec .ps img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-    .mban .bn img { object-position: center 30%; }
+    .mban .bn img { object-position: center; }      /* TMDB backdrops are 16:9: shown whole */
     .mban .ph, .mpos .ph, .mdec .ph { position: absolute; inset: 0; display: grid; place-items: center; padding: 6px; text-align: center; font: 800 12px/1.2 Arial, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: rgba(255,255,255,.5); }
     .mban .bn.w, .mpos .ps.w, .mdec .ps.w { border-color: var(--gold); }
     .mban .bn.u img, .mpos .ps.u img, .mdec .ps.u img { opacity: .55; }
