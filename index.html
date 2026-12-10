@@ -2863,7 +2863,9 @@ const DREJ = 30 * 864e5, DLOAD = 10;
 let DK = null;
 function deckFor(G) { const D = { dh: [], den: 0, msg: '', go: 0, filling: 0,
         c: () => G ? G.sug : DB.settings.mdisc, set: c => G ? (G.sug = c) : (DB.settings.mdisc = c),
-        seeds: () => (G ? grpFilms(G) : DB.movies).filter(m => m.trakt),
+        // Coming soon's: only films not out yet, from what's coming in the genres of its films (or, while it has none, of all yours)
+        soon: !!(G && G.auto === 'soon'),
+        seeds: () => { const L = (G ? grpFilms(G) : DB.movies).filter(m => m.trakt); return L.length || !(G && G.auto === 'soon') ? L : DB.movies.filter(m => m.trakt); },
         live: () => DK === D && win.classList.contains('on') && !!$('ddeck') && (G ? !!(mo && mo.sug && mo.key === 'g:' + G.id) : !!(madd && madd.tab === 'discover' && win.onclick === maddClick)),
         add: m => { if (G && !G.auto && !G.films.includes(m.id)) G.films.push(m.id); },      // a playlist's: the film joins it too
         like: G ? 'the ones in this playlist' : 'the ones in your app', whose: G ? 'its films' : 'your films', many: G ? 'in this playlist' : 'of your films',
@@ -2887,7 +2889,8 @@ function dRej() { const r = DB.settings.mrej || (DB.settings.mrej = {}), now = D
 // side too, as the two sites sometimes differ by one)
 const dNk = (t, y) => 'n:' + String(t || '').toLowerCase().replace(/^the |^a |^an /, '').replace(/[^a-z0-9]/g, '') + ':' + (y || '');
 const dHave = () => { const h = new Set(); DB.movies.forEach(m => { h.add(m.trakt); if (m.tmdb) h.add('t' + m.tmdb); if (m.y) [-1, 0, 1].forEach(d => h.add(dNk(m.t, m.y + d))); else h.add(dNk(m.t, '')); }); return h; };
-const dFree = (x, have, rej) => !have.has(dk(x)) && !(x.ids.tmdb && have.has('t' + x.ids.tmdb)) && !have.has(dNk(x.title, x.year || '')) && !rej[dk(x)];
+const dSoonOk = x => !(DK && DK.soon) || !x.released || Date.parse(x.released) > Date.now();      // in Coming soon's deck, not out yet
+const dFree = (x, have, rej) => dSoonOk(x) && !have.has(dk(x)) && !(x.ids.tmdb && have.has('t' + x.ids.tmdb)) && !have.has(dNk(x.title, x.year || '')) && !rej[dk(x)];
 function discList() { const c = DK && DK.c(); if (!c || !c.pool) return []; const have = dHave(), rej = dRej(); return c.list.filter(x => dFree(x, have, rej)); }
 function discCur() { const c = DK && DK.c(), L = discList(); if (!L.length) return null;      // the card showing: a random one of the loaded
     let x = L.find(z => dk(z) === c.cur); while (!x && c.back && c.back.length) { const b = c.back.pop(); x = L.find(z => dk(z) === b); }
@@ -2961,6 +2964,16 @@ async function dSeed(c) { const D = DK, tm = TM.ok(); c.pg = c.pg || {}; c.gp = 
         return out.filter(free); };
     try {
         const tid = tm ? await mTmdb(m).catch(() => null) : null;
+        if (D.soon) {      // Coming soon: the most looked-forward-to films still to come out in this film's first genre, page by page
+            if (GP[id] === -1) return [];
+            const gp = GP[id] || 1, today = new Date().toISOString().slice(0, 10);
+            if (tm && tid) { const g = await tkGet('tg:' + tid, 180, async () => { const r = await TM.get('/movie/' + tid); return { g: ((r.genres || [])[0] || {}).id || 0, y: +(r.release_date || '').slice(0, 4) || 0 }; });
+                const q = (g.g ? '&with_genres=' + g.g : '') + '&primary_release_date.gte=' + today;
+                const j = await tkGet('ts:' + q + ':' + gp, 3, async () => { const r = await TM.get('/discover/movie?sort_by=popularity.desc&page=' + gp + q); return { n: r.total_pages || 0, r: (r.results || []).map(tmMv) }; });
+                GP[id] = gp < Math.min(j.n, 50) ? gp + 1 : -1; return take(j.r); }
+            let g = c.sg[id]; if (!g) { const mv = await tkGet('m:' + id, 180, async () => { const j = (await T.req('/movies/' + id + '?extended=full', dAuth())) || {}; return { genres: j.genres, year: j.year }; }); g = c.sg[id] = { g: (mv.genres || [])[0] || '', y: mv.year || m.y || 0 }; }
+            const q = g.g ? '&genres=' + g.g : '', rel = await tkGet('ta:' + q + ':' + gp, 3, async () => ((await T.req('/movies/anticipated?extended=full&limit=100&page=' + gp + q, dAuth())) || []).map(x => dSlim(x.movie || x)));
+            GP[id] = rel.length >= 100 && gp < 10 ? gp + 1 : -1; return take(rel); }
         if (tm && tid) {      // TMDB: its recommendations, 20 a page; then TMDB's most popular in its first genre within 8 years of it
             if (PG[id] !== -1) { const pg = PG[id] || 1, j = await tkGet('tr:' + tid + ':' + pg, 21, async () => { const r = await TM.get('/movie/' + tid + '/recommendations?page=' + pg); return { n: r.total_pages || 0, r: (r.results || []).map(tmMv) }; });
                 PG[id] = pg < Math.min(j.n, 25) ? pg + 1 : -1;
