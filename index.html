@@ -140,6 +140,14 @@
     .zbtn.on.out { transform: scale(0); opacity: 0; pointer-events: none; transition: transform .15s cubic-bezier(.5,-.45,.9,.5), opacity .05s .1s; }
     .zbtn svg { width: 56%; height: 56%; fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
     body.winon .zbtn { content-visibility: hidden; }
+    /* a film's window: the same two round buttons in its coin's empty corners (watch log top-left, settings bottom-right) */
+    .mwin .body > .big { position: relative; }
+    .fzb { position: absolute; width: 14.6%; max-width: 56px; aspect-ratio: 1; border-radius: 50%; background: var(--bg-2); border: 3px solid rgba(255,255,255,.16); display: flex; align-items: center; justify-content: center;
+        cursor: pointer; transform: translate(-50%, -50%); -webkit-user-select: none; user-select: none; }
+    .fzb.tl { left: 8.58%; top: 8.58%; } .fzb.br { left: 91.42%; top: 91.42%; }
+    .fzb svg, .mwin .big .fzb svg { width: 56%; height: 56%; fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+    .win.grew .fzb { animation: fzbIn .4s cubic-bezier(.34,1.65,.6,1) .05s both; } @keyframes fzbIn { from { transform: translate(-50%, -50%) scale(0); } to { transform: translate(-50%, -50%) scale(1); } }
+    .fzb.out { transform: translate(-50%, -50%) scale(0); opacity: 0; transition: transform .15s cubic-bezier(.5,-.45,.9,.5), opacity .05s .1s; animation: none; }
     /* the opened series' Back tab: tucked under the coin's bottom-left, it slides out once the coin has settled and back in before it shrinks */
     #zback { position: fixed; z-index: 1; overflow: visible; pointer-events: none; opacity: 0; transition: none; }
     #zback.on { opacity: 1; transition: opacity .3s ease-out; } #zback.on.delay { transition-delay: .74s; }
@@ -211,6 +219,7 @@
     .field .cl > svg { display: block; width: 100%; height: 100%; overflow: visible; font-family: var(--sans); }
     .field .cl svg * { pointer-events: none; }
     .field .cl.big { z-index: 2; }
+    .mcl .ftl { opacity: 0; } .mcl.grown .ftl { animation: ftlIn .4s ease-out .3s both; } @keyframes ftlIn { from { opacity: 0; } to { opacity: 1; } }      /* a franchise's titles dissolve in as it grows */
     /* ===== Movies ===== */
     .kind-row .gt-tab { height: 40px; padding: 0 2px; font-size: min(.74rem, 2.7vw); }      /* five across now: Movies, Television, List, Data, Settings */
     .mfield { position: relative; margin: 4px 0 6px; }
@@ -355,7 +364,7 @@
     .oc.v5 .art-sec b.se { font-size: .78rem; }
     .oc.v5 .et { font-size: .92rem; }
     .oc.v5 .cks.un { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; line-height: 1; }
-    .oc.v5 .cks.un .un-n { font: 800 1.2rem/1 Arial, sans-serif; }
+    .oc.v5 .cks.un .un-n { font: 800 1.2rem/1 Arial, sans-serif; white-space: nowrap; } .oc.v5 .cks.un .un-n[data-d="3"] { font-size: .95rem; } .oc.v5 .cks.un .un-n[data-d="4"] { font-size: .76rem; } .oc.v5 .cks.un .un-n[data-d="5"] { font-size: .62rem; }
     .oc.v5 .cks.un .un-u { font: 800 .5rem/1 Arial, sans-serif; letter-spacing: .3px; color: var(--muted); }
     .oc.v5 .cks.un.tba { font: 800 .75rem Arial, sans-serif; }
     .oc.v5 .rnd { width: 28px; height: 28px; }
@@ -2463,10 +2472,10 @@ const BACK_TRI = t => `<path d="M ${t * .62} ${-t * .9} L ${-t} 0 L ${t * .62} $
 const LITE_RX = /<text[^>]*>\s*<textPath[\s\S]*?<\/textPath>\s*<\/text>/g;
 function drawGroup(G, raw, size, back, lite) {
     if (back && raw) { const d = drawGroup(G, true), r = mRings(true);
-        return { ...d, g: cornerTab(r.C, r.RO, r.RW, d.SZ / 382, BACK_TRI, true, 'class="fback" data-x="back" role="button" aria-label="Back"') + `<circle cx="${r.C}" cy="${r.C}" r="${r.RO}" fill="var(--bg-1)"/>` + d.g }; }
+        return { ...d, g: cornerTab(r.C, r.RO, r.RW, d.SZ / 382, BACK_TRI, true, 'class="fback" data-x="back" role="button" aria-label="Back"') + `<circle cx="${r.C}" cy="${r.C}" r="${r.RO + r.RW / 2 + .5}" fill="var(--bg-1)"/>` + d.g }; }
     if (G.kind === 'fr' && grpItems(G).length) { const it = grpItems(G), n = it.length, done = it.filter(x => x.done).length;
         const frac = it.reduce((a, x) => a + (x.t === 'f' ? (x.done ? 1 : 0) : x.n ? x.w / x.n : 0), 0) / n;
-        const nodes = it.map(x => { let g = x.t === 'f' ? drawFilm(x.o, true, 0, false, true).g : drawSeasonCoin(x.o, x.q, true).g; if (lite) g = g.replace(LITE_RX, ''); return { g, done: x.done, started: x.started }; });
+        const nodes = it.map(x => { let g = x.t === 'f' ? drawFilm(x.o, true, 0, false, true).g : drawSeasonCoin(x.o, x.q, true).g; if (lite === 'fade') g = g.replace(LITE_RX, t => t.replace('<text', '<text class="ftl"')); else if (lite) g = g.replace(LITE_RX, ''); return { g, done: x.done, started: x.started }; });
         return drawPath({ name: G.name, sub: done === n ? '•COMPLETE•' : `•${done} OF ${n}•`, all: done === n, caught: frCaught(G), frac, nodes }, raw, size); }
     if (G.kind === 'tlist' && tlItems(G).length) { const d = drawShow(mView(G), 0, true); return raw ? d : `<svg viewBox="0 0 ${d.SZ} ${d.SZ}">${d.g}</svg>`; }
     if (!G.films.some(MV)) { const r = mRings(raw, size, 'rgba(255,255,255,.16)', G.kind === 'list' || G.kind === 'tlist');
@@ -2481,7 +2490,7 @@ function drawFilm(m, raw, size, back, inner) {      // back: a Back tab under th
     // owned: the owned tab top-right (leaning among the other coins, square in its window); back: the Back tab bottom-left. Both under the coin.
     let g = (own ? cornerTab(C, RO, RW, r.SZ / 382, t => `<circle r="${t}" fill="var(--white)"/>`, false, 'class="otab-t"', 15, 0, OWNC) : '')
         + (back ? cornerTab(C, RO, RW, r.SZ / 382, t => `<path d="M ${t * .62} ${-t * .9} L ${-t} 0 L ${t * .62} ${t * .9} Z" fill="var(--white)"/>`, true, 'class="fback" data-x="back" role="button" aria-label="Back"') : '')
-        + (own || back ? `<circle cx="${C}" cy="${C}" r="${RO}" fill="var(--bg-1)"/>` : '') + r.g + (!out ? `<circle cx="${C}" cy="${C}" r="${DR * .84}" fill="none" stroke="rgba(255,255,255,.34)" stroke-width="${RW * .9}"/>` : `<circle cx="${C}" cy="${C}" r="${DR}" fill="${m.w ? 'var(--gold)' : 'var(--later)'}"/>`);
+        + (own || back ? `<circle cx="${C}" cy="${C}" r="${RO + RW / 2 + .5}" fill="var(--bg-1)"/>` : '') + r.g + (!out ? `<circle cx="${C}" cy="${C}" r="${DR * .84}" fill="none" stroke="rgba(255,255,255,.34)" stroke-width="${RW * .9}"/>` : `<circle cx="${C}" cy="${C}" r="${DR}" fill="${m.w ? 'var(--gold)' : 'var(--later)'}"/>`);
     if (out) for (let k = 0; k < 16; k++) { const a = UP + k * TAU / 16, rr = DR * .86, x = C + rr * Math.cos(a), y = C + rr * Math.sin(a), s = DR * .09;      // sprocket holes: it reads as film
         g += `<rect x="${(x - s / 2).toFixed(1)}" y="${(y - s / 2).toFixed(1)}" width="${s.toFixed(1)}" height="${s.toFixed(1)}" rx="${(s * .22).toFixed(1)}" fill="${m.w ? 'rgba(0,0,0,.35)' : 'rgba(255,255,255,.12)'}" transform="rotate(${(a * 180 / Math.PI + 90).toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)})"/>`; }
     g += `<text x="${C}" y="${C}" dy=".36em" text-anchor="middle" font-size="${(DR * .5).toFixed(1)}" font-weight="900" fill="${m.w ? '#000' : out ? '#fff' : 'rgba(255,255,255,.55)'}">${m.y || '—'}</text>`;
@@ -2818,10 +2827,11 @@ function mGrow(el, key) {
     const field = el.closest('.mfield'), head = app.querySelector(':scope > .fix-top'), foot = app.querySelector('.fix-foot');
     // the window, drawn out of sight first, says where the coin ends up
     openMo(key); const gl = key.startsWith('g:') && DB.mgroups.find(x => 'g:' + x.id === key);
-    if (key.startsWith('s:') || (gl && (gl.kind === 'list' || gl.kind === 'tlist'))) { mo.gone = key; drawMo(); }      // a film or playlist: its head is gone before it's measured, as it will be
+    if (key.startsWith('s:') || (gl && (gl.kind === 'list' || gl.kind === 'tlist' || (gl.kind === 'fr' && grpItems(gl).length <= 10)))) { mo.gone = key; drawMo(); }      // a film or playlist: its head is gone before it's measured, as it will be
     win.style.visibility = 'hidden'; const bg = win.querySelector('.body > .big'); if (!bg) { win.style.visibility = ''; return; }
     const T = bg.getBoundingClientRect(), C0 = el.getBoundingClientRect(), d = mReady(key);
-    if (d) el.innerHTML = svgOf(d.g);      // the live drawing, sharp as it grows
+    if (gl && gl.kind === 'fr') { const f = drawGroup(gl, true, 0, false, 'fade'); if (f) el.innerHTML = svgOf(f.g); }      // a franchise: its stops' titles dissolve in as it grows
+    else if (d) el.innerHTML = svgOf(d.g);      // the live drawing, sharp as it grows
     const base = el.style.transform, bx = parseFloat(base.match(/translate\(([-\d.]+)px/)[1]), by = parseFloat(base.match(/,\s*([-\d.]+)px/)[1]);
     const ox = bx + C0.width / 2, oy = by + C0.height / 2, moved = [], vx = C0.left + C0.width / 2, vy = C0.top + C0.height / 2, rr = C0.width / 2;
     // as a series does: far enough that even the nearest coin ends up past the farthest corner of the screen
@@ -2838,6 +2848,7 @@ function mGrow(el, key) {
     setTimeout(() => { if (!mGrown || mGrown.key !== key) return; win.classList.add('grew'); win.style.visibility = ''; setTimeout(() => win.classList.remove('grew'), 400); }, 760);      // the window takes over where the coin landed
 }
 function mShrink() {      // back from the window: the coin shrinks home, the others fly back, the bars return
+    if (!mShrink.popping) { const zb = win.querySelectorAll('.fzb:not(.out)'); if (zb.length) { mShrink.popping = true; zb.forEach(b => b.classList.add('out')); return setTimeout(() => { mShrink.popping = false; mShrink(); }, 160); } }      // its round buttons spring away first
     const g = mGrown; mGrown = null; const sig = g && mSig(g.key), was = g && MDRAWN.get(g.key);
     closeWin(); mo = null; winOff();      // the page painted again before the coin starts home
     if (!g || !g.el.isConnected) return render();
@@ -2863,9 +2874,8 @@ function drawMo(keepScroll) {
         // the film's view: its coin, its watch card, and a Settings card that opens everything else
         if (mo.person) { const P = mo.person; head = P.n; body = castPerson(m, P); }
         else if (mo.cast) { head = 'Cast & crew · ' + m.t; body = castList(m); }
-        else if (!mo.set) body = `<div class="big">${bigSvg(drawFilm(m, true, 0, true))}</div>
+        else if (!mo.set) body = `<div class="big">${bigSvg(drawFilm(m, true, 0, true))}${mLog(m).length ? `<div class="fzb tl" data-mx="log" role="button" aria-label="Watch log">${ZB_CLOCK}</div>` : ''}<div class="fzb br" data-mx="set" role="button" aria-label="Settings">${ZB_GEAR}</div></div>
               ${filmCard(m)}
-              <div class="setc" data-mx="set" role="button"><div class="sl"><b>Settings</b><i>${esc(parts.join(' · '))}</i></div>${SET_SVG}</div>
               <div class="setc" data-mx="cast" role="button"><div class="sl"><b>Cast &amp; crew</b><i>${esc(castLine(m))}</i></div>${SET_SVG}</div>`;
         else { head = 'Settings · ' + m.t; body = `
             <div class="dv">Collection</div>${mOut(m) ? `<div class="tr3"><div class="btn ${m.o ? 'on' : ''}" data-mx="own:1">Owned</div><div class="btn ${m.o ? '' : 'on'}" data-mx="own:0">Not owned</div></div>` : '<div class="note">Not out yet: it can be marked owned once it\'s released.</div>'}
@@ -2884,7 +2894,7 @@ function drawMo(keepScroll) {
                     const last = prev && realAt(prev.wa), ago = last ? Math.max(0, Math.round((new Date().setHours(0, 0, 0, 0) - new Date(last).setHours(0, 0, 0, 0)) / 864e5)) : 0;
                     return `<div class="oc v5 up" data-mx="rl:${S.id}" style="--cloth:var(--${S.color})"><span class="art-sec" data-art-for="${S.id}" data-sn="${sn}" style="background:var(--${S.color})"><b class="se">S${sn}<br>E${e + 1}</b>${poster(S, sn)}</span>
                         <div class="bd"><span class="k ell">${esc(S.name)}</span><span class="et ell">${esc(ep.t || 'Episode ' + (e + 1))}</span><span class="mt ell">${P[0] && P[0].line !== undefined ? esc(P.find(p => p.S === S).line) : last ? 'Last played ' + airDay(last) : `S${pad(sn, 10)} · E${pad(e + 1, 10)}${ep.r ? ' · ' + ep.r + ' min' : ''}${ep.a ? ' · ' + airDay(ep.a) : ''}`}</span></div>
-                        ${last && G.auto !== 'tvowned' ? `<span class="cks un"><span class="un-n">${ago}</span><span class="un-u" style="text-align:center;line-height:1.1">DAY${ago === 1 ? '' : 'S'}<br>AGO</span></span>` : ''}</div>`; }).join('')
+                        ${last && G.auto !== 'tvowned' ? `<span class="cks un"><span class="un-n" data-d="${String(ago).length}">${ago}</span><span class="un-u" style="text-align:center;line-height:1.1">DAY${ago === 1 ? '' : 'S'}<br>AGO</span></span>` : ''}</div>`; }).join('')
                 : `<div class="note">${G.auto === 'stalled' ? 'Nothing stalled: every series you\'ve started has been played in the last 60 days.' : G.auto === 'tvowned' ? 'No owned episodes yet. Mark episodes owned in a series\' watch log.' : 'Nothing in progress: start a series and it can turn up here.'}</div>`}</div>`;
         } else if (!mo.edit && G.kind === 'fr') { const it = grpItems(G);      // no Up next in franchises or playlists: just the coin and the list
             // up to ten: the ring, as on the main page; more: the road across the screen
