@@ -299,7 +299,7 @@
     .mdec .shelf { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 calc(-1 * var(--margin, 4px)); padding: 0 var(--margin, 4px) 2px; scroll-snap-type: x proximity; }
     .mdec .shelf::-webkit-scrollbar { display: none; } .mdec .shelf .ps { flex: none; width: 104px; scroll-snap-align: start; }
     .mcards .oc .cks { background: var(--panel); } .mcards .oc .cks .rnd.on { background: var(--gold); }
-    .rlcards .oc.mr .mrw { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.2; }
+    .rlcards .oc.mr .mrw, .rlcards .oc.mr .mrt, .rlcards .oc.mr .k { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.2; text-wrap: balance; }      /* Roulette's lines wrap (two at most), never cut short */
     .rlcards .oc.mr .mradd { width: 30px; height: 30px; font: 800 20px/1 Arial, sans-serif; background: var(--done); color: #fff; }
     .rlcards { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; } .rlcards .oc { margin: 0; }
     .lgo + .lgo { border-left: 3px solid #000; } .lgo.on { background: var(--done); } .lgo.sure { background: var(--color-1); color: #fff; } .lgo:disabled { color: rgba(0,0,0,.3); cursor: default; }
@@ -2371,7 +2371,7 @@ function autoWL() { if (!DB.movies || !DB.mgroups) return; mUnplayFuture();
     if (!DB.mgroups.some(g => g.auto === 'roulette')) DB.mgroups.push({ id: uid(), kind: 'tlist', name: 'Episode Roulette', color: 'color-11', films: [], auto: 'roulette' });
     // Movie Roulette: five films a day (see mrToday)
     if (!DB.mgroups.some(g => g.auto === 'mroul')) DB.mgroups.push({ id: uid(), kind: 'list', name: 'Movie Roulette', color: 'color-11', films: [], auto: 'mroul' });
-    mrSync(); { const K = DB.settings.mroul; if (!K || K.day !== dayKey() || (!K.rec && (!K.recTried || Date.now() - K.recTried > 30 * 6e4))) setTimeout(() => mrToday(), 1500); }
+    mrSync(); { const K = DB.settings.mroul; if (!K || K.v !== 2 || K.day !== dayKey() || (!K.rec && (!K.recTried || Date.now() - K.recTried > 30 * 6e4))) setTimeout(() => mrToday(), 1500); }
     //  Stalled series and TV's Owned: more TV playlists (see tlItems)
     if (!DB.mgroups.some(g => g.auto === 'stalled')) DB.mgroups.push({ id: uid(), kind: 'tlist', name: 'Stalled series', color: 'color-6', films: [], auto: 'stalled' });
     if (!DB.mgroups.some(g => g.auto === 'tvowned')) DB.mgroups.push({ id: uid(), kind: 'tlist', name: 'Owned', color: 'color-4', films: [], auto: 'tvowned' });
@@ -2447,18 +2447,18 @@ function mrFactors(P) {
     const lastC = P.last && P.cast.get(P.last.id), shelf = new Map(P.order.map((id, i) => [id, i]));
     const topG = m => (m.g || []).slice().sort((a, b) => (P.gen[b] || 0) - (P.gen[a] || 0))[0];
     return [
-        ['actor', 3, m => { const b = best((P.cast.get(m.id) || {}).a, P.act); return b ? Math.min(1, .45 + b[1] / 8) : 0; }, m => { const b = best((P.cast.get(m.id) || {}).a, P.act); return `With ${nm(b[0])} (${b[1]} of theirs watched)`; }],
-        ['director', 2, m => { const b = best((P.cast.get(m.id) || {}).d, P.dir); return b ? Math.min(1, .5 + b[1] / 6) : 0; }, m => { const b = best((P.cast.get(m.id) || {}).d, P.dir); return `Directed by ${nm(b[0])} (${b[1]} watched)`; }],
-        ['genre', 3, m => { const g = topG(m); const v = g ? (P.gen[g] || 0) / P.gmx : 0; return v >= .35 ? v : 0; }, m => `${topG(m)}, a genre you keep going back to`],
-        ['franchise', 3, m => P.next.has(m.id) ? 1 : 0, m => `Next up in ${P.next.get(m.id)}`],
-        ['era', 2, m => { const v = m.y ? (P.dec[mrDec(m.y)] || 0) / P.dmx : 0; return v >= .4 ? v : 0; }, m => `From the ${mrDec(m.y)}s, an era you like`],
-        ['length', 1.5, m => { const b = MR_BUCKET(m.rt); return b && (P.len[b] || 0) === P.lmx && P.lmx > 1 ? 1 : 0; }, m => `${MR_BNAME[MR_BUCKET(m.rt)]} (${m.rt} min), the length you watch most`],
-        ['like', 2, m => { if (!lastC) return 0; const c = P.cast.get(m.id); if (!c) return 0; const sh = c.a.filter(a => lastC.a.includes(a)).length + 2 * c.d.filter(a => lastC.d.includes(a)).length; return sh ? Math.min(1, .5 + sh / 4) : 0; }, m => `Shares people with ${P.last.t}, your last film`],
-        ['shelf', 1.5, m => shelf.has(m.id) && m.added ? 1 - shelf.get(m.id) / Math.max(1, P.order.length) : 0, m => `Waiting on your shelf since ${new Date(m.added).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })}`],
-        ['owned', 1.2, m => mOwn(m) ? .9 : 0, () => 'You own it'],
-        ['rated', 1.5, m => { const r = P.rate.get(m.id) || 0; return r >= 7.2 ? Math.min(1, (r - 6) / 2.5) : 0; }, m => `Rated ${P.rate.get(m.id)} on TMDB`],
-        ['anniv', 1, m => m.rel && md(m.rel) <= 4 && +m.rel.slice(0, 4) < today.getFullYear() ? 1 : 0, m => `Came out this week in ${m.rel.slice(0, 4)}`],
-        ['season', 2, m => HOLS.some(h => holIn(h[0]) && holOf(m, h[0])) ? 1 : 0, m => `In season: ${HOLS.find(h => holIn(h[0]) && holOf(m, h[0]))[1].replace(/ movies$/i, '')}`]];
+        ['actor', 3, m => { const b = best((P.cast.get(m.id) || {}).a, P.act); return b ? Math.min(1, .45 + b[1] / 8) : 0; }, m => `Actor: ${nm(best((P.cast.get(m.id) || {}).a, P.act)[0])}`],
+        ['director', 2, m => { const b = best((P.cast.get(m.id) || {}).d, P.dir); return b ? Math.min(1, .5 + b[1] / 6) : 0; }, m => `Director: ${nm(best((P.cast.get(m.id) || {}).d, P.dir)[0])}`],
+        ['genre', 3, m => { const g = topG(m); const v = g ? (P.gen[g] || 0) / P.gmx : 0; return v >= .35 ? v : 0; }, m => `Genre: ${topG(m)}`],
+        ['franchise', 3, m => P.next.has(m.id) ? 1 : 0, m => `Next in: ${P.next.get(m.id)}`],
+        ['era', 2, m => { const v = m.y ? (P.dec[mrDec(m.y)] || 0) / P.dmx : 0; return v >= .4 ? v : 0; }, m => `Era: ${mrDec(m.y)}s`],
+        ['length', 1.5, m => { const b = MR_BUCKET(m.rt); return b && (P.len[b] || 0) === P.lmx && P.lmx > 1 ? 1 : 0; }, m => `Length: ${MR_BNAME[MR_BUCKET(m.rt)]}`],
+        ['like', 2, m => { if (!lastC) return 0; const c = P.cast.get(m.id); if (!c) return 0; const sh = c.a.filter(a => lastC.a.includes(a)).length + 2 * c.d.filter(a => lastC.d.includes(a)).length; return sh ? Math.min(1, .5 + sh / 4) : 0; }, m => `Like: ${P.last.t}`],
+        ['shelf', 1.5, m => shelf.has(m.id) && m.added ? 1 - shelf.get(m.id) / Math.max(1, P.order.length) : 0, m => `On shelf since: ${new Date(m.added).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })}`],
+        ['owned', 1.2, m => mOwn(m) ? .9 : 0, () => 'Owned'],
+        ['rated', 1.5, m => { const r = P.rate.get(m.id) || 0; return r >= 7.2 ? Math.min(1, (r - 6) / 2.5) : 0; }, m => `TMDB: ${P.rate.get(m.id)}`],
+        ['anniv', 1, m => m.rel && md(m.rel) <= 4 && +m.rel.slice(0, 4) < today.getFullYear() ? 1 : 0, m => `Anniversary: ${m.rel.slice(0, 4)}`],
+        ['season', 2, m => HOLS.some(h => holIn(h[0]) && holOf(m, h[0])) ? 1 : 0, m => `Season: ${HOLS.find(h => holIn(h[0]) && holOf(m, h[0]))[1].replace(/ movies$/i, '')}`]];
 }
 // how much a film is like what you usually watch (for left field: the least)
 const mrAffinity = (m, P) => { const c = P.cast.get(m.id) || { a: [], d: [] }, g = (m.g || []).map(x => (P.gen[x] || 0) / P.gmx);
@@ -2482,9 +2482,9 @@ function mrPickLibrary(P, cand, rnd) {
     const lf = cand.filter(m => !used.has(m.id)).map(m => [m, mrAffinity(m, P)]).sort((a, b) => a[1] - b[1]);
     const low = lf.slice(0, Math.max(3, Math.ceil(lf.length * .25))).map(([m]) => [m, div(m) + .05]).filter(x => x[1] > 0);
     if (low.length) { const [m] = wpick(low, x => x[1]); const g = (m.g || []).slice().sort((a, b) => (P.gen[a] || 0) - (P.gen[b] || 0))[0];
-        take(m, `Left field: ${g ? g.toLowerCase() : 'something different'}${m.y ? ' from the ' + mrDec(m.y) + 's' : ''}, off your usual path`, ['left']); }
+        take(m, ['Left field', g ? 'Genre: ' + g : '', m.y ? 'Era: ' + mrDec(m.y) + 's' : ''].filter(Boolean).join(' · '), ['left']); }
     // still short of four (a small library): fill with whatever's left, mixed
-    while (out.length < 4) { const rest = cand.filter(m => !used.has(m.id)); if (!rest.length) break; const m = wpick(rest, x => div(x) + .05); take(m, 'From your unplayed films', ['any']); }
+    while (out.length < 4) { const rest = cand.filter(m => !used.has(m.id)); if (!rest.length) break; const m = wpick(rest, x => div(x) + .05); take(m, 'Unplayed', ['any']); }
     return out;
 }
 // the one you don't have: TMDB (with a key) from a favourite actor's or director's films, a favourite genre's best from a
@@ -2500,26 +2500,27 @@ async function mrOutside(P, rnd, picks) {
     if (TM.ok()) {
         const ta = top(P.act, 12), td = top(P.dir, 6), tg = Object.entries(P.gen).sort((a, b) => b[1] - a[1]).slice(0, 4), tdc = Object.entries(P.dec).sort((a, b) => b[1] - a[1]).slice(0, 3);
         const gid = n => +Object.keys(TMG).find(k => TMG[k] === n) || 0;
-        if (ta.length) ways.push(async () => { const [id, n] = ta[Math.floor(rnd() * ta.length)]; const j = await tkGet('pc:' + id, 30, async () => { const r = await TM.get('/person/' + id + '/movie_credits'); return (r.cast || []).filter(x => (x.vote_count || 0) >= 150).sort((a, b) => b.vote_count - a.vote_count).slice(0, 40).map(tmMv); }); return choose(j, `With ${P.nm[id]}, whose films you watch (${n})`); });
-        if (td.length) ways.push(async () => { const [id, n] = td[Math.floor(rnd() * td.length)]; const j = await tkGet('pd:' + id, 30, async () => { const r = await TM.get('/person/' + id + '/movie_credits'); return (r.crew || []).filter(x => x.job === 'Director' && (x.vote_count || 0) >= 100).map(tmMv); }); return choose(j, `Directed by ${P.nm[id]} (${n} of theirs watched)`); });
+        if (ta.length) ways.push(async () => { const [id, n] = ta[Math.floor(rnd() * ta.length)]; const j = await tkGet('pc:' + id, 30, async () => { const r = await TM.get('/person/' + id + '/movie_credits'); return (r.cast || []).filter(x => (x.vote_count || 0) >= 150).sort((a, b) => b.vote_count - a.vote_count).slice(0, 40).map(tmMv); }); return choose(j, `Actor: ${P.nm[id]}`); });
+        if (td.length) ways.push(async () => { const [id, n] = td[Math.floor(rnd() * td.length)]; const j = await tkGet('pd:' + id, 30, async () => { const r = await TM.get('/person/' + id + '/movie_credits'); return (r.crew || []).filter(x => x.job === 'Director' && (x.vote_count || 0) >= 100).map(tmMv); }); return choose(j, `Director: ${P.nm[id]}`); });
         if (tg.length && tdc.length) ways.push(async () => { const g = tg[Math.floor(rnd() * tg.length)][0], dc = +tdc[Math.floor(rnd() * tdc.length)][0], id = gid(g); if (!id) return null;
             const q = `&with_genres=${id}&primary_release_date.gte=${dc}-01-01&primary_release_date.lte=${dc + 9}-12-31&vote_count.gte=400&sort_by=vote_average.desc`;
-            const j = await tkGet('dg:' + q, 30, async () => (await TM.get('/discover/movie?page=1' + q)).results.map(tmMv)); return choose(j, `One of the best-rated ${g.toLowerCase()} films of the ${dc}s`); });
+            const j = await tkGet('dg:' + q, 30, async () => (await TM.get('/discover/movie?page=1' + q)).results.map(tmMv)); return choose(j, `Genre: ${g} · Era: ${dc}s · Top rated`); });
         if (recent.length) ways.push(async () => { const m = recent[Math.floor(rnd() * recent.length)], tid = await mTmdb(m).catch(() => null); if (!tid) return null;
-            const j = await tkGet('tr:' + tid + ':1', 21, async () => { const r = await TM.get('/movie/' + tid + '/recommendations?page=1'); return { n: r.total_pages || 0, r: (r.results || []).map(tmMv) }; }); return choose(j.r || [], `Because you watched ${m.t}`); });
+            const j = await tkGet('tr:' + tid + ':1', 21, async () => { const r = await TM.get('/movie/' + tid + '/recommendations?page=1'); return { n: r.total_pages || 0, r: (r.results || []).map(tmMv) }; }); return choose(j.r || [], `Like: ${m.t}`); });
     } else if (T.ok() && recent.length) ways.push(async () => { const m = recent.filter(x => x.trakt)[Math.floor(rnd() * Math.max(1, recent.filter(x => x.trakt).length))]; if (!m) return null;
-        const j = await tkGet('rel:' + m.trakt, 21, async () => ((await T.req('/movies/' + m.trakt + '/related?extended=full&limit=30')) || []).map(dSlim)); return choose(j, `Because you watched ${m.t}`); });
+        const j = await tkGet('rel:' + m.trakt, 21, async () => ((await T.req('/movies/' + m.trakt + '/related?extended=full&limit=30')) || []).map(dSlim)); return choose(j, `Like: ${m.t}`); });
     for (let i = ways.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [ways[i], ways[j]] = [ways[j], ways[i]]; }
     for (const w of ways) { try { const r = await w(); if (r) return r; } catch (e) {} }
     return null;
 }
 // the day's picks, made once a day (kept in settings), then the playlist follows them
 async function mrToday(force) {
-    const day = dayKey(), K = DB.settings.mroul; if (mrBusy || (!force && K && K.day === day && (K.rec || (K.recTried && Date.now() - K.recTried < 30 * 6e4)))) return;      // the one you don't have: tried again after half an hour if nothing came
+    let day = dayKey(), K = DB.settings.mroul; if (K && K.v !== 2) { delete DB.settings.mroul; K = null; }      // v2: the short wording
+    if (mrBusy || (!force && K && K.day === day && (K.rec || (K.recTried && Date.now() - K.recTried < 30 * 6e4)))) return;      // the one you don't have: tried again after half an hour if nothing came
     mrBusy = true;
     try { const rnd = dayRnd('movie roulette ' + day);
         let picks = K && K.day === day ? K.picks : null;
-        if (!picks) { const { P, cand } = await mrProfile(); picks = mrPickLibrary(P, cand, rnd); DB.settings.mroul = { day, picks, rec: null }; mrSync(); save(); render(); }
+        if (!picks) { const { P, cand } = await mrProfile(); picks = mrPickLibrary(P, cand, rnd); DB.settings.mroul = { v: 2, day, picks, rec: null }; mrSync(); save(); render(); }
         const k2 = DB.settings.mroul; if (!k2.rec && (TM.ok() || T.ok())) { const { P } = await mrProfile(); k2.rec = await mrOutside(P, dayRnd('movie roulette outside ' + day), picks); k2.recTried = Date.now(); save(); render(); }
     } finally { mrBusy = false; } }
 // the playlist's films: the day's four (and the fifth once it's been added)
@@ -3097,13 +3098,14 @@ function drawMo(keepScroll) {
             const K = DB.settings.mroul && DB.settings.mroul.day === dayKey() ? DB.settings.mroul : null, picks = K ? K.picks.filter(p => MV(p.id)) : [], rec = K && K.rec;
             if (!K) mrToday();
             const n = picks.length + (rec ? 1 : 0), rs = Math.max(150, Math.min(pageW() - 8, (innerHeight || 800) - n * 84 - 40)); win.style.setProperty('--ring', rs + 'px');
-            const facts = m => [m.y, m.rt ? m.rt + ' min' : '', (m.g || []).slice(0, 2).join(', ')].filter(Boolean).join(' · ');
+            const whyH = w => String(w || '').split(' · ').map(x => `<span style="white-space:nowrap">${esc(x)}</span>`).join(' · ');      // each 'Label: value' kept on one line
+            const facts = m => [m.y, m.rt ? m.rt + ' min' : '', (m.g || [])[0]].filter(Boolean).join(' · ');
             const lenBox = rt => rt ? `<span class="cks un"><span class="un-n" data-d="${String(rt).length}">${rt}</span><span class="un-u">MIN</span></span>` : '<span class="cks"></span>';
             const card = (m, why, tag) => { const col = 'color-11';
                 return `<div class="oc v5 up mr${m.w ? ' mw' : ''}" data-mx="mr:${m.id}" style="--cloth:var(--${col})"><span class="art-sec" style="background:var(--${col})"><b class="se">${m.y || ''}</b>${mPoster(m)}</span>
-                    <div class="bd"><span class="k ell">${tag ? tag + ' · ' : ''}${esc(facts(m))}</span><span class="et ell">${esc(m.t)}</span><span class="mt mrw">${m.w ? 'Played ✓ · ' : ''}${esc(why)}</span></div>${lenBox(m.rt)}</div>`; };
+                    <div class="bd"><span class="k">${tag ? tag + ' · ' : ''}${esc(facts(m))}</span><span class="et mrt">${esc(m.t)}</span><span class="mt mrw">${m.w ? 'Played ✓ · ' : ''}${whyH(why)}</span></div>${lenBox(m.rt)}</div>`; };
             const recCard = x => `<div class="oc v5 up mr" style="--cloth:var(--color-11)"><span class="art-sec" style="background:var(--color-11)"><b class="se">${x.y || ''}</b>${x.p && x.p[0] === '/' ? `<img src="https://image.tmdb.org/t/p/w185${x.p}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : x.trakt ? `<img src="https://media.trakt.tv/movies/${x.trakt}/thumb/poster.webp" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</span>
-                    <div class="bd"><span class="k ell">Not in your films${x.y ? ' · ' + x.y : ''}</span><span class="et ell">${esc(x.t)}</span><span class="mt mrw">${esc(x.why)}</span></div>
+                    <div class="bd"><span class="k">Not in your films${x.y ? ' · ' + x.y : ''}</span><span class="et mrt">${esc(x.t)}</span><span class="mt mrw">${whyH(x.why)}</span></div>
                     <span class="cks"><button type="button" class="rnd mradd" data-mx="mradd" aria-label="Add to your films">+</button></span></div>`;
             body = `<div class="big">${bigSvg(drawGroup(G, true, 0, true))}</div><div class="simple rlcards">${!K ? '<div class="note">Picking today\'s films…</div>' : !picks.length && !rec ? '<div class="note">No unplayed films to pick from yet.</div>'
                 : picks.map(p => card(MV(p.id), p.why, '')).join('') + (rec ? (rec.id && MV(rec.id) ? card(MV(rec.id), rec.why, 'New today') : recCard(rec)) : K.recTried || !(TM.ok() || T.ok()) ? '' : '<div class="note">Finding one you don\'t have…</div>')}</div>`;
