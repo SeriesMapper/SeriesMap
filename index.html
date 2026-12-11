@@ -2371,7 +2371,7 @@ function autoWL() { if (!DB.movies || !DB.mgroups) return; mUnplayFuture();
     if (!DB.mgroups.some(g => g.auto === 'roulette')) DB.mgroups.push({ id: uid(), kind: 'tlist', name: 'Episode Roulette', color: 'color-11', films: [], auto: 'roulette' });
     // Movie Roulette: five films a day (see mrToday)
     if (!DB.mgroups.some(g => g.auto === 'mroul')) DB.mgroups.push({ id: uid(), kind: 'list', name: 'Movie Roulette', color: 'color-11', films: [], auto: 'mroul' });
-    mrSync(); { const K = DB.settings.mroul; if (!K || K.v !== 2 || K.day !== dayKey() || (!K.rec && (!K.recTried || Date.now() - K.recTried > 30 * 6e4))) setTimeout(() => mrToday(), 1500); }
+    mrSync(); { const K = DB.settings.mroul; if (!K || K.v !== 3 || K.day !== dayKey() || (!K.rec && (!K.recTried || Date.now() - K.recTried > 30 * 6e4))) setTimeout(() => mrToday(), 1500); }
     //  Stalled series and TV's Owned: more TV playlists (see tlItems)
     if (!DB.mgroups.some(g => g.auto === 'stalled')) DB.mgroups.push({ id: uid(), kind: 'tlist', name: 'Stalled series', color: 'color-6', films: [], auto: 'stalled' });
     if (!DB.mgroups.some(g => g.auto === 'tvowned')) DB.mgroups.push({ id: uid(), kind: 'tlist', name: 'Owned', color: 'color-4', films: [], auto: 'tvowned' });
@@ -2434,6 +2434,8 @@ async function mrProfile() {
         if (c) { c.a.forEach(a => { P.act[a] = (P.act[a] || 0) + w; }); c.d.forEach(a => { P.dir[a] = (P.dir[a] || 0) + w; }); }
         (m.g || []).forEach(g => { P.gen[g] = (P.gen[g] || 0) + w; }); if (m.y) P.dec[mrDec(m.y)] = (P.dec[mrDec(m.y)] || 0) + w; const b = MR_BUCKET(m.rt); if (b) P.len[b] = (P.len[b] || 0) + w; });
     const mx = o => Math.max(1, ...Object.values(o)); P.gmx = mx(P.gen); P.dmx = mx(P.dec); P.lmx = mx(P.len);
+    // the last film you watched each person in (by latest dated play; undated ones count as oldest)
+    P.lastIn = {}; seen.slice().sort((a, b) => (a.wa ? Date.parse(a.wa) : 0) - (b.wa ? Date.parse(b.wa) : 0)).forEach(m => { const c = P.cast.get(m.id); if (c) c.a.forEach(a => { P.lastIn[a] = m.t; }); });
     P.last = seen.filter(m => m.wa).sort((a, b) => Date.parse(b.wa) - Date.parse(a.wa))[0] || null;
     // the next film to watch in each franchise you've started (release order, the first unplayed after a played one)
     P.next = new Map(); DB.mgroups.filter(G => G.kind === 'fr').forEach(G => { const f = grpFilms(G); let started = false; for (const m of f) { if (m.w) started = true; else if (started && mOut(m)) { P.next.set(m.id, G.name); break; } } });
@@ -2447,7 +2449,7 @@ function mrFactors(P) {
     const lastC = P.last && P.cast.get(P.last.id), shelf = new Map(P.order.map((id, i) => [id, i]));
     const topG = m => (m.g || []).slice().sort((a, b) => (P.gen[b] || 0) - (P.gen[a] || 0))[0];
     return [
-        ['actor', 3, m => { const b = best((P.cast.get(m.id) || {}).a, P.act); return b ? Math.min(1, .45 + b[1] / 8) : 0; }, m => `Actor: ${nm(best((P.cast.get(m.id) || {}).a, P.act)[0])}`],
+        ['actor', 3, m => { const b = best((P.cast.get(m.id) || {}).a, P.act); return b ? Math.min(1, .45 + b[1] / 8) : 0; }, m => { const id = best((P.cast.get(m.id) || {}).a, P.act)[0]; return `Actor: ${nm(id)}${P.lastIn[id] ? ` (last seen in ${P.lastIn[id]})` : ''}`; }],
         ['director', 2, m => { const b = best((P.cast.get(m.id) || {}).d, P.dir); return b ? Math.min(1, .5 + b[1] / 6) : 0; }, m => `Director: ${nm(best((P.cast.get(m.id) || {}).d, P.dir)[0])}`],
         ['genre', 3, m => { const g = topG(m); const v = g ? (P.gen[g] || 0) / P.gmx : 0; return v >= .35 ? v : 0; }, m => `Genre: ${topG(m)}`],
         ['franchise', 3, m => P.next.has(m.id) ? 1 : 0, m => `Next in: ${P.next.get(m.id)}`],
@@ -2500,7 +2502,7 @@ async function mrOutside(P, rnd, picks) {
     if (TM.ok()) {
         const ta = top(P.act, 12), td = top(P.dir, 6), tg = Object.entries(P.gen).sort((a, b) => b[1] - a[1]).slice(0, 4), tdc = Object.entries(P.dec).sort((a, b) => b[1] - a[1]).slice(0, 3);
         const gid = n => +Object.keys(TMG).find(k => TMG[k] === n) || 0;
-        if (ta.length) ways.push(async () => { const [id, n] = ta[Math.floor(rnd() * ta.length)]; const j = await tkGet('pc:' + id, 30, async () => { const r = await TM.get('/person/' + id + '/movie_credits'); return (r.cast || []).filter(x => (x.vote_count || 0) >= 150).sort((a, b) => b.vote_count - a.vote_count).slice(0, 40).map(tmMv); }); return choose(j, `Actor: ${P.nm[id]}`); });
+        if (ta.length) ways.push(async () => { const [id, n] = ta[Math.floor(rnd() * ta.length)]; const j = await tkGet('pc:' + id, 30, async () => { const r = await TM.get('/person/' + id + '/movie_credits'); return (r.cast || []).filter(x => (x.vote_count || 0) >= 150).sort((a, b) => b.vote_count - a.vote_count).slice(0, 40).map(tmMv); }); return choose(j, `Actor: ${P.nm[id]}${P.lastIn[id] ? ` (last seen in ${P.lastIn[id]})` : ''}`); });
         if (td.length) ways.push(async () => { const [id, n] = td[Math.floor(rnd() * td.length)]; const j = await tkGet('pd:' + id, 30, async () => { const r = await TM.get('/person/' + id + '/movie_credits'); return (r.crew || []).filter(x => x.job === 'Director' && (x.vote_count || 0) >= 100).map(tmMv); }); return choose(j, `Director: ${P.nm[id]}`); });
         if (tg.length && tdc.length) ways.push(async () => { const g = tg[Math.floor(rnd() * tg.length)][0], dc = +tdc[Math.floor(rnd() * tdc.length)][0], id = gid(g); if (!id) return null;
             const q = `&with_genres=${id}&primary_release_date.gte=${dc}-01-01&primary_release_date.lte=${dc + 9}-12-31&vote_count.gte=400&sort_by=vote_average.desc`;
@@ -2515,12 +2517,12 @@ async function mrOutside(P, rnd, picks) {
 }
 // the day's picks, made once a day (kept in settings), then the playlist follows them
 async function mrToday(force) {
-    let day = dayKey(), K = DB.settings.mroul; if (K && K.v !== 2) { delete DB.settings.mroul; K = null; }      // v2: the short wording
+    let day = dayKey(), K = DB.settings.mroul; if (K && K.v !== 3) { delete DB.settings.mroul; K = null; }      // v2: the short wording
     if (mrBusy || (!force && K && K.day === day && (K.rec || (K.recTried && Date.now() - K.recTried < 30 * 6e4)))) return;      // the one you don't have: tried again after half an hour if nothing came
     mrBusy = true;
     try { const rnd = dayRnd('movie roulette ' + day);
         let picks = K && K.day === day ? K.picks : null;
-        if (!picks) { const { P, cand } = await mrProfile(); picks = mrPickLibrary(P, cand, rnd); DB.settings.mroul = { v: 2, day, picks, rec: null }; mrSync(); save(); render(); }
+        if (!picks) { const { P, cand } = await mrProfile(); picks = mrPickLibrary(P, cand, rnd); DB.settings.mroul = { v: 3, day, picks, rec: null }; mrSync(); save(); render(); }
         const k2 = DB.settings.mroul; if (!k2.rec && (TM.ok() || T.ok())) { const { P } = await mrProfile(); k2.rec = await mrOutside(P, dayRnd('movie roulette outside ' + day), picks); k2.recTried = Date.now(); save(); render(); }
     } finally { mrBusy = false; } }
 // the playlist's films: the day's four (and the fifth once it's been added)
@@ -3098,7 +3100,7 @@ function drawMo(keepScroll) {
             const K = DB.settings.mroul && DB.settings.mroul.day === dayKey() ? DB.settings.mroul : null, picks = K ? K.picks.filter(p => MV(p.id)) : [], rec = K && K.rec;
             if (!K) mrToday();
             const n = picks.length + (rec ? 1 : 0), rs = Math.max(150, Math.min(pageW() - 8, (innerHeight || 800) - n * 84 - 40)); win.style.setProperty('--ring', rs + 'px');
-            const whyH = w => String(w || '').split(' · ').map(x => `<span style="white-space:nowrap">${esc(x)}</span>`).join(' · ');      // each 'Label: value' kept on one line
+            const whyH = w => String(w || '').split(' · ').map(x => { const [a, b] = x.split(/ (?=\(last seen)/); return `<span style="white-space:nowrap">${esc(a)}</span>${b ? ' <span style="white-space:nowrap">' + esc(b) + '</span>' : ''}`; }).join(' · ');      // each 'Label: value' kept on one line
             const facts = m => [m.y, m.rt ? m.rt + ' min' : '', (m.g || [])[0]].filter(Boolean).join(' · ');
             const lenBox = rt => rt ? `<span class="cks un"><span class="un-n" data-d="${String(rt).length}">${rt}</span><span class="un-u">MIN</span></span>` : '<span class="cks"></span>';
             const card = (m, why, tag) => { const col = 'color-11';
