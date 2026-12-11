@@ -2632,12 +2632,26 @@ function drawGroup(G, raw, size, back, lite) {
         const frac = it.reduce((a, x) => a + (x.t === 'f' ? (x.done ? 1 : 0) : x.n ? x.w / x.n : 0), 0) / n;
         const nodes = it.map(x => { let g = x.t === 'f' ? drawFilm(x.o, true, 0, false, true).g : drawSeasonCoin(x.o, x.q, true).g; if (lite === 'fade') g = g.replace(LITE_RX, t => t.replace('<text', '<text class="ftl"')); else if (lite) g = g.replace(LITE_RX, ''); return { g, done: x.done, started: x.started }; });
         return drawPath({ name: G.name, sub: done === n ? '•COMPLETE•' : `•${done} OF ${n}•`, all: done === n, caught: frCaught(G), frac, nodes }, raw, size); }
+    if (G.auto === 'mroul') return drawRoul(G, raw, size, lite);
     if (G.kind === 'tlist' && tlItems(G).length) { const d = drawShow(mView(G), 0, true); return raw ? d : `<svg viewBox="0 0 ${d.SZ} ${d.SZ}">${d.g}</svg>`; }
     if (!G.films.some(MV)) { const r = mRings(raw, size, 'rgba(255,255,255,.16)', G.kind === 'list' || G.kind === 'tlist');
         const g = r.g + bandText(r.C, r.C, (r.RI + r.RO) / 2, G.name.toUpperCase(), G.auto === 'soon' ? '•NOTHING COMING•' : G.auto === 'roulette' ? '•NOTHING IN PROGRESS•' : G.auto === 'stalled' ? '•NOTHING STALLED•' : G.auto === 'tvowned' ? '•NONE OWNED•' : G.auto === 'xmas' || G.auto === 'hween' ? '•NONE FOUND YET•' : G.auto === 'owned' ? '•NONE OWNED•' : G.auto ? '•ALL WATCHED•' : G.kind === 'list' ? '•PLAYLIST · EMPTY•' : '•NO FILMS YET•', r.FS, '#fff', 'rgba(255,255,255,.8)');
         return raw ? { g, SZ: r.SZ } : `<svg viewBox="0 0 ${r.SZ} ${r.SZ}">${g}</svg>`; }
     if (raw) return drawShow(mView(G), 0, true);
     const d = drawShow(mView(G), 0, true); return `<svg viewBox="0 0 ${d.SZ} ${d.SZ}">${d.g}</svg>`;
+}
+// Movie Roulette's coin: the day's five as film coins in a ring inside it (title round the top, year in the middle),
+// the one you don't have yet among them
+function mrFilms() { const K = DB.settings.mroul; if (!K || K.day !== dayKey()) return [];
+    const f = K.picks.map(p => MV(p.id)).filter(Boolean); if (K.rec) f.push(K.rec.id && MV(K.rec.id) || { id: 'mrrec', t: K.rec.t, y: K.rec.y, rel: K.rec.y ? K.rec.y + '-01-01' : '1900-01-01', w: 0 }); return f; }
+function drawRoul(G, raw, size, lite) {
+    const f = mrFilms(), r = mRings(raw, size, 'rgba(255,255,255,.16)'), { C, RI, RW, FS } = r, n = f.length;
+    let g = r.g + bandText(C, C, (RI + r.RO) / 2, G.name.toUpperCase(), n ? `•${n} PICKS TODAY•` : '•PICKING…•', FS, '#fff', 'rgba(255,255,255,.85)');
+    if (n) { const R0 = RI - RW / 2 - 3 * r.SZ / 400, k = n === 1 ? 1 : Math.sin(Math.PI / n), rr = n === 1 ? R0 * .62 : R0 * k / (1 + k) * .97, ring = n === 1 ? 0 : R0 - rr / .97;
+        f.forEach((m, i) => { let d = drawFilm(m, true, 0, false, true), gg = d.g; if (lite === 'fade') gg = gg.replace(LITE_RX, t => t.replace('<text', '<text class="ftl"')); else if (lite) gg = gg.replace(LITE_RX, '');
+            const a = -Math.PI / 2 + i * 2 * Math.PI / n, x = C + ring * Math.cos(a), y = C + ring * Math.sin(a), sc = 2 * rr / d.SZ;
+            g += `<g transform="translate(${(x - rr).toFixed(1)} ${(y - rr).toFixed(1)}) scale(${sc.toFixed(4)})">${gg}</g>`; }); }
+    return raw ? { g, SZ: r.SZ } : `<svg viewBox="0 0 ${r.SZ} ${r.SZ}">${g}</svg>`;
 }
 const mOwn = m => !!m.o && mOut(m), OWNC = '#355a45';      // the owned tab's charcoal green (as on series coins)      // owned: only a film that's out (one coming can't be owned yet)
 function drawFilm(m, raw, size, back, inner) {      // back: a Back tab under the coin, bottom-left (the film's window, its head gone); inner: a stop inside a franchise (no tabs)
@@ -2656,7 +2670,8 @@ function drawFilm(m, raw, size, back, inner) {      // back: a Back tab under th
 const MDRAWN = new KeptMap('mv');
 const mSig = key => { const [k, id] = key.split(':');
     if (k === 's') { const m = MV(id); return m ? [m.t, m.w, mOut(m), m.y, mOwn(m) ? 'o2' : ''].join('|') : ''; }
-    const G = DB.mgroups.find(x => x.id === id); if (G && G.kind === 'tlist') return 'rl4|' + G.auto + '|' + dayKey() + '|' + tlItems(G).map(p => p.S.id + ':' + p.q + ':' + p.e + (p.line || '')).join(',');
+    const G = DB.mgroups.find(x => x.id === id); if (G && G.auto === 'mroul') return 'mr1|' + dayKey() + '|' + mrFilms().map(m => m.id + (m.w ? 1 : 0) + m.t).join(',');
+    if (G && G.kind === 'tlist') return 'rl4|' + G.auto + '|' + dayKey() + '|' + tlItems(G).map(p => p.S.id + ':' + p.q + ':' + p.e + (p.line || '')).join(',');
     return G ? 'n11|' + G.name + '|' + G.kind + '|' + grpFilms(G).map(m => m.id + (m.w ? 1 : 0) + (mOut(m) ? 1 : 0) + (mOwn(m) ? 'o' : '')).join(',') + '|' + (G.kind === 'fr' ? grpItems(G).map(x => x.id + ':' + (x.t === 's' ? lookKey(x.o) : '')).join(',') + '|' + frCaught(G) : '') + (G.auto === 'soon' ? '|' + new Date().getFullYear() : '') : ''; };      // Coming soon's colours go by the year: a new year draws it again
 const mDraw = key => { const [k, id] = key.split(':'); return k === 's' ? drawFilm(MV(id), true) : drawGroup(DB.mgroups.find(x => x.id === id), true, 0, false, true); };
 const mReady = key => { const c = MDRAWN.get(key); return c && c.sig === mSig(key) ? c.d : null; };
@@ -3012,7 +3027,7 @@ function mGrow(el, key) {
     if (key.startsWith('s:') || (gl && (gl.kind === 'list' || gl.kind === 'tlist' || (gl.kind === 'fr' && grpItems(gl).length <= 10)))) { mo.gone = key; drawMo(); }      // a film or playlist: its head is gone before it's measured, as it will be
     win.style.visibility = 'hidden'; const bg = win.querySelector('.body > .big'); if (!bg) { win.style.visibility = ''; return; }
     const T = bg.getBoundingClientRect(), C0 = el.getBoundingClientRect(), d = mReady(key);
-    if (gl && gl.kind === 'fr') { const f = drawGroup(gl, true, 0, false, 'fade'); if (f) el.innerHTML = svgOf(f.g); }      // a franchise: its stops' titles dissolve in as it grows
+    if (gl && (gl.kind === 'fr' || gl.auto === 'mroul')) { const f = drawGroup(gl, true, 0, false, 'fade'); if (f) el.innerHTML = svgOf(f.g); }      // a franchise: its stops' titles dissolve in as it grows
     else if (d) el.innerHTML = svgOf(d.g);      // the live drawing, sharp as it grows
     const base = el.style.transform, bx = parseFloat(base.match(/translate\(([-\d.]+)px/)[1]), by = parseFloat(base.match(/,\s*([-\d.]+)px/)[1]);
     const ox = bx + C0.width / 2, oy = by + C0.height / 2, moved = [], vx = C0.left + C0.width / 2, vy = C0.top + C0.height / 2, rr = C0.width / 2;
