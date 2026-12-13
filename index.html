@@ -2450,9 +2450,10 @@ const mrDec = y => y ? Math.floor(y / 10) * 10 : 0;
 let mrBusy = false; const mrRate = new Map();      // TMDB ratings of your films (from the fill-in's details), for the cards
 async function mrProfile() {
     const lib = DB.movies, seen = lib.filter(m => m.w), cand = lib.filter(m => !m.w && mOut(m)), P = { act: {}, dir: {}, gen: {}, dec: {}, len: {}, nm: {}, cast: new Map(), rate: new Map() };
-    const names = (await DRAWDB.get('dt', 'p')) || {}; P.nm = names;
-    await Promise.all(seen.concat(cand).map(async m => { const [c, d] = await Promise.all([DRAWDB.get('dt', 'mc:' + m.id), DRAWDB.get('dt', 'm:' + m.id)]);
-        if (c) P.cast.set(m.id, { a: (c.c || []).slice(0, 8).map(x => x[0]), d: (c.w || []).filter(x => x[1] === 'Director').map(x => x[0]) }); if (d && d.r) { P.rate.set(m.id, d.r); mrRate.set(m.id, Math.round(d.r * 10) / 10); } }));
+    const names = Object.assign({}, (await ppl()) || {}, DB.settings.pnm || {}); P.nm = names;
+    await Promise.all(seen.concat(cand).map(async m => { const [c, d] = await Promise.all([(m.ca || []).length ? null : DRAWDB.get('dt', 'mc:' + m.id), DRAWDB.get('dt', 'm:' + m.id)]);
+        if ((m.ca || []).length) P.cast.set(m.id, { a: m.ca.map(String), d: (m.dr || []).map(String) });
+        else if (c) P.cast.set(m.id, { a: (c.c || []).slice(0, 8).map(x => String(x[0])), d: (c.w || []).filter(x => /Director/.test(x[1] || '')).map(x => String(x[0])) }); if (d && d.r) { P.rate.set(m.id, d.r); mrRate.set(m.id, Math.round(d.r * 10) / 10); } }));
     const wt = m => Math.min(3, m.w || 1);      // a film played more often counts a little more
     seen.forEach(m => { const c = P.cast.get(m.id), w = wt(m);
         if (c) { c.a.forEach(a => { P.act[a] = (P.act[a] || 0) + w; }); c.d.forEach(a => { P.dir[a] = (P.dir[a] || 0) + w; }); }
@@ -2635,10 +2636,14 @@ async function xfFavs() {
     // what's kept at all (to tell an empty store from one that doesn't match)
     const K = await DRAWDB.keys('dt'); D.keys = K ? K.size : -1; D.mcAll = K ? [...K].filter(k => k.startsWith('mc:')).length : 0; D.scAll = K ? [...K].filter(k => k.startsWith('sc:')).length : 0;
     D.seenF = DB.movies.filter(m => m.w).length; D.seenS = DB.shows.filter(S => S.seasons.some(q => q.eps.some(e => e.w))).length; D.dberr = DRAWDB.err || '';
-    await Promise.all(DB.movies.filter(m => m.w).map(async m => { const c = await DRAWDB.get('dt', 'mc:' + m.id); if (c && (c.c || []).length) { D.films++; c.c.slice(0, 8).forEach(x => add(x[0], 1)); } }));
-    await Promise.all(DB.shows.map(async S => { const n = S.seasons.reduce((t, q) => t + q.eps.filter(e => e.w).length, 0); if (!n) return;
-        const c = await DRAWDB.get('dt', 'sc:' + S.id); if (c && (c.c || []).length) { D.shows++; c.c.forEach(x => add(x[0], n)); } }));
-    const top = Object.entries(pts).filter(([id, n]) => n >= 2 && names[id]).sort((a, b) => b[1] - a[1]).slice(0, 15);
+    if (DB.movies.some(m => m.w && !m.ca) || DB.shows.some(S => !S.ca)) await castCopy();      // anything not copied onto the library yet
+    DB.movies.filter(m => m.w && (m.ca || []).length).forEach(m => { D.films++; m.ca.forEach(id => add(id, 1)); });
+    DB.shows.forEach(S => { const n = S.seasons.reduce((t, q) => t + q.eps.filter(e => e.w).length, 0); if (!n || !(S.ca || []).length) return; D.shows++; S.ca.forEach(id => add(id, n)); });
+    // the top 15 (2+ points), each with a name: the library's, the saved list's, or TMDB's (kept)
+    const top = [];
+    for (const [id, n] of Object.entries(pts).filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1])) { if (top.length >= 15) break;
+        let nm = pName(id) || names[id]; if (!nm && TM.ok() && /^\d+$/.test(id)) { try { nm = (await tkGet('pn:' + id, 180, async () => (await TM.get('/person/' + id)).name || '')) || ''; } catch (e) {} }
+        if (nm) { names[id] = nm; (DB.settings.pnm || (DB.settings.pnm = {}))[id] = nm; top.push([id, n]); } }
     return { names, pts, top, D };
 }
 async function xfRefresh(force) {
@@ -2646,8 +2651,8 @@ async function xfRefresh(force) {
     try { const { names, pts, top, D } = await xfFavs(), fav = new Map(top), nm = id => names[id], who = ids => [...new Set(ids.map(String))].filter(id => fav.has(id)).sort((a, b) => fav.get(b) - fav.get(a));
         // in your films: your Christmas films with a favourite in the cast
         const lib = [], xm = DB.movies.filter(m => holOf(m, 'xmas')); D.xmas = xm.length; D.xmasCast = 0; D.favs = top.length; D.tm = TM.ok();
-        await Promise.all(xm.map(async m => { let ids = null; const c = await DRAWDB.get('dt', 'mc:' + m.id); if (c && (c.c || []).length) ids = c.c.slice(0, 12).map(x => x[0]);
-            else if (TM.ok() && m.tmdb) { try { ids = (await tkGet('cr:' + m.tmdb, 60, async () => ((await TM.get('/movie/' + m.tmdb + '/credits')).cast || []).slice(0, 12).map(x => x.id))); } catch (e) {} }      // no cast kept for it yet: TMDB's
+        await Promise.all(xm.map(async m => { let ids = (m.ca || []).length ? m.ca : null; const c = ids ? null : await DRAWDB.get('dt', 'mc:' + m.id); if (!ids && c && (c.c || []).length) ids = c.c.slice(0, 12).map(x => x[0]);
+            else if (TM.ok() && m.tmdb) { try { ids = (await tkGet('cr:' + m.tmdb, 60, async () => ((await TM.get('/movie/' + m.tmdb + '/credits')).cast || []).slice(0, 12).map(x => x.id))); if (ids && ids.length) { m.ca = ids.slice(0, 8); save(); } } catch (e) {} }      // no cast kept for it yet: TMDB's
             if (!ids) return; D.xmasCast++; const a = who(ids); if (a.length) lib.push({ id: m.id, a: a.map(nm), s: a.reduce((t, id) => t + fav.get(id), 0) }); }));
         lib.sort((x, y) => y.s - x.s);
         // not in your films: TMDB's Christmas-tagged films with each favourite (numbers are TMDB ids), together, best-loved first
@@ -4363,7 +4368,7 @@ function artStat() {
 let artStatT = 0;
 const artStatLive = () => { if (artStatT) return; artStatT = setTimeout(() => { artStatT = 0; const el = $('artStat'); if (el) el.innerHTML = artStat(); }, 300); };
 // the app's version: bumped with sw.js's CACHE every update, so the two always match
-const APP_V = 214;
+const APP_V = 215;
 function dataPage() {
     return `<div class="dv" style="--dv:#000">Version</div><div class="vcard" id="vcard"><div class="vrow"><span>This app</span><b>v${APP_V}</b></div><div class="vrow"><span>Saved for offline</span><b id="v-off">…</b></div><div class="vrow"><span>Newest online</span><b id="v-new">…</b></div><div class="vst" id="v-st"></div></div>
         <div class="dv" style="--dv:#000">Collection</div><div class="note">Every season, episode and film as a simple node, all in one window, no scrolling.</div>
@@ -4431,7 +4436,22 @@ const r1 = x => x ? +(+x).toFixed(1) : 0;
 const bfKeep = async (k, v) => { if (k === 'p') { const old = await DRAWDB.get('dt', 'p'); if (old && typeof old === 'object') v = Object.assign({}, old, v); if (PEOPLE) Object.assign(PEOPLE, v); }
     else if (/^(mc|sc):/.test(k) && !(v.c || []).length && !(v.w || []).length) { const old = await DRAWDB.get('dt', k); if (old && ((old.c || []).length || (old.w || []).length)) return null; }
     return v; };
-const bfPut = (k, v) => bfKeep(k, v).then(v2 => v2 === null ? true : DRAWDB.put('dt', [[k, v2]])).then(ok => { if (!ok && !BF.err) { BF.err = 'Stopped: this phone wouldn\'t save (' + DRAWDB.err + (/Quota/.test(DRAWDB.err) ? ': it\'s out of room' : '') + '). What was fetched since the last save is lost.'; if (BF.ph === 'run') BF.ph = 'pause'; bfDraw(); } return ok; });
+// who's in it, kept on the film (top 8 billed m.ca, directors m.dr) and the series (main cast S.ca) themselves, as their genres are:
+// so the playlists that go by actors work from the library alone, whatever happens to the saved details
+function castOn(k, v) { if (!v || typeof v !== 'object') return; const id = k.slice(3), c = (v.c || []).map(x => x[0]), dr = (v.w || []).filter(x => /Director/.test(x[1] || '')).map(x => x[0]);
+    if (k.startsWith('mc:')) { const m = MV(id); if (m && c.length && (m.ca || []).join() !== c.slice(0, 8).join()) { m.ca = c.slice(0, 8); m.dr = dr.slice(0, 3); save(); } }
+    else if (k.startsWith('sc:')) { const S = DB.shows.find(x => x.id === id); if (S && c.length && (S.ca || []).join() !== c.slice(0, 12).join()) { S.ca = c.slice(0, 12); save(); } } }
+// names, kept in the library for the people who appear on it more than once (the ones a favourite could be)
+function namesOn(P) { if (!P) return; const n = {}; DB.movies.forEach(m => (m.ca || []).concat(m.dr || []).forEach(id => { n[id] = (n[id] || 0) + 1; })); DB.shows.forEach(S => (S.ca || []).forEach(id => { n[id] = (n[id] || 0) + 2; }));
+    const keep = DB.settings.pnm || (DB.settings.pnm = {}); let ch = 0; Object.keys(n).forEach(id => { if (n[id] >= 2 && P[id] && keep[id] !== P[id]) { keep[id] = P[id]; ch = 1; } }); if (ch) save(); }
+const pName = id => (DB.settings.pnm || {})[id] || (PEOPLE || {})[id] || '';
+// once: films and series whose cast is saved but not yet on them get it copied over (and names kept)
+async function castCopy() { await DRAWLOAD.catch(() => {}); const K = await DRAWDB.keys('dt'); if (!K) return; let n = 0;
+    for (const m of DB.movies) if (!m.ca && K.has('mc:' + m.id)) { castOn('mc:' + m.id, await DRAWDB.get('dt', 'mc:' + m.id)); n++; }
+    for (const S of DB.shows) if (!S.ca && K.has('sc:' + S.id)) { castOn('sc:' + S.id, await DRAWDB.get('dt', 'sc:' + S.id)); n++; }
+    namesOn(await ppl()); }
+setTimeout(() => castCopy(), 6000);
+const bfPut = (k, v) => { castOn(k, v); if (k === 'p') setTimeout(() => namesOn(PEOPLE), 0); return bfKeep(k, v).then(v2 => v2 === null ? true : DRAWDB.put('dt', [[k, v2]])).then(ok => { if (!ok && !BF.err) { BF.err = 'Stopped: this phone wouldn\'t save (' + DRAWDB.err + (/Quota/.test(DRAWDB.err) ? ': it\'s out of room' : '') + '). What was fetched since the last save is lost.'; if (BF.ph === 'run') BF.ph = 'pause'; bfDraw(); } return ok; }); };
 // a film from TMDB, with its credits in the same request
 async function bfFilmTM(m) { let r; try { r = await TM.get('/movie/' + m.tmdb + '?append_to_response=credits,keywords'); } catch (e) { if (!/ 404$/.test(e.message)) throw e; r = {}; }
     if (r.keywords) m.kw = holKw(r.keywords.keywords); if ('backdrop_path' in r) m.bd = r.backdrop_path || ''; if (r.original_language) m.lang = r.original_language; if (r.belongs_to_collection) m.coll = r.belongs_to_collection.id;
@@ -5177,7 +5197,7 @@ function loadBackup(f) {
             if (!confirm('Replace your ' + DB.shows.length + ' series with the ' + j.shows.length + ' in this backup?')) return;
             DB.shows = j.shows; DB.shows.forEach((S, k) => { if (!S.color) S.color = COLORS[k % COLORS.length]; }); if (Array.isArray(j.movies)) { DB.movies = j.movies; DB.mgroups = j.mgroups || []; }
             // its settings, keeping this phone's Trakt sign-in (a backup never holds one)
-            if (j.details && typeof j.details === 'object') { PEOPLE = null; DRAWDB.put('dt', Object.entries(j.details)); }
+            if (j.details && typeof j.details === 'object') { PEOPLE = null; DRAWDB.put('dt', Object.entries(j.details)).then(() => { DB.movies.forEach(m => { delete m.ca; }); DB.shows.forEach(S => { delete S.ca; }); castCopy(); }); }      // and who's in what goes back onto the library
             if (j.settings && typeof j.settings === 'object') { const { token, user } = DB.settings; DB.settings = Object.assign({}, j.settings); delete DB.settings.token; delete DB.settings.user; if (token) { DB.settings.token = token; DB.settings.user = user; } } save(); toast('Loaded ' + j.shows.length + ' series'); closeWin(); go({ name: 'main', tab: 'main' }); }
         catch (e) { toast('That file is not a Series Map backup'); } }; r.readAsText(f);
 }
