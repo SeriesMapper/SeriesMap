@@ -2097,9 +2097,9 @@ function renderMain() {
         body = !DB.shows.length ? '<div class="empty">NOTHING HERE YET — TAP ADD NEW</div>' : !list.length ? '<div class="empty">NO SERIES MATCH</div>'
             : L.view === 'clusters' ? `<div class="fieldbox" id="fieldslot"></div>`
             : (() => { const k = L.view === 'simple' ? -1 : doneCut(list), parts = k > 0 ? [list.slice(0, k), list.slice(k)] : [list];      // recent: the finished ones under a Completed heading
-                const art = S => { const f = fanartOf(S); return f ? `<img src="${esc(f)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''; }, w = S => total(S) && seen(S) === total(S) ? ' w' : '';
-                const one = l => L.view === 'posters' ? `<div class="mpos tpos" style="--pc:${L.pcols || 3}">${l.map(S => `<div class="ps${w(S)}" data-open="${S.id}"><span class="ph">${esc(S.name)}</span>${poster(S, 1)}</div>`).join('')}</div>`
-                    : L.view === 'banners' ? `<div class="mban tban" style="--bc:${L.bcols || 1}">${l.map(S => `<div class="bn${w(S)}" data-open="${S.id}">${art(S)}<span class="bt">${esc(S.name)}</span></div>`).join('')}</div>`
+                const art = S => tvBack(S), w = S => total(S) && seen(S) === total(S) ? ' w' : '', ask = S => S.tp === undefined && TM.ok() ? ` data-ts="${S.id}"` : '';
+                const one = l => L.view === 'posters' ? `<div class="mpos tpos" style="--pc:${L.pcols || 3}">${l.map(S => `<div class="ps${w(S)}" data-open="${S.id}"${ask(S)}><span class="ph">${esc(S.name)}</span>${tvPoster(S)}</div>`).join('')}</div>`
+                    : L.view === 'banners' ? `<div class="mban tban" style="--bc:${L.bcols || 1}">${l.map(S => `<div class="bn${w(S)}" data-open="${S.id}"${ask(S)}>${art(S)}<span class="bt">${esc(S.name)}</span></div>`).join('')}</div>`
                     : L.view === 'simple' ? simpleCards(l) : L.view === 'rings' ? `<div class="ringgrid">${l.map(tile).join('')}</div>` : `<div class="${L.view === 'compact' ? 'compact' : ''}">${l.map(card).join('')}</div>`;
                 return parts.map((l, i) => (i ? '<div class="dv donedv">Completed</div>' : '') + one(l)).join(''); })();
     } else if (tab === 'soon') body = upcomingPage();
@@ -2127,7 +2127,7 @@ function renderMain() {
     const qi = $('sort-q'); if (qi) { qi.oninput = () => { clearTimeout(qTimer); qTimer = setTimeout(() => { if (!(film ? msearching : searching)) return; if (film) mq = qi.value; else q = qi.value; const p = qi.selectionStart; renderMain(); const n = $('sort-q'); n.focus(); n.setSelectionRange(p, p); }, 200); };
         qi.onkeydown = e => { if (e.key === 'Enter') qi.blur(); }; }
     if (tab === 'settings') wireSettings(); if (tab === 'data') wireData(); if (tab === 'stats') tsFit();
-    if (film || tab === 'list') { const ms = $('mpslot'); if (ms) mountMPage(ms); mFill(); bnWatch(); }
+    if (film || tab === 'list') { const ms = $('mpslot'); if (ms) mountMPage(ms); mFill(); bnWatch(); } else tvArtWatch();
     const slot = $('fieldslot'); if (slot) mountField(slot, libList(), pageW() - 8);
     if (big && geo && geo.tile) tileAgain(`[data-open="${big}"]`);
     drawZoom(big && DB.shows.find(x => x.id === big)); drawNextBox(false);
@@ -3007,17 +3007,18 @@ const lsecNow = () => DB.settings.lsec || 'mpl';
 const msecNow = () => screen.tab === 'list' ? (lsecNow() === 'fr' ? 'fr' : lsecNow() === 'tpl' ? 'tpl' : 'lists') : 'all';
 function moviesPage() { return '<div id="mpslot"></div>'; }
 // ----- Movies' other views: banners, posters, simple cards, decade shelves (a tap opens the film's window) -----
-const mPoster = m => m.trakt ? `<img src="https://media.trakt.tv/movies/${m.trakt}/thumb/poster.webp" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : '';
+const mPoster = m => m.pp ? `<img src="https://image.tmdb.org/t/p/w342${m.pp}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : m.trakt ? `<img src="https://media.trakt.tv/movies/${m.trakt}/thumb/poster.webp" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : '';
+const mNeedsArt = m => m.tmdb && TM.ok() && (m.pp === undefined || m.bd === undefined);      // its TMDB poster and backdrop not asked for yet
 // a film's banner: its TMDB backdrop (found once and kept with the film), else Trakt's fanart
 const mBanSrc = m => m.bd ? 'https://image.tmdb.org/t/p/w780' + m.bd : m.bd === '' || !m.tmdb || !TM.ok() ? (m.trakt ? `https://media.trakt.tv/movies/${m.trakt}/thumb/fanart.webp` : '') : null;
 const mTag = m => (m.w ? ' w' : '') + (mOwn(m) ? ' o' : '') + (mOut(m) ? '' : ' u');
 function mViewHTML(films, v) {
     if (v === 'banners') return `<div class="mban" style="--bc:${MLIB().bcols || 1}">${films.map(m => { const src = mBanSrc(m);
-        return `<div class="bn${mTag(m)}" data-mo="s:${m.id}" ${src === null ? `data-bd="${m.id}"` : ''}>${src ? `<img src="${src}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}<span class="bt">${esc(m.t)}</span></div>`; }).join('')}</div>`;
-    if (v === 'posters') return `<div class="mpos" style="--pc:${MLIB().pcols || 3}">${films.map(m => `<div class="ps${mTag(m)}" data-mo="s:${m.id}"><span class="ph">${esc(m.t)}</span>${mPoster(m)}</div>`).join('')}</div>`;
+        return `<div class="bn${mTag(m)}" data-mo="s:${m.id}" ${src === null || mNeedsArt(m) ? `data-bd="${m.id}"` : ''}>${src ? `<img src="${src}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}<span class="bt">${esc(m.t)}</span></div>`; }).join('')}</div>`;
+    if (v === 'posters') return `<div class="mpos" style="--pc:${MLIB().pcols || 3}">${films.map(m => `<div class="ps${mTag(m)}" data-mo="s:${m.id}" ${mNeedsArt(m) ? `data-bd="${m.id}"` : ''}><span class="ph">${esc(m.t)}</span>${mPoster(m)}</div>`).join('')}</div>`;
     if (v === 'decades') { const by = new Map(); films.forEach(m => { const k = m.y ? Math.floor(m.y / 10) * 10 + 's' : 'No year'; (by.get(k) || by.set(k, []).get(k)).push(m); });
         const keys = [...by.keys()].sort((a, b) => a === 'No year' ? 1 : b === 'No year' ? -1 : MLIB().sort === 'year' && MLIB().desc ? b.localeCompare(a) : a.localeCompare(b));
-        return `<div class="mdec">${keys.map(k => `<div class="dv">${k} · ${by.get(k).length}</div><div class="shelf">${by.get(k).map(m => `<div class="ps${mTag(m)}" data-mo="s:${m.id}"><span class="ph">${esc(m.t)}</span>${mPoster(m)}</div>`).join('')}</div>`).join('')}</div>`; }
+        return `<div class="mdec">${keys.map(k => `<div class="dv">${k} · ${by.get(k).length}</div><div class="shelf">${by.get(k).map(m => `<div class="ps${mTag(m)}" data-mo="s:${m.id}" ${mNeedsArt(m) ? `data-bd="${m.id}"` : ''}><span class="ph">${esc(m.t)}</span>${mPoster(m)}</div>`).join('')}</div>`).join('')}</div>`; }
     // simple: as Television's simple cards
     return `<div class="simple mcards">${films.map(m => { const G = DB.mgroups.find(g => g.films.includes(m.id) && g.kind === 'fr') || DB.mgroups.find(g => g.films.includes(m.id)), col = G ? G.color : 'color-5';
         const when = m.w ? (m.wa ? 'Last played ' + airDay(m.wa) : 'Played · date unknown') : mOut(m) ? 'Not played yet' : m.rel ? 'Out ' + airDay(m.rel) : 'Release date TBA';
@@ -3028,10 +3029,11 @@ function mViewHTML(films, v) {
 // banners still to find: the TMDB backdrop of each one coming into sight, a few at a time, kept with the film
 let bnIO = null; const bnQ = []; let bnBusy = 0;
 function bnWatch() { if (!('IntersectionObserver' in self)) return; if (!bnIO) bnIO = new IntersectionObserver(es => es.forEach(e => { if (!e.isIntersecting) return; bnIO.unobserve(e.target); bnQ.push(e.target.dataset.bd); bnRun(); }), { rootMargin: '400px 0px' });
-    document.querySelectorAll('.mban .bn[data-bd]').forEach(el => bnIO.observe(el)); }
-async function bnRun() { while (bnBusy < 3 && bnQ.length) { const id = bnQ.shift(), m = MV(id); if (!m || m.bd !== undefined || !m.tmdb) continue; bnBusy++;
-    TM.get('/movie/' + m.tmdb).then(r => { m.bd = (r && r.backdrop_path) || ''; }).catch(() => { m.bd = ''; }).finally(() => { bnBusy--; save();
-        const src = mBanSrc(m); document.querySelectorAll(`.bn[data-bd="${CSS.escape(id)}"]`).forEach(el => { el.removeAttribute('data-bd'); if (src) el.insertAdjacentHTML('afterbegin', `<img src="${src}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">`); }); bnRun(); }); } }
+    document.querySelectorAll('.mban .bn[data-bd], .mpos .ps[data-bd], .mdec .ps[data-bd]').forEach(el => bnIO.observe(el)); }
+async function bnRun() { while (bnBusy < 3 && bnQ.length) { const id = bnQ.shift(), m = MV(id); if (!m || !mNeedsArt(m)) continue; bnBusy++;
+    TM.get('/movie/' + m.tmdb).then(r => { m.bd = (r && r.backdrop_path) || ''; m.pp = (r && r.poster_path) || ''; }).catch(() => { if (m.bd === undefined) m.bd = ''; if (m.pp === undefined) m.pp = ''; }).finally(() => { bnBusy--; save();
+        const src = mBanSrc(m); document.querySelectorAll(`.bn[data-bd="${CSS.escape(id)}"]`).forEach(el => { el.removeAttribute('data-bd'); const o = el.querySelector(':scope > img'); if (o) o.remove(); if (src) el.insertAdjacentHTML('afterbegin', `<img src="${src}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">`); });
+        document.querySelectorAll(`.ps[data-bd="${CSS.escape(id)}"]`).forEach(el => { el.removeAttribute('data-bd'); if (!m.pp) return; const o = el.querySelector(':scope > img'); if (o) o.remove(); el.insertAdjacentHTML('beforeend', mPoster(m)); }); bnRun(); }); } }
 const MPAGE = new Map();      // each of All · Franchises · Films · Playlists, built once and kept until the films change
 function mountMPage(slot) {
     const sec = msecNow(), vw = document.documentElement.clientWidth || innerWidth || 0;
@@ -3450,6 +3452,18 @@ function pvAgain(b) { setTimeout(() => { const card = (b.ctx === 'm' ? win : $('
 // ===== sharp art once opened: the grid's small thumbnail is kept for the grid and the grow; a big copy from TMDB fades in over it =====
 // Films: TMDB's 780-wide poster (its path asked once, kept), or the 1280-wide backdrop for a banner. Series: found on TMDB by name
 // and first year (once, kept), then the same. Nothing changes until the big one has loaded, so nothing flashes.
+const tvTmdb = async S => { const y = S.year || +((yearsOf(S).match(/\d{4}/) || [])[0]) || '';
+    return tkGet('ti2:' + S.id, 365, async () => { const j = await TM.get('/search/tv?query=' + encodeURIComponent(S.name) + (y ? '&first_air_date_year=' + y : ''));
+        let x = (j.results || [])[0]; if (!x && y) x = ((await TM.get('/search/tv?query=' + encodeURIComponent(S.name))).results || [])[0];
+        return x ? { id: x.id, p: x.poster_path || '', b: x.backdrop_path || '' } : { id: 0, p: '', b: '' }; }); };
+const tvPoster = S => S.tp ? `<img src="https://image.tmdb.org/t/p/w342${S.tp}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : poster(S, 1);
+const tvBack = S => { const f = S.tb ? 'https://image.tmdb.org/t/p/w780' + S.tb : fanartOf(S); return f ? `<img src="${esc(f)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''; };
+let tvIO = null; const tvQ = []; let tvBusy = 0;
+function tvArtWatch() { if (!('IntersectionObserver' in self) || !TM.ok()) return; if (!tvIO) tvIO = new IntersectionObserver(es => es.forEach(e => { if (!e.isIntersecting) return; tvIO.unobserve(e.target); tvQ.push(e.target.dataset.ts); tvArtRun(); }), { rootMargin: '400px 0px' });
+    document.querySelectorAll('.tpos .ps[data-ts], .tban .bn[data-ts]').forEach(el => tvIO.observe(el)); }
+function tvArtRun() { while (tvBusy < 3 && tvQ.length) { const id = tvQ.shift(), S = DB.shows.find(x => x.id === id); if (!S || S.tp !== undefined) continue; tvBusy++;
+    tvTmdb(S).then(r => { S.tp = (r && r.p) || ''; S.tb = (r && r.b) || ''; }).catch(() => {}).finally(() => { tvBusy--; if (S.tp !== undefined) save();
+        document.querySelectorAll(`[data-ts="${CSS.escape(id)}"]`).forEach(el => { el.removeAttribute('data-ts'); const img = el.classList.contains('bn') ? (S.tb ? tvBack(S) : '') : (S.tp ? tvPoster(S) : ''); if (!img) return; const o = el.querySelector(':scope > img'); if (o) o.remove(); el.insertAdjacentHTML(el.classList.contains('bn') ? 'afterbegin' : 'beforeend', img); }); tvArtRun(); }); } }
 const HI_P = p => 'https://image.tmdb.org/t/p/w780' + p, HI_B = p => 'https://image.tmdb.org/t/p/w1280' + p;
 function hiPut(box, src) { if (!box || !src || box.querySelector(':scope > img.hi')) return; const im = new Image(); im.className = 'hi'; im.alt = ''; im.referrerPolicy = 'no-referrer';
     im.onload = () => { if (!box.isConnected) return; box.appendChild(im); requestAnimationFrame(() => requestAnimationFrame(() => im.classList.add('in'))); }; im.src = src; }
@@ -3457,12 +3471,10 @@ async function hiFilm(m, banner) { if (!TM.ok()) return null;
     if (banner) { if (m.bd) return HI_B(m.bd); }
     const id = await mTmdb(m).catch(() => null); if (!id) return null;
     const r = await tkGet('mi2:' + id, 365, async () => { const x = await TM.get('/movie/' + id); return { p: x.poster_path || '', b: x.backdrop_path || '' }; }).catch(() => null);
-    if (r && r.b && m.bd === undefined) { m.bd = r.b; save(); }
+    if (r && (m.bd === undefined || m.pp === undefined)) { if (m.bd === undefined) m.bd = r.b; if (m.pp === undefined) m.pp = r.p; save(); }
     return r ? (banner ? (r.b ? HI_B(r.b) : null) : (r.p ? HI_P(r.p) : null)) : null; }
-async function hiShow(S, banner) { if (!TM.ok()) return null; const y = S.year || +((yearsOf(S).match(/\d{4}/) || [])[0]) || '';
-    const r = await tkGet('ti2:' + S.id, 365, async () => { const j = await TM.get('/search/tv?query=' + encodeURIComponent(S.name) + (y ? '&first_air_date_year=' + y : ''));
-        let x = (j.results || [])[0]; if (!x && y) x = ((await TM.get('/search/tv?query=' + encodeURIComponent(S.name))).results || [])[0];
-        return x ? { id: x.id, p: x.poster_path || '', b: x.backdrop_path || '' } : { id: 0, p: '', b: '' }; }).catch(() => null);
+async function hiShow(S, banner) { if (!TM.ok()) return null;
+    const r = S.tp !== undefined ? { p: S.tp, b: S.tb } : await tvTmdb(S).catch(() => null); if (r && S.tp === undefined) { S.tp = r.p; S.tb = r.b; save(); }
     return r ? (banner ? (r.b ? HI_B(r.b) : null) : (r.p ? HI_P(r.p) : null)) : null; }
 
 // ===== Posters and Banners open the way coins do (Movies and Television) =====
@@ -4698,7 +4710,7 @@ function artStat() {
 let artStatT = 0;
 const artStatLive = () => { if (artStatT) return; artStatT = setTimeout(() => { artStatT = 0; const el = $('artStat'); if (el) el.innerHTML = artStat(); }, 300); };
 // the app's version: bumped with sw.js's CACHE every update, so the two always match
-const APP_V = 225;
+const APP_V = 226;
 function dataPage() {
     return `<div class="dv" style="--dv:#000">Version</div><div class="vcard" id="vcard"><div class="vrow"><span>This app</span><b>v${APP_V}</b></div><div class="vrow"><span>Saved for offline</span><b id="v-off">…</b></div><div class="vrow"><span>Newest online</span><b id="v-new">…</b></div><div class="vst" id="v-st"></div></div>
         <div class="dv" style="--dv:#000">Collection</div><div class="note">Every season, episode and film as a simple node, all in one window, no scrolling.</div>
