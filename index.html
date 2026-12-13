@@ -2392,7 +2392,7 @@ function autoWL() { if (!DB.movies || !DB.mgroups) return; mUnplayFuture();
     if (!DB.mgroups.some(g => g.auto === 'roulette')) DB.mgroups.push({ id: uid(), kind: 'tlist', name: 'Episode Roulette', color: 'color-11', films: [], auto: 'roulette' });
     // Christmas Favourites: Christmas films with your favourite actors (see xfRefresh)
     if (!DB.mgroups.some(g => g.auto === 'xfav')) DB.mgroups.push({ id: uid(), kind: 'list', name: 'Christmas Favourites', color: 'color-1', films: [], auto: 'xfav' });
-    xfSync(); if (holIn('xmas') && (!DB.settings.xfav || DB.settings.xfav.wk !== xfWeek() || DB.settings.xfav.v !== 3)) setTimeout(() => xfRefresh(true), 4000);
+    xfSync(); if (holIn('xmas') && (!DB.settings.xfav || DB.settings.xfav.wk !== xfWeek() || DB.settings.xfav.v !== 4)) setTimeout(() => xfRefresh(true), 4000);
     // Movie Roulette: five films a day (see mrToday)
     if (!DB.mgroups.some(g => g.auto === 'mroul')) DB.mgroups.push({ id: uid(), kind: 'list', name: 'Movie Roulette', color: 'color-11', films: [], auto: 'mroul' });
     mrSync(); { const K = DB.settings.mroul; if (!K || K.v !== 5 || K.day !== dayKey() || ((K.recs || []).length < MR_OUT && (!K.recTried || Date.now() - K.recTried > 30 * 6e4))) setTimeout(() => mrToday(), 1500); }
@@ -2637,7 +2637,8 @@ async function xfFavs() {
     const K = await DRAWDB.keys('dt'); D.keys = K ? K.size : -1; D.mcAll = K ? [...K].filter(k => k.startsWith('mc:')).length : 0; D.scAll = K ? [...K].filter(k => k.startsWith('sc:')).length : 0;
     D.seenF = DB.movies.filter(m => m.w).length; D.seenS = DB.shows.filter(S => S.seasons.some(q => q.eps.some(e => e.w))).length; D.dberr = DRAWDB.err || '';
     if (DB.movies.some(m => m.w && !m.ca) || DB.shows.some(S => !S.ca)) await castCopy();      // anything not copied onto the library yet
-    DB.movies.filter(m => m.w && (m.ca || []).length).forEach(m => { D.films++; m.ca.forEach(id => add(id, 1)); });
+    // Christmas films don't count towards anyone: an actor who's in a lot of them (a Hallmark regular) mustn't climb the ranks for it
+    DB.movies.filter(m => m.w && (m.ca || []).length && !holOf(m, 'xmas')).forEach(m => { D.films++; m.ca.forEach(id => add(id, 1)); });
     DB.shows.forEach(S => { const n = S.seasons.reduce((t, q) => t + q.eps.filter(e => e.w).length, 0); if (!n || !(S.ca || []).length) return; D.shows++; S.ca.forEach(id => add(id, n)); });
     // the top 15 (2+ points), each with a name: the library's, the saved list's, or TMDB's (kept)
     const top = [];
@@ -2647,7 +2648,7 @@ async function xfFavs() {
     return { names, pts, top, D };
 }
 async function xfRefresh(force) {
-    if (xfBusy || (!force && DB.settings.xfav && DB.settings.xfav.wk === xfWeek() && DB.settings.xfav.v === 3)) return; xfBusy = true;
+    if (xfBusy || (!force && DB.settings.xfav && DB.settings.xfav.wk === xfWeek() && DB.settings.xfav.v === 4)) return; xfBusy = true;
     try { const { names, pts, top, D } = await xfFavs(), fav = new Map(top), nm = id => names[id], who = ids => [...new Set(ids.map(String))].filter(id => fav.has(id)).sort((a, b) => fav.get(b) - fav.get(a));
         // in your films: your Christmas films with a favourite in the cast
         const lib = [], xm = DB.movies.filter(m => holOf(m, 'xmas')); D.xmas = xm.length; D.xmasCast = 0; D.favs = top.length; D.tm = TM.ok();
@@ -2667,7 +2668,7 @@ async function xfRefresh(force) {
                 out = [...by.values()].map(({ x, a }) => { const ids = who(a); return { tmdb: x.ids.tmdb, t: x.title, y: x.year, p: x.poster, r: x.rating ? Math.round(x.rating * 10) / 10 : null, g: (x.genres || [])[0] || '', a: ids.map(nm), s: ids.reduce((t, id) => t + fav.get(id), 0) }; })
                     .sort((x, y) => y.s - x.s || (y.r || 0) - (x.r || 0)); } else D.err = 'TMDB has no "christmas" tag answer'; } catch (e) { D.err = 'TMDB: ' + e.message; }      // a TMDB failure leaves your own films' part in place
         // nothing found: not kept for the week (tried again next time it's opened), with what it found to go on
-        DB.settings.xfav = { v: 3, wk: lib.length || out.length ? xfWeek() : 0, lib, out, at: Date.now(), D }; xfSync(); save(); render(); if (win.classList.contains('on') && mo && mo.key && DB.mgroups.some(g => 'g:' + g.id === mo.key && g.auto === 'xfav')) drawMo(true);
+        DB.settings.xfav = { v: 4, wk: lib.length || out.length ? xfWeek() : 0, lib, out, at: Date.now(), D }; xfSync(); save(); render(); if (win.classList.contains('on') && mo && mo.key && DB.mgroups.some(g => 'g:' + g.id === mo.key && g.auto === 'xfav')) drawMo(true);
     } catch (e) { DB.settings.xfav = { wk: 0, lib: [], out: [], at: Date.now(), D: { err: e.message || String(e) } }; save(); render(); } finally { xfBusy = false; } }
 function xfSync() { const G = DB.mgroups.find(g => g.auto === 'xfav'), X = DB.settings.xfav; if (!G || !X) return; const ids = X.lib.map(x => x.id).filter(id => MV(id)); if (G.films.join() !== ids.join()) G.films = ids; }
 async function xfAdd(i) { const X = DB.settings.xfav, x = X && X.out[i]; if (!x) return;
@@ -4370,7 +4371,7 @@ function artStat() {
 let artStatT = 0;
 const artStatLive = () => { if (artStatT) return; artStatT = setTimeout(() => { artStatT = 0; const el = $('artStat'); if (el) el.innerHTML = artStat(); }, 300); };
 // the app's version: bumped with sw.js's CACHE every update, so the two always match
-const APP_V = 217;
+const APP_V = 218;
 function dataPage() {
     return `<div class="dv" style="--dv:#000">Version</div><div class="vcard" id="vcard"><div class="vrow"><span>This app</span><b>v${APP_V}</b></div><div class="vrow"><span>Saved for offline</span><b id="v-off">…</b></div><div class="vrow"><span>Newest online</span><b id="v-new">…</b></div><div class="vst" id="v-st"></div></div>
         <div class="dv" style="--dv:#000">Collection</div><div class="note">Every season, episode and film as a simple node, all in one window, no scrolling.</div>
