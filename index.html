@@ -299,6 +299,10 @@
     .mdec .shelf { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 calc(-1 * var(--margin, 4px)); padding: 0 var(--margin, 4px) 2px; scroll-snap-type: x proximity; }
     .mdec .shelf::-webkit-scrollbar { display: none; } .mdec .shelf .ps { flex: none; width: 104px; scroll-snap-align: start; }
     .mcards .oc .cks { background: var(--panel); } .mcards .oc .cks .rnd.on { background: var(--gold); }
+    .vcard { background: var(--bg-2); border: var(--border-width) solid #000; border-radius: 18px; padding: 10px 14px; margin: 0 0 6px; }
+    .vcard .vrow { display: flex; justify-content: space-between; align-items: baseline; font: 800 12px Arial, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: rgba(255,255,255,.6); padding: 3px 0; }
+    .vcard .vrow b { font: 800 17px Arial, sans-serif; color: #fff; letter-spacing: .02em; }
+    .vcard .vst { text-align: center; font: 700 13px var(--sans); color: rgba(255,255,255,.75); margin-top: 6px; } .vcard .vst:empty { display: none; } .vcard .vst { display: flex; align-items: center; justify-content: center; gap: 10px; } .vcard .vst:empty { display: none; } .vcard .vst .btn { display: inline-flex; align-items: center; height: 34px; min-height: 0; padding: 0 16px; flex: none; }
     .rlcards .oc.mr .mrw, .rlcards .oc.mr .mrt, .rlcards .oc.mr .k { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.2; text-wrap: balance; }      /* Roulette's lines wrap (two at most), never cut short */
     .rlcards .oc.mr .mradd { width: 30px; height: 30px; font: 800 20px/1 Arial, sans-serif; background: var(--done); color: #fff; }
     .rlcards { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; } .rlcards .oc { margin: 0; }
@@ -4197,8 +4201,11 @@ function artStat() {
 }
 let artStatT = 0;
 const artStatLive = () => { if (artStatT) return; artStatT = setTimeout(() => { artStatT = 0; const el = $('artStat'); if (el) el.innerHTML = artStat(); }, 300); };
+// the app's version: bumped with sw.js's CACHE every update, so the two always match
+const APP_V = 206;
 function dataPage() {
-    return `<div class="dv" style="--dv:#000">Collection</div><div class="note">Every season, episode and film as a simple node, all in one window, no scrolling.</div>
+    return `<div class="dv" style="--dv:#000">Version</div><div class="vcard" id="vcard"><div class="vrow"><span>This app</span><b>v${APP_V}</b></div><div class="vrow"><span>Saved for offline</span><b id="v-off">…</b></div><div class="vrow"><span>Newest online</span><b id="v-new">…</b></div><div class="vst" id="v-st"></div></div>
+        <div class="dv" style="--dv:#000">Collection</div><div class="note">Every season, episode and film as a simple node, all in one window, no scrolling.</div>
         <div class="brow"><div class="btn" data-x="wall">View all seasons</div><div class="btn" data-x="ewall">View all episodes</div><div class="btn" data-x="fwall">View all films</div></div>
         <div class="dv" style="--dv:#000">Views</div><div class="note">How your watching has flowed over time, and what's become of every series you've added.</div>
         <div class="brow"><div class="btn" data-x="stream">Watching stream</div><div class="btn" data-x="flow">What happens to shows</div></div>
@@ -4348,7 +4355,22 @@ function tdDraw() { if (!tdEl) return; const days = tdAll(), fmt = k => new Date
                 return `<div class="fm w"><div class="n" style="width:58px;font-size:13px">${code}</div><div class="t">${esc(S.name)}<small style="display:block;opacity:.6">${esc(e.t || 'Episode ' + (e.n || ee + 1))}</small></div>${(() => { const lk = tdLock.has(S.id + ':' + k + ':' + ee); return `<div class="ib" data-td="lock:${S.id}:${k}:${ee}" style="background:${lk ? 'var(--gold)' : '#fff'};color:${lk ? '#fff' : '#9a9a9a'}">${TD_LOCK}</div><div class="ib" ${lk ? '' : `data-td="one:${S.id}:${k}:${ee}"`} style="cursor:${lk ? 'default' : 'pointer'};width:auto;padding:0 10px;${lk ? 'opacity:.35' : ''}">Unknown</div>`; })()}</div>`; }).join(''); }
     tdEl.innerHTML = `<div class="sh-head"><div class="bk" data-td="back">Back</div><h2>${tdDay ? fmt(tdDay) : 'Top watch days'}</h2></div><div class="body">${body}</div>`; }
 // ===== end TEMP-DAYS =====
+// the Version card: this page, the copy saved for offline use, and the newest one on the site
+async function vCheck() {
+    const num = s => { const m = String(s || '').match(/seriesmap-v(\d+)/); return m ? +m[1] : 0; }, set = (id, v) => { const e = $(id); if (e) e.textContent = v; };
+    let off = 0, nw = 0;
+    try { off = Math.max(0, ...(await caches.keys()).map(num)); } catch (e) {}
+    set('v-off', off ? 'v' + off : 'none');
+    try { const r = await fetch('sw.js?' + Date.now(), { cache: 'no-store' }); if (r.ok) nw = num(await r.text()); } catch (e) {}
+    set('v-new', nw ? 'v' + nw : 'can\'t check (offline?)');
+    const st = $('v-st'); if (!st) return;
+    if (nw > APP_V) { st.innerHTML = `<b>v${nw} is out.</b> <span class="btn" id="v-up">Update now</span>`;
+        $('v-up').onclick = async () => { try { const r = await navigator.serviceWorker.getRegistration(); if (r) await r.update(); } catch (e) {} location.reload(); }; }      // the page comes fresh from the site
+    else if (nw && nw === APP_V) st.innerHTML = off && off < APP_V ? 'Up to date · the offline copy catches up next time you open the app' : 'Up to date';
+    else st.textContent = '';
+}
 function wireData() {
+    vCheck();
     const on = (x, f) => { const b = app.querySelector(`[data-x=${x}]`); if (b) b.onclick = f; };
     // the settings go in too (Discover's tally and passes, the TMDB key, what's been brought in from Trakt, tabs and views), all but the Trakt sign-in, which stays on the phone
     on('tmpdays', tmpDays);      // TEMP-DAYS
