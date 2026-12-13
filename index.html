@@ -1934,7 +1934,8 @@ async function tvCast(S) { let r = await DRAWDB.get('dt', 'sc:' + S.id).catch(()
     if (!r && S.trakt && T.ok()) { try { r = Object.assign(await bfPeople('/shows/' + S.trakt), { at: Date.now() }); bfPut('sc:' + S.id, r); } catch (e) {} }
     const P = await ppl(), list = ((r && r.c) || []).slice(0, 20).map(([id, c]) => ({ id, n: P[id] || '?', c: c || '', p: null })).concat(((r && r.w) || []).filter(([, j]) => /Creator|Director|Showrunner|Executive Producer/.test(j || '')).slice(0, 4).map(([id, j]) => ({ id, n: P[id] || '?', c: (j || '').split(',')[0], p: null, j: 1 })));
     TVCAST.set(S.id, list);
-    if (TM.ok()) await Promise.all(list.filter(x => typeof x.id === 'number').map(async x => { try { x.p = await tkGet('pi:' + x.id, 180, async () => (await TM.get('/person/' + x.id)).profile_path || ''); } catch (e) {} }));
+    const PH = await phs(); list.forEach(x => { if (PH[x.id] !== undefined) x.p = PH[x.id]; });
+    if (TM.ok()) { await Promise.all(list.filter(x => typeof x.id === 'number' && PH[x.id] === undefined).map(async x => { try { x.p = (await TM.get('/person/' + x.id)).profile_path || ''; } catch (e) {} })); phAdd(list); }
     return list; }
 function tvCastRow(S, top, fresh) { const el = $('tcast'); if (!el) return;
     if (!S) { el.className = ''; el.innerHTML = ''; el.dataset.id = ''; return; }
@@ -3249,8 +3250,8 @@ function castLine(m) { const h = (castKey(m) && TKC.get(castKey(m))) || CASTK.ge
 const CASTK = new Map(), PKEPT = new Map();
 const crewJob = j => CREW_JOBS.filter(J => (j || '').split(/,\s*/).includes(J));
 async function castKept(m) { const [r, P] = await Promise.all([DRAWDB.get('dt', 'mc:' + m.id), ppl()]); if (!r) return null; const crew = [];
-    r.w.forEach(([id, j]) => { const js = crewJob(j); if (!js.length) return; const o = crew.find(c => c.id === id); if (o) o.c += ', ' + js.join(', '); else crew.push({ id, n: P[id] || '?', c: js.join(', '), p: null, o: CREW_JOBS.indexOf(js[0]) }); });
-    const v = { cast: r.c.slice(0, 40).map(([id, c]) => ({ id, n: P[id] || '?', c, p: null })), crew: crew.sort((a, b) => a.o - b.o).slice(0, 12) }; CASTK.set(m.id, { at: Date.now(), v }); return v; }
+    r.w.forEach(([id, j]) => { const js = crewJob(j); if (!js.length) return; const o = crew.find(c => c.id === id); if (o) o.c += ', ' + js.join(', '); else crew.push({ id, n: P[id] || '?', c: js.join(', '), p: (PHOTOS && PHOTOS[id]) || null, o: CREW_JOBS.indexOf(js[0]) }); });
+    const PH = await phs(), v = { cast: r.c.slice(0, 40).map(([id, c]) => ({ id, n: P[id] || '?', c, p: PH[id] || null })), crew: crew.sort((a, b) => a.o - b.o).slice(0, 12) }; CASTK.set(m.id, { at: Date.now(), v }); return v; }
 async function personKept(pid) { const all = await DRAWDB.all('dt'), out = [];
     DB.movies.forEach(mm => { const r = all.get('mc:' + mm.id); if (!r) return; const c = r.c.filter(x => x[0] === pid).map(x => x[1]).filter(Boolean), j = r.w.filter(x => x[0] === pid).flatMap(x => crewJob(x[1]));
         if (r.c.some(x => x[0] === pid) || j.length) out.push({ id: mm.tmdb || null, mid: mm.id, t: mm.t, y: mm.y, c: [...c, ...j].join(', '), p: null, job: r.c.some(x => x[0] === pid) ? 0 : 1 }); });
@@ -3259,6 +3260,7 @@ async function castLoad(m) { const kept = async e => { if (await castKept(m)) re
     if (!TM.ok()) return kept(new Error('Add a TMDB key in Settings to see the cast'));
     const id = await mTmdb(m).catch(() => null); if (!id) return kept(new Error('TMDB doesn\'t know this film'));
     return tkGet('cc:' + id, 30, async () => { const r = await TM.get('/movie/' + id + '/credits');
+        phAdd((r.cast || []).concat(r.crew || []).map(x => ({ id: x.id, p: x.profile_path || '' })));
         ppl().then(P => { (r.cast || []).concat(r.crew || []).forEach(x => { P[x.id] = x.name; }); pplKeep(); bfPut('mc:' + m.id, { c: (r.cast || []).map(x => [x.id, x.character || '']), w: (r.crew || []).map(x => [x.id, x.job || '']), at: Date.now() }); });
         const crew = []; (r.crew || []).filter(x => CREW_JOBS.includes(x.job)).sort((a, b) => CREW_JOBS.indexOf(a.job) - CREW_JOBS.indexOf(b.job)).forEach(x => { const o = crew.find(c => c.id === x.id); if (o) o.c += ', ' + x.job; else crew.push({ id: x.id, n: x.name, c: x.job, p: x.profile_path || null }); });
         return { cast: (r.cast || []).sort((a, b) => a.order - b.order).slice(0, 40).map(x => ({ id: x.id, n: x.name, c: x.character || '', p: x.profile_path || null })), crew: crew.slice(0, 12) }; }).catch(kept); }
@@ -4710,7 +4712,7 @@ function artStat() {
 let artStatT = 0;
 const artStatLive = () => { if (artStatT) return; artStatT = setTimeout(() => { artStatT = 0; const el = $('artStat'); if (el) el.innerHTML = artStat(); }, 300); };
 // the app's version: bumped with sw.js's CACHE every update, so the two always match
-const APP_V = 227;
+const APP_V = 228;
 function dataPage() {
     return `<div class="dv" style="--dv:#000">Version</div><div class="vcard" id="vcard"><div class="vrow"><span>This app</span><b>v${APP_V}</b></div><div class="vrow"><span>Saved for offline</span><b id="v-off">…</b></div><div class="vrow"><span>Newest online</span><b id="v-new">…</b></div><div class="vst" id="v-st"></div></div>
         <div class="dv" style="--dv:#000">Collection</div><div class="note">Every season, episode and film as a simple node, all in one window, no scrolling.</div>
@@ -4746,36 +4748,47 @@ function dataPage() {
 // and for films TMDB can't do. Only what's missing is fetched, so it stops and picks up again; people are written every 15s.
 const BF = { ph: 'idle' };
 let PEOPLE = null; const ppl = async () => { if (PEOPLE) return PEOPLE; const v = await DRAWDB.get('dt', 'p'); if (v === undefined && DRAWDB.err) return {}; return PEOPLE = v || {}; };      // a failed read isn't kept as 'no names'
+let PHOTOS = null; const phs = async () => { if (PHOTOS) return PHOTOS; const v = await DRAWDB.get('dt', 'ph'); if (v === undefined && DRAWDB.err) return {}; return PHOTOS = v || {}; };      // faces, by person
+let phT = 0; const phKeep = () => { if (!phT) phT = setTimeout(() => { phT = 0; if (PHOTOS) bfPut('ph', PHOTOS); }, 3000); };
+const phAdd = list => { phs().then(P => { let n = 0; list.forEach(x => { if (typeof x.id === 'number' && x.p !== undefined && x.p !== null && P[x.id] !== x.p) { P[x.id] = x.p; n++; } }); if (n) phKeep(); }); };
+const bfKept = async K => { const c = p => [...K].filter(k => k.startsWith(p)).length, PH = await phs(); return { s: c('s:'), m: c('m:'), cc: c('mc:') + c('sc:'), p: Object.keys(PEOPLE || (await ppl())).length, f: Object.values(PH).filter(Boolean).length, a: DB.movies.filter(m => m.pp !== undefined).length + DB.shows.filter(S => S.tp !== undefined).length }; };
 const pkey = (tmdb, trakt) => tmdb ? String(tmdb) : 't' + trakt;
 async function bfNeed() { const K = await DRAWDB.keys('dt'); if (!K) return null; const tm = TM.ok(), byTm = m => tm && m.tmdb, can = m => byTm(m) || m.trakt;
     const shows = DB.shows.filter(S => S.trakt);
     const tv = shows.filter(S => !K.has('s:' + S.id)), mv = DB.movies.filter(m => can(m) && !K.has('m:' + m.id)), mc = DB.movies.filter(m => can(m) && !K.has('mc:' + m.id)), sc = shows.filter(S => !K.has('sc:' + S.id));
     const tmL = [...new Set([...mv, ...mc].filter(byTm))], trL = [...tv.map(S => ['tv', S]), ...sc.map(S => ['sc', S]), ...mv.filter(m => !byTm(m)).map(m => ['mv', m]), ...mc.filter(m => !byTm(m)).map(m => ['mc', m])];
-    return { tmL, trL, t: { tv: tv.length, mv: mv.length, cc: mc.length + sc.length }, eps: tv.reduce((a, S) => a + S.seasons.reduce((b, s) => b + s.eps.length, 0), 0), mvNeed: new Set(mv), mcNeed: new Set(mc) }; }
+    // art: each film's TMDB poster and backdrop (one request, the same as its details), each series' found on TMDB by name
+    const art = tm ? DB.movies.filter(m => m.tmdb && (m.pp === undefined || m.bd === undefined)) : [], artS = tm ? DB.shows.filter(S => S.tp === undefined) : [];
+    art.forEach(m => { if (!tmL.includes(m)) tmL.push(m); });
+    // faces: everyone in the cast rows (a film's or series' first 20, and its directors and creators) TMDB knows but whose face isn't kept
+    const PH = await phs(), all = await DRAWDB.all('dt').catch(() => new Map()), want = new Set();
+    if (tm) all.forEach((v, k) => { if (!/^(mc|sc):/.test(k) || !v) return; (v.c || []).slice(0, 20).forEach(x => want.add(x[0])); (v.w || []).filter(x => /Director|Creator/.test(x[1] || '')).forEach(x => want.add(x[0])); });
+    const ph = [...want].filter(id => typeof id === 'number' && PH[id] === undefined);
+    return { tmL, trL, artS, phL: ph, t: { tv: tv.length, mv: mv.length, cc: mc.length + sc.length, art: art.length + artS.length, ph: ph.length }, eps: tv.reduce((a, S) => a + S.seasons.reduce((b, s) => b + s.eps.length, 0), 0), mvNeed: new Set(mv), mcNeed: new Set(mc), artNeed: new Set(art) }; }
 const bfMin = n => n < 1 ? 'under a minute' : n < 90 ? 'about ' + Math.ceil(n) + ' min' : 'about ' + (n / 60).toFixed(1).replace(/\.0$/, '') + ' hours';
 function bfHtml() { const B = BF, err = B.err ? `<div class="note" style="color:#ff8a80">${esc(B.err)}</div>` : '',
-        kept = B.kept ? `<div class="note">Kept on this phone now: ${B.kept.s.toLocaleString()} series, ${B.kept.m.toLocaleString()} films, ${B.kept.cc.toLocaleString()} cast lists, ${B.kept.p.toLocaleString()} people.</div>` : '';
+        kept = B.kept ? `<div class="note">Kept on this phone now: ${B.kept.s.toLocaleString()} series, ${B.kept.m.toLocaleString()} films, ${B.kept.cc.toLocaleString()} cast lists, ${B.kept.p.toLocaleString()} people (${(B.kept.f || 0).toLocaleString()} faces), and the TMDB art of ${(B.kept.a || 0).toLocaleString()} films and series.</div>` : '';
     return err + (B.ph === 'idle' ? '' : kept) + bfBody(); }
 function bfBody() { const B = BF;
     if (B.ph === 'idle') return `<div class="note">Descriptions, ratings, and cast and crew are fetched as you open each film or episode, so a backup only has those. Fill in the rest first to have them all.</div><div class="btn" data-x="bfcount">Find what's missing</div>`;
     if (B.ph === 'counting') return `<div class="note">Counting…</div>`;
-    const all = B.t.tv + B.t.mv + B.t.cc, doneN = B.d.tv + B.d.mv + B.d.cc, left = B.tmL.length + B.trL.length;
-    if (!all) return `<div class="note">Everything's filled in: every description, rating, and cast and crew list goes into your backups.</div><div class="btn" data-x="bfcount">Check again</div>`;
+    const all = B.t.tv + B.t.mv + B.t.cc + (B.t.art || 0) + (B.t.ph || 0), doneN = B.d.tv + B.d.mv + B.d.cc + (B.d.art || 0) + (B.d.ph || 0), left = B.tmL.length + B.trL.length + (B.artS || []).length + (B.phL || []).length;
+    if (!all) return `<div class="note">Everything's filled in: every description, rating, cast and crew list, poster, backdrop and face goes into your backups.</div><div class="btn" data-x="bfcount">Check again</div>`;
     const rate = B.ph === 'run' && B.n - B.n0 > 5 ? (Date.now() - B.t0) / (B.n - B.n0) / 6e4 : null, eta = rate ? left * rate : (B.tmL.length * .13 + B.trL.length * .35) / 60;
     const bar = (lab, k, sub) => B.t[k] ? `<div class="bfline"><span>${lab}</span><span>${B.d[k].toLocaleString()} / ${B.t[k].toLocaleString()}${sub ? ' · ' + sub : ''}</span></div><div class="bfbar"><i style="width:${(100 * B.d[k] / B.t[k]).toFixed(1)}%"></i></div>` : '';
-    const bars = bar('TV shows', 'tv', B.eps.toLocaleString() + ' episodes') + bar('Movies', 'mv') + bar('Cast & crew', 'cc');
-    if (B.ph === 'count') return `<div class="note">To fill in: ${B.t.tv.toLocaleString()} series (${B.eps.toLocaleString()} episodes), ${B.t.mv.toLocaleString()} films, and the cast and crew of ${B.t.cc.toLocaleString()}. ${(B.tmL.length + B.trL.length).toLocaleString()} requests, ${bfMin(eta)}${T.ok() ? '' : ' (series need a Trakt Client ID in Settings)'}. Keep the app open while it runs; stopped, it picks up where it was.</div>${bars}<div class="btn olive" data-x="bfgo">Start</div>`;
+    const bars = bar('TV shows', 'tv', B.eps.toLocaleString() + ' episodes') + bar('Movies', 'mv') + bar('Cast & crew', 'cc') + bar('Posters & backdrops', 'art') + bar('Faces', 'ph');
+    if (B.ph === 'count') return `<div class="note">To fill in: ${B.t.tv.toLocaleString()} series (${B.eps.toLocaleString()} episodes), ${B.t.mv.toLocaleString()} films, the cast and crew of ${B.t.cc.toLocaleString()}, the TMDB posters and backdrops of ${(B.t.art || 0).toLocaleString()}, and ${(B.t.ph || 0).toLocaleString()} faces. ${left.toLocaleString()} requests, ${bfMin(eta)}${T.ok() ? '' : ' (series need a Trakt Client ID in Settings)'}. Keep the app open while it runs; stopped, it picks up where it was.</div>${bars}<div class="btn olive" data-x="bfgo">Start</div>`;
     if (B.ph === 'done') return bars + `<div class="note">Done${B.fail ? ': ' + B.fail + ' could not be fetched (Check again to retry them)' : ''}. Save a backup now to keep it all.</div><div class="btn" data-x="bfcount">Check again</div>`;
     return bars + `<div class="bfline"><span>${doneN.toLocaleString()} of ${all.toLocaleString()}</span><span>${B.ph === 'run' ? bfMin(eta) + ' left' : 'Paused'}</span></div><div class="btn" data-x="${B.ph === 'run' ? 'bfstop' : 'bfgo'}">${B.ph === 'run' ? 'Pause' : 'Carry on'}</div>`; }
 let bfRaf = 0; const bfDraw = () => { if (bfRaf) return; bfRaf = requestAnimationFrame(() => { bfRaf = 0; const el = $('bkfill'); if (el) el.innerHTML = bfHtml(); }); };
 async function bfCount() { if (BF.ph === 'run') return; BF.ph = 'counting'; bfDraw(); const n = await bfNeed();
     if (!n) { BF.ph = 'idle'; BF.err = 'Couldn\'t read what\'s kept on this phone (' + (DRAWDB.err || 'database not open') + '). Nothing was counted; close other copies of the app and try again.'; return bfDraw(); }
-    BF.err = ''; const K = await DRAWDB.keys('dt'), P = await ppl(), c = p => [...K].filter(k => k.startsWith(p)).length;
-    BF.kept = { s: c('s:'), m: c('m:'), cc: c('mc:') + c('sc:'), p: Object.keys(P).length };
-    Object.assign(BF, n, { ph: 'count', d: { tv: 0, mv: 0, cc: 0 }, fail: 0, n: 0 }); bfDraw(); }
+    BF.err = ''; const K = await DRAWDB.keys('dt'); BF.kept = await bfKept(K);
+    Object.assign(BF, n, { ph: 'count', d: { tv: 0, mv: 0, cc: 0, art: 0, ph: 0 }, fail: 0, n: 0 }); bfDraw(); }
 const r1 = x => x ? +(+x).toFixed(1) : 0;
 // what's kept is never swapped for less: the names list is merged with what's saved, and an empty cast list doesn't replace a full one
-const bfKeep = async (k, v) => { if (k === 'p') { const old = await DRAWDB.get('dt', 'p'); if (old && typeof old === 'object') v = Object.assign({}, old, v); if (PEOPLE) Object.assign(PEOPLE, v); }
+const bfKeep = async (k, v) => { if (k === 'ph') { const old = await DRAWDB.get('dt', 'ph'); if (old && typeof old === 'object') v = Object.assign({}, old, v); if (PHOTOS) Object.assign(PHOTOS, v); }
+    else if (k === 'p') { const old = await DRAWDB.get('dt', 'p'); if (old && typeof old === 'object') v = Object.assign({}, old, v); if (PEOPLE) Object.assign(PEOPLE, v); }
     else if (/^(mc|sc):/.test(k) && !(v.c || []).length && !(v.w || []).length) { const old = await DRAWDB.get('dt', k); if (old && ((old.c || []).length || (old.w || []).length)) return null; }
     return v; };
 // who's in it, kept on the film (top 8 billed m.ca, directors m.dr) and the series (main cast S.ca) themselves, as their genres are:
@@ -4796,9 +4809,9 @@ setTimeout(() => castCopy(), 6000);
 const bfPut = (k, v) => { castOn(k, v); if (k === 'p') setTimeout(() => namesOn(PEOPLE), 0); return bfKeep(k, v).then(v2 => v2 === null ? true : DRAWDB.put('dt', [[k, v2]])).then(ok => { if (!ok && !BF.err) { BF.err = 'Stopped: this phone wouldn\'t save (' + DRAWDB.err + (/Quota/.test(DRAWDB.err) ? ': it\'s out of room' : '') + '). What was fetched since the last save is lost.'; if (BF.ph === 'run') BF.ph = 'pause'; bfDraw(); } return ok; }); };
 // a film from TMDB, with its credits in the same request
 async function bfFilmTM(m) { let r; try { r = await TM.get('/movie/' + m.tmdb + '?append_to_response=credits,keywords'); } catch (e) { if (!/ 404$/.test(e.message)) throw e; r = {}; }
-    if (r.keywords) m.kw = holKw(r.keywords.keywords); if ('backdrop_path' in r) m.bd = r.backdrop_path || ''; if (r.original_language) m.lang = r.original_language; if (r.belongs_to_collection) m.coll = r.belongs_to_collection.id;
+    if (r.keywords) m.kw = holKw(r.keywords.keywords); if ('backdrop_path' in r) m.bd = r.backdrop_path || ''; if ('poster_path' in r) m.pp = r.poster_path || ''; if (BF.artNeed && BF.artNeed.has(m)) { BF.artNeed.delete(m); BF.d.art++; } if (r.original_language) m.lang = r.original_language; if (r.belongs_to_collection) m.coll = r.belongs_to_collection.id;
     const P = await ppl(), c = (r.credits && r.credits.cast) || [], w = (r.credits && r.credits.crew) || [];
-    c.concat(w).forEach(x => { P[x.id] = x.name; });
+    c.concat(w).forEach(x => { P[x.id] = x.name; }); const PH = await phs(); c.concat(w).forEach(x => { if (x.id) PH[x.id] = x.profile_path || ''; });
     if (BF.mvNeed.has(m)) { bfPut('m:' + m.id, { d: (r.overview || '').trim(), r: r1(r.vote_average), at: Date.now() }); BF.d.mv++; }
     if (BF.mcNeed.has(m)) { bfPut('mc:' + m.id, { c: c.map(x => [x.id, x.character || '']), w: w.map(x => [x.id, x.job || '']), at: Date.now() }); BF.d.cc++; }
     if (!m.rt && r.runtime) m.rt = r.runtime; if (!m.g && r.genres) m.g = r.genres.map(g => g.name); }
@@ -4844,13 +4857,16 @@ function dtCheckFilm(m) { if (!(TM.ok() && m.tmdb) && !(m.trakt && T.ok())) retu
     bfPut('m:' + m.id, { d, r: rat, at: Date.now() }); bfPut('mc:' + m.id, Object.assign(cc, { at: Date.now() })); CASTK.delete(m.id);
     if (d && m.d !== d) { m.d = d; save(); filmDescShow(m); } }); }
 async function bfGo() { if (BF.ph === 'run' || !BF.t) return; BF.ph = 'run'; BF.t0 = Date.now(); BF.n0 = BF.n; bfDraw();
-    const keep = setInterval(() => { if (PEOPLE) bfPut('p', PEOPLE); save(); }, 15000);
+    const keep = setInterval(() => { if (PEOPLE) bfPut('p', PEOPLE); if (PHOTOS) bfPut('ph', PHOTOS); save(); }, 15000);
     const lane = async (L, fn) => { while (L.length && BF.ph === 'run') { const x = L[0];
             try { await fn(x); } catch (e) { const o = x[1] || x; if ((o.bft = (o.bft || 0) + 1) < 3) { await new Promise(r => setTimeout(r, 3000)); continue; } BF.fail++; }
             const o = x[1] || x; delete o.bft; L.shift(); BF.n++; bfDraw(); } };
     await Promise.all([lane(BF.tmL, bfFilmTM), lane(BF.trL, bfTrakt)]);
-    clearInterval(keep); if (PEOPLE) await bfPut('p', PEOPLE); save(); if (BF.ph === 'run') BF.ph = 'done'; if (holIn('xmas')) xfRefresh(true);      // Christmas Favourites: again, with all the cast just saved
-    const K = await DRAWDB.keys('dt'); if (K) { const c = p => [...K].filter(k => k.startsWith(p)).length; BF.kept = { s: c('s:'), m: c('m:'), cc: c('mc:') + c('sc:'), p: Object.keys(PEOPLE || {}).length }; } bfDraw(); }
+    // then TMDB again: each series' poster and backdrop, then the faces
+    await lane(BF.artS || [], async S => { const r = await tvTmdb(S); S.tp = (r && r.p) || ''; S.tb = (r && r.b) || ''; BF.d.art++; });
+    const PH = await phs(); await lane(BF.phL || [], async id => { let p = ''; try { p = (await TM.get('/person/' + id)).profile_path || ''; } catch (e) { if (!/ 404$/.test(e.message)) throw e; } PH[id] = p; BF.d.ph++; });
+    clearInterval(keep); if (PEOPLE) await bfPut('p', PEOPLE); if (PHOTOS) await bfPut('ph', PHOTOS); save(); if (BF.ph === 'run') BF.ph = 'done'; if (holIn('xmas')) xfRefresh(true);      // Christmas Favourites: again, with all the cast just saved
+    const K = await DRAWDB.keys('dt'); if (K) BF.kept = await bfKept(K); bfDraw(); }
 // ===== TEMP-DAYS (temporary): the 10 days with the most episodes marked watched; a day opens to its episodes, each (or all) can be
 // set to an unknown date. Everything of it is marked TEMP-DAYS: to remove, delete this block and the lines tagged TEMP-DAYS. =====
 let tdEl = null, tdDay = null, tdSure = 0; const tdLock = new Set();      // locked: left as they are by Set all (kept while the app's open)
@@ -5539,7 +5555,10 @@ function loadBackup(f) {
             if (!confirm('Replace your ' + DB.shows.length + ' series with the ' + j.shows.length + ' in this backup?')) return;
             DB.shows = j.shows; DB.shows.forEach((S, k) => { if (!S.color) S.color = COLORS[k % COLORS.length]; }); if (Array.isArray(j.movies)) { DB.movies = j.movies; DB.mgroups = j.mgroups || []; }
             // its settings, keeping this phone's Trakt sign-in (a backup never holds one)
-            if (j.details && typeof j.details === 'object') { PEOPLE = null; DRAWDB.put('dt', Object.entries(j.details)).then(() => { DB.movies.forEach(m => { delete m.ca; }); DB.shows.forEach(S => { delete S.ca; }); castCopy(); }); }      // and who's in what goes back onto the library
+            if (j.details && typeof j.details === 'object') { PEOPLE = null; PHOTOS = null; DRAWDB.all('dt').catch(() => new Map()).then(cur => DRAWDB.put('dt', Object.entries(j.details).map(([k, v]) => { const o = cur.get(k);      // what's newer or fuller on the phone stays: names and faces join
+                if (!o || !v || typeof v !== 'object') return [k, v]; if (k === 'p' || k === 'ph') return [k, Object.assign({}, v, o)];
+                if (/^(mc|sc):/.test(k) && !(v.c || []).length && !(v.w || []).length && ((o.c || []).length || (o.w || []).length)) return [k, o];
+                return (o.at || 0) > (v.at || 0) ? [k, o] : [k, v]; }))).then(() => { DB.movies.forEach(m => { delete m.ca; }); DB.shows.forEach(S => { delete S.ca; }); castCopy(); }); }      // and who's in what goes back onto the library
             if (j.settings && typeof j.settings === 'object') { const { token, user } = DB.settings; DB.settings = Object.assign({}, j.settings); delete DB.settings.token; delete DB.settings.user; if (token) { DB.settings.token = token; DB.settings.user = user; } } save(); toast('Loaded ' + j.shows.length + ' series'); closeWin(); go({ name: 'main', tab: 'main' }); }
         catch (e) { toast('That file is not a Series Map backup'); } }; r.readAsText(f);
 }
@@ -5589,7 +5608,7 @@ addEventListener('resize', () => { clearTimeout(rzT); rzT = setTimeout(() => {  
 DB.shows.forEach(warmArt);     // art for every series, loading and decoding before it's needed
 // the kept drawings are read back first (never waiting more than a moment), then the page is shown
 const DRAWLOAD = Promise.all([DRAWDB.all('cl'), DRAWDB.all('mv'), DRAWDB.all('pic'), DRAWDB.all('tk').catch(() => new Map())]).then(([cl, mv, pic, tk]) => { PICS.fill(pic);
-    const old = []; tk.forEach((v, k) => { if (!v || Date.now() - v.at > 180 * 864e5) old.push(k); else if (!TKC.has(k)) Map.prototype.set.call(TKC, k, v); }); if (old.length) DRAWDB.put('tk', [], old);
+    const old = []; tk.forEach((v, k) => { if (!v || Date.now() - v.at > 400 * 864e5) old.push(k); else if (!TKC.has(k)) Map.prototype.set.call(TKC, k, v); }); if (old.length) DRAWDB.put('tk', [], old);
     const ids = new Set(DB.shows.map(S => S.id)); cl.forEach((v, k) => { if (!ids.has(k)) cl.delete(k); }); CLCACHE.fill(cl); MDRAWN.fill(mv); return true; }).catch(() => false);
 let firstDone = false; const first = () => { if (firstDone) return; firstDone = true; render(); };
 Promise.race([DRAWLOAD, new Promise(r => setTimeout(r, 700))]).then(first);
