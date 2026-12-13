@@ -2392,7 +2392,7 @@ function autoWL() { if (!DB.movies || !DB.mgroups) return; mUnplayFuture();
     if (!DB.mgroups.some(g => g.auto === 'roulette')) DB.mgroups.push({ id: uid(), kind: 'tlist', name: 'Episode Roulette', color: 'color-11', films: [], auto: 'roulette' });
     // Christmas Favourites: Christmas films with your favourite actors (see xfRefresh)
     if (!DB.mgroups.some(g => g.auto === 'xfav')) DB.mgroups.push({ id: uid(), kind: 'list', name: 'Christmas Favourites', color: 'color-1', films: [], auto: 'xfav' });
-    xfSync(); if (holIn('xmas') && (!DB.settings.xfav || DB.settings.xfav.wk !== xfWeek())) setTimeout(() => xfRefresh(), 2500);
+    xfSync(); if (holIn('xmas') && (!DB.settings.xfav || DB.settings.xfav.wk !== xfWeek())) setTimeout(() => xfRefresh(true), 4000);
     // Movie Roulette: five films a day (see mrToday)
     if (!DB.mgroups.some(g => g.auto === 'mroul')) DB.mgroups.push({ id: uid(), kind: 'list', name: 'Movie Roulette', color: 'color-11', films: [], auto: 'mroul' });
     mrSync(); { const K = DB.settings.mroul; if (!K || K.v !== 5 || K.day !== dayKey() || ((K.recs || []).length < MR_OUT && (!K.recTried || Date.now() - K.recTried > 30 * 6e4))) setTimeout(() => mrToday(), 1500); }
@@ -2631,20 +2631,21 @@ function mrFitLines() {      // (and the coin a little smaller if the ten don't 
 const xfWeek = () => Math.floor(Date.now() / (7 * 864e5));
 let xfBusy = false;
 async function xfFavs() {
-    const names = (await DRAWDB.get('dt', 'p')) || {}, pts = {}, add = (id, n) => { pts[id] = (pts[id] || 0) + n; };
-    await Promise.all(DB.movies.filter(m => m.w).map(async m => { const c = await DRAWDB.get('dt', 'mc:' + m.id); if (c) (c.c || []).slice(0, 8).forEach(x => add(x[0], 1)); }));
+    await DRAWLOAD.catch(() => {}); const names = await ppl(), pts = {}, add = (id, n) => { const k = String(id); pts[k] = (pts[k] || 0) + n; }, D = { films: 0, shows: 0 };
+    await Promise.all(DB.movies.filter(m => m.w).map(async m => { const c = await DRAWDB.get('dt', 'mc:' + m.id); if (c && (c.c || []).length) { D.films++; c.c.slice(0, 8).forEach(x => add(x[0], 1)); } }));
     await Promise.all(DB.shows.map(async S => { const n = S.seasons.reduce((t, q) => t + q.eps.filter(e => e.w).length, 0); if (!n) return;
-        const c = await DRAWDB.get('dt', 'sc:' + S.id); if (c) (c.c || []).forEach(x => add(x[0], n)); }));
+        const c = await DRAWDB.get('dt', 'sc:' + S.id); if (c && (c.c || []).length) { D.shows++; c.c.forEach(x => add(x[0], n)); } }));
     const top = Object.entries(pts).filter(([id, n]) => n >= 2 && names[id]).sort((a, b) => b[1] - a[1]).slice(0, 15);
-    return { names, pts, top };
+    return { names, pts, top, D };
 }
 async function xfRefresh(force) {
     if (xfBusy || (!force && DB.settings.xfav && DB.settings.xfav.wk === xfWeek())) return; xfBusy = true;
-    try { const { names, pts, top } = await xfFavs(), fav = new Map(top), nm = id => names[id], who = ids => [...new Set(ids.map(String))].filter(id => fav.has(id)).sort((a, b) => fav.get(b) - fav.get(a));
+    try { const { names, pts, top, D } = await xfFavs(), fav = new Map(top), nm = id => names[id], who = ids => [...new Set(ids.map(String))].filter(id => fav.has(id)).sort((a, b) => fav.get(b) - fav.get(a));
         // in your films: your Christmas films with a favourite in the cast
-        const lib = [];
-        await Promise.all(DB.movies.filter(m => holOf(m, 'xmas')).map(async m => { const c = await DRAWDB.get('dt', 'mc:' + m.id); if (!c) return;
-            const a = who((c.c || []).slice(0, 12).map(x => x[0])); if (a.length) lib.push({ id: m.id, a: a.map(nm), s: a.reduce((t, id) => t + fav.get(id), 0) }); }));
+        const lib = [], xm = DB.movies.filter(m => holOf(m, 'xmas')); D.xmas = xm.length; D.xmasCast = 0; D.favs = top.length; D.tm = TM.ok();
+        await Promise.all(xm.map(async m => { let ids = null; const c = await DRAWDB.get('dt', 'mc:' + m.id); if (c && (c.c || []).length) ids = c.c.slice(0, 12).map(x => x[0]);
+            else if (TM.ok() && m.tmdb) { try { ids = (await tkGet('cr:' + m.tmdb, 60, async () => ((await TM.get('/movie/' + m.tmdb + '/credits')).cast || []).slice(0, 12).map(x => x.id))); } catch (e) {} }      // no cast kept for it yet: TMDB's
+            if (!ids) return; D.xmasCast++; const a = who(ids); if (a.length) lib.push({ id: m.id, a: a.map(nm), s: a.reduce((t, id) => t + fav.get(id), 0) }); }));
         lib.sort((x, y) => y.s - x.s);
         // not in your films: TMDB's Christmas-tagged films with each favourite (numbers are TMDB ids), together, best-loved first
         let out = [];
@@ -2655,7 +2656,8 @@ async function xfRefresh(force) {
                     l.forEach(x => { if (have.has('t' + x.ids.tmdb) || have.has(dk(x)) || have.has(dNk(x.title, x.year || '')) || rej[dk(x)]) return; const k = x.ids.tmdb; if (!by.has(k)) by.set(k, { x, a: [] }); by.get(k).a.push(id); }); }
                 out = [...by.values()].map(({ x, a }) => { const ids = who(a); return { tmdb: x.ids.tmdb, t: x.title, y: x.year, p: x.poster, r: x.rating ? Math.round(x.rating * 10) / 10 : null, g: (x.genres || [])[0] || '', a: ids.map(nm), s: ids.reduce((t, id) => t + fav.get(id), 0) }; })
                     .sort((x, y) => y.s - x.s || (y.r || 0) - (x.r || 0)).slice(0, 20); } }
-        DB.settings.xfav = { wk: xfWeek(), lib, out, at: Date.now() }; xfSync(); save(); render();
+        // nothing found: not kept for the week (tried again next time it's opened), with what it found to go on
+        DB.settings.xfav = { wk: lib.length || out.length ? xfWeek() : 0, lib, out, at: Date.now(), D }; xfSync(); save(); render(); if (win.classList.contains('on') && mo && mo.key && DB.mgroups.some(g => 'g:' + g.id === mo.key && g.auto === 'xfav')) drawMo(true);
     } catch (e) {} finally { xfBusy = false; } }
 function xfSync() { const G = DB.mgroups.find(g => g.auto === 'xfav'), X = DB.settings.xfav; if (!G || !X) return; const ids = X.lib.map(x => x.id).filter(id => MV(id)); if (G.films.join() !== ids.join()) G.films = ids; }
 async function xfAdd(i) { const X = DB.settings.xfav, x = X && X.out[i]; if (!x) return;
@@ -3245,7 +3247,10 @@ function drawMo(keepScroll) {
                         ${last && G.auto !== 'tvowned' ? `<span class="cks un"><span class="un-n" data-d="${String(ago).length}">${ago}</span><span class="un-u" style="text-align:center;line-height:1.1">DAY${ago === 1 ? '' : 'S'}<br>AGO</span></span>` : ''}</div>`; }).join('')
                 : `<div class="note">${G.auto === 'stalled' ? 'Nothing stalled: every series you\'ve started has been played in the last 60 days.' : G.auto === 'tvowned' ? 'No owned episodes yet. Mark episodes owned in a series\' watch log.' : 'Nothing in progress: start a series and it can turn up here.'}</div>`}</div>`;
         } else if (G.auto === 'xfav' && !mo.edit) {      // Christmas Favourites: the coin, then your films, then the ones you don't have
-            const X = DB.settings.xfav; if (!X) xfRefresh(true); win.style.removeProperty('--ring');      // its coin at full size (Roulette sizes its own)
+            const X = DB.settings.xfav; if (!X || (!X.lib.length && !X.out.length && Date.now() - X.at > 6e4)) xfRefresh(true); win.style.removeProperty('--ring');
+            const Dg = X && X.D, why0 = !Dg ? '' : !Dg.films && !Dg.shows ? 'No cast lists saved yet for the films and series you\'ve watched: run Fill in details in Data, then open this again.'
+                : !Dg.favs ? `Cast checked for ${Dg.films} watched films and ${Dg.shows} watched series, but no actor turns up in 2 or more yet.`
+                : `${Dg.favs} favourite actors found. ${Dg.xmas ? `${Dg.xmas} Christmas films in your library (${Dg.xmasCast} with a cast list), none with them.` : 'No Christmas films in your library.'} ${Dg.tm ? 'TMDB found none you don\'t have either.' : 'Add a TMDB key in Settings to find ones you don\'t have.'}`;      // its coin at full size (Roulette sizes its own)
             const facts = (y, rt, r, g) => [y, rt ? rt + ' min' : '', r ? '★ ' + r : '', g].filter(Boolean).join('  ·  ');
             const why = a => (a.length > 1 ? 'Actors: ' : 'Actor: ') + a.join(', ');
             const lib = X ? X.lib.filter(x => MV(x.id)) : [], out = X ? X.out : [];
@@ -3253,6 +3258,7 @@ function drawMo(keepScroll) {
             const outCard = (x, i) => `<div class="mrc xf"><span class="ps">${x.p ? `<img src="https://image.tmdb.org/t/p/w154${x.p}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</span><div class="bd"><div class="t">${esc(x.t)}</div><div class="w">${esc(why(x.a))}</div><div class="f">${esc(facts(x.y, 0, x.r, x.g))}</div></div>
                 <div class="x"><button type="button" class="add" data-mx="xfadd:${i}" aria-label="Add to your films">+</button></div></div>`;
             body = `<div class="big">${bigSvg(drawGroup(G, true, 0, true))}</div>` + (!X ? '<div class="note">Finding Christmas films with your favourite actors…</div>'
+                : !lib.length && !out.length ? `<div class="note">${esc(why0 || 'Nothing found yet.')}</div>`
                 : `<div class="dv">In your films</div><div class="mrcards">${lib.length ? lib.map(card).join('') : '<div class="note">None of your Christmas films have your favourite actors yet.</div>'}</div>`
                 + (out.length ? `<div class="dv">Not in your films</div><div class="mrcards">${out.map(outCard).join('')}</div>` : TM.ok() ? '' : '<div class="note">With a TMDB key, Christmas films you don\'t have show here too.</div>'));
             setTimeout(mrFitLines, 0);
@@ -4353,7 +4359,7 @@ function artStat() {
 let artStatT = 0;
 const artStatLive = () => { if (artStatT) return; artStatT = setTimeout(() => { artStatT = 0; const el = $('artStat'); if (el) el.innerHTML = artStat(); }, 300); };
 // the app's version: bumped with sw.js's CACHE every update, so the two always match
-const APP_V = 210;
+const APP_V = 211;
 function dataPage() {
     return `<div class="dv" style="--dv:#000">Version</div><div class="vcard" id="vcard"><div class="vrow"><span>This app</span><b>v${APP_V}</b></div><div class="vrow"><span>Saved for offline</span><b id="v-off">…</b></div><div class="vrow"><span>Newest online</span><b id="v-new">…</b></div><div class="vst" id="v-st"></div></div>
         <div class="dv" style="--dv:#000">Collection</div><div class="note">Every season, episode and film as a simple node, all in one window, no scrolling.</div>
