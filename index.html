@@ -153,7 +153,7 @@
     #zback { position: fixed; z-index: 1; overflow: visible; pointer-events: none; opacity: 0; transition: none; }
     #zback.on { opacity: 1; transition: opacity .3s ease-out; } #zback.on.delay { transition-delay: .74s; }
     #zback.on.out { opacity: 0; transition: opacity .14s ease-in; }
-    #zback .fback { pointer-events: auto; cursor: pointer; }
+    #zback.on:not(.out) .fback { pointer-events: auto; cursor: pointer; }      /* only while it shows: a hidden tab must not catch taps meant for the coins under it */
     #setcard { position: fixed; z-index: 15; height: 60px; opacity: 0; transform: translateY(10px); pointer-events: none; transition: opacity .12s, transform .12s; }
     #setcard.on { opacity: 1; transform: none; pointer-events: auto; } #setcard.on.delay { transition: opacity .25s .6s, transform .3s .6s cubic-bezier(.2,.8,.3,1); }
     .fcard + .setc, .fcard + .setc + .setc, .setc.pl { height: 60px; margin: 0 auto 8px; border-width: 6px; }
