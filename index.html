@@ -171,6 +171,12 @@
     .oc2 { position: relative; display: flex; align-items: stretch; height: 72px; background: var(--bg-2); border: 3px solid #000; border-radius: 12px; overflow: hidden; cursor: pointer; transition: opacity .32s cubic-bezier(.45,0,.55,1); }
     .oc2 .op { position: relative; flex: none; width: 44px; overflow: hidden; border-right: 3px solid #000; } .oc2 .op.dim > * { opacity: .55; }
     .oc2 .op > svg, .oc2 .op > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .oc2 .op .kd, .oc2 .op .ko { position: absolute; z-index: 2; width: 29px; height: 29px; background: #000; pointer-events: none; opacity: 1 !important; }      /* corner tags on the poster */
+    .oc2 .op .kd { left: 0; bottom: 0; clip-path: polygon(0 0, 100% 100%, 0 100%); } .oc2 .op .ko { right: 0; top: 0; clip-path: polygon(0 0, 100% 0, 100% 100%); }
+    .oc2 .op .kd::before, .oc2 .op .ko::before { content: ''; position: absolute; inset: 0; }
+    .oc2 .op .kd::before { clip-path: polygon(0 4.2px, calc(100% - 4.2px) 100%, 0 100%); background: var(--color-7); } .oc2 .op .kd.t::before { background: var(--color-11); }
+    .oc2 .op .ko::before { clip-path: polygon(4.2px 0, 100% 0, 100% calc(100% - 4.2px)); background: var(--gold); }
+    .oc2 .op .kd svg { position: absolute; left: 1.4px; bottom: 1.4px; width: 12px; height: 12px; } .oc2 .op .ko svg { position: absolute; right: 1.8px; top: 1.8px; width: 10.5px; height: 10.5px; }
     .oc2 .ob { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 0 10px; }
     .oc2 .ob b { font-size: 15px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .oc2 .ob i { font-size: 13px; color: rgba(255,255,255,.72); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 15px; }
@@ -3372,28 +3378,36 @@ function pvClose(after) { const P = PV; if (!P || P.closing) return; P.closing =
     setTimeout(() => { P.card.style.visibility = ''; P.art.style.visibility = ''; P.face.w.remove(); P.thumb.w.remove(); sh.remove(); PV = null; if (P.changed && P.ctx === 'm' && mo) drawMo(true); after && after(); }, 1080); }
 function pvGone() { const P = PV; if (!P) return; P.card.style.visibility = ''; P.art.style.visibility = ''; P.face.w.remove(); P.thumb.w.remove(); P.sh.remove(); PV = null; }      // at once, no animation
 async function pvLoad(P) { let all = null;
-    try { if (TM.ok() && typeof P.id === 'number') all = await tkGet('pc2:' + P.id, 14, async () => { const r = await TM.get('/person/' + P.id + '/movie_credits'), out = [];
-            (r.cast || []).forEach(x => out.push({ id: x.id, t: x.title || '', r: x.release_date || '', c: x.character || '', p: x.poster_path || null, pop: x.popularity || 0 }));
-            (r.crew || []).filter(x => CREW_JOBS.includes(x.job)).forEach(x => { const o = out.find(a => a.id === x.id); if (o) { if (!o.c) { o.c = x.job; o.job = 1; } } else out.push({ id: x.id, t: x.title || '', r: x.release_date || '', c: x.job, job: 1, p: x.poster_path || null, pop: x.popularity || 0 }); });
+    try { if (TM.ok() && typeof P.id === 'number') all = await tkGet('pc3:' + P.id, 14, async () => { const r = await TM.get('/person/' + P.id + '/combined_credits'), out = [];
+            const one = x => x.media_type === 'tv' ? { id: x.id, tv: 1, t: x.name || '', r: x.first_air_date || '', p: x.poster_path || null, pop: x.popularity || 0, n: x.episode_count || 0 } : { id: x.id, t: x.title || '', r: x.release_date || '', p: x.poster_path || null, pop: x.popularity || 0 };
+            (r.cast || []).filter(x => x.media_type === 'movie' || (x.media_type === 'tv' && !/^(Self|Himself|Herself|Themselves)\b/i.test(x.character || '') && (x.episode_count || 0) >= 3))
+                .forEach(x => { if (!out.some(a => a.id === x.id && !!a.tv === (x.media_type === 'tv'))) out.push(Object.assign(one(x), { c: x.character || '' })); });
+            (r.crew || []).filter(x => x.media_type === 'movie' ? CREW_JOBS.includes(x.job) : /^(Creator|Director|Executive Producer)$/.test(x.job)).forEach(x => { const o = out.find(a => a.id === x.id && !!a.tv === (x.media_type === 'tv')); if (o) { if (!o.c) { o.c = x.job; o.job = 1; } } else out.push(Object.assign(one(x), { c: x.job, job: 1 })); });
             return out; }); } catch (e) { P.err = e.message; }
     if (!all) all = (await personKept(P.id).catch(() => [])).map(x => ({ id: x.id, mid: x.mid, t: x.t, r: '', y: x.y, c: x.c, job: x.job, p: null }));
     const ser = []; for (const S of DB.shows) if ((S.ca || []).some(c => String(c) === String(P.id))) { const r = await DRAWDB.get('dt', 'sc:' + S.id).catch(() => null), c = r && r.c.find(x => String(x[0]) === String(P.id)); ser.push({ S, c: c ? c[1] : '' }); }
     P.all = all; P.ser = ser; if (PV === P) pvDraw(P); }
+const pvShow = x => { const k = n => (n || '').toLowerCase().replace(/^the\s+/, '').replace(/[^a-z0-9]/g, ''), y = +(x.r || '').slice(0, 4); return DB.shows.find(S => k(S.name) === k(x.t) && (!y || !S.year || Math.abs(S.year - y) <= 1)); };
 const pvMine = x => (x.mid && MV(x.mid)) || DB.movies.find(q => x.id && q.tmdb === x.id) || (x.t ? ldMine({ t: x.t, y: +(x.r || '').slice(0, 4) || x.y || null, tmdb: x.id }) : null);
-const pvRow = (k, poster, dim, title, part, quote, line, tags, st, data) => `<div class="oc2" ${data}><span class="op${dim ? ' dim' : ''}">${poster}</span><div class="ob"><b>${esc(title)}</b><i>${part ? (quote ? '“' + esc(part) + '”' : esc(part)) : ''}</i><span class="ol"><span>${line}</span>${tags}</span></div><span class="or ${st}" data-or="${k}" role="button">${OR_ICO[st]}</span></div>`;
+const PV_KIND = { f: '<svg viewBox="3.6 4.6 41.6 41.6"><circle fill="#fff" cx="14.5" cy="12.5" r="7.5"/><circle fill="#fff" cx="30.5" cy="12.5" r="7.5"/><circle style="fill:var(--color-7)" cx="14.5" cy="12.5" r="2.6"/><circle style="fill:var(--color-7)" cx="30.5" cy="12.5" r="2.6"/><rect fill="#fff" x="4" y="21.5" width="30" height="19" rx="7"/><path fill="#fff" d="M34 28.5l8.4-4.6c.8-.4 1.6.1 1.6 1v13.2c0 .9-.8 1.4-1.6 1L34 34.5z" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/></svg>',
+    t: '<svg viewBox="2 2 44 44"><rect fill="#fff" x="4" y="11" width="40" height="29" rx="7"/><rect style="fill:var(--color-11)" x="10" y="17" width="21" height="17" rx="3.5"/><circle style="fill:var(--color-11)" cx="37" cy="21" r="2.6"/><rect style="fill:var(--color-11)" x="35" y="27" width="4" height="7" rx="1.5"/><path fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" d="M15 4l9 7 9-7"/></svg>' },
+    PV_OWN = { all: '<svg viewBox="4 4 16 16"><circle cx="12" cy="12" r="7.4" fill="#fff"/></svg>', some: '<svg viewBox="4 4 16 16"><circle cx="12" cy="12" r="5.9" fill="none" stroke="#fff" stroke-width="3"/></svg>' };
+const pvRow = (k, poster, dim, title, part, quote, line, tags, st, data, kind, own) => `<div class="oc2" ${data}><span class="op${dim ? ' dim' : ''}">${poster}<span class="kd ${kind}">${PV_KIND[kind]}</span>${own ? `<span class="ko">${PV_OWN[own]}</span>` : ''}</span><div class="ob"><b>${esc(title)}</b><i>${part ? (quote ? '“' + esc(part) + '”' : esc(part)) : ''}</i><span class="ol"><span>${line}</span>${tags}</span></div><span class="or ${st}" data-or="${k}" role="button">${OR_ICO[st]}</span></div>`;
 function pvDraw(P) { if (!P.all) return; const box = P.sh.querySelector('.olist'), rows = [], had = new Set();
     P.all.forEach(x => { const m = pvMine(x);
         if (m) { if (had.has(m.id)) return; had.add(m.id); rows.push({ d: m.rel || (m.y ? m.y + '-07-01' : '0'), html: pvRow('m:' + m.id, `${castPoster(m.t, m.y)}${mPoster(m)}`, 0, m.t, x.c, !x.job, [m.rt ? m.rt + ' min' : '', esc(m.cert || 'Unrated')].filter(Boolean).join(' · '),
-            (m.rel ? `<em class="tg rl">${mOut(m) ? 'Released' : 'Releases'} ${sDate(m.rel)}</em>` : '') + (m.w ? `<em class="tg wt">Watched${m.wa ? ' ' + sDate(m.wa) : ''}</em>` : ''), m.w ? 'w' : 'wl', `data-pvm="${m.id}"`) }); }
-        else if (x.r && x.id) rows.push({ d: x.r, pop: x.pop || 0, out: 1, html: pvRow('x:' + x.id, `${castPoster(x.t, +x.r.slice(0, 4))}${TMI(x.p, 'w154')}`, 1, x.t, x.c, !x.job, '', `<em class="tg rl">${Date.parse(x.r) > Date.now() ? 'Releases' : 'Released'} ${sDate(x.r)}</em>`, 'pl', '') }); });
+            (m.rel ? `<em class="tg rl">${mOut(m) ? 'Released' : 'Releases'} ${sDate(m.rel)}</em>` : '') + (m.w ? `<em class="tg wt">Watched${m.wa ? ' ' + sDate(m.wa) : ''}</em>` : ''), m.w ? 'w' : 'wl', `data-pvm="${m.id}"`, 'f', mOwn(m) ? 'all' : '') }); }
+        else if (x.tv) { const S = pvShow(x); if (S) { if (!P.ser.some(q => q.S === S)) P.ser.push({ S, c: x.c }); } else if (x.r) rows.push({ d: x.r, pop: x.pop || 0, out: 1, html: pvRow('y:' + x.id, `${castPoster(x.t, +x.r.slice(0, 4))}${TMI(x.p, 'w154')}`, 1, x.t, x.c, !x.job, (x.r || '').slice(0, 4) + (x.n ? ' · ' + x.n + ' episode' + (x.n === 1 ? '' : 's') : ''), '', 'pl', '', 't') }); }
+        else if (x.r && x.id) rows.push({ d: x.r, pop: x.pop || 0, out: 1, html: pvRow('x:' + x.id, `${castPoster(x.t, +x.r.slice(0, 4))}${TMI(x.p, 'w154')}`, 1, x.t, x.c, !x.job, '', `<em class="tg rl">${Date.parse(x.r) > Date.now() ? 'Releases' : 'Released'} ${sDate(x.r)}</em>`, 'pl', '', 'f') }); });
     const outs = rows.filter(r => r.out).sort((a, b) => b.pop - a.pop).slice(60); outs.forEach(o => rows.splice(rows.indexOf(o), 1));      // films you don't have: the 60 best known
-    P.ser.forEach(({ S, c }) => { const n = total(S), done = n && seen(S) === n; rows.push({ d: ((yearsOf(S).match(/\d{4}/) || ['0'])[0]) + '-01-01', html: pvRow('s:' + S.id, poster(S, 1), 0, S.name, c, 1, esc(yearsOf(S)), '<em class="tg wt">In your series</em>', done ? 'w' : 'wl', `data-pvs="${S.id}"`) }); });
+    P.ser.forEach(({ S, c }) => { const n = total(S), done = n && seen(S) === n; rows.push({ d: ((yearsOf(S).match(/\d{4}/) || ['0'])[0]) + '-01-01', html: pvRow('s:' + S.id, poster(S, 1), 0, S.name, c, 1, esc(yearsOf(S)), '<em class="tg wt">In your series</em>', done ? 'w' : 'wl', `data-pvs="${S.id}"`, 't', (() => { const a = S.seasons.flatMap(q => q.eps).filter(e => aired(e)), o = a.filter(e => e.o).length; return !o ? '' : o === a.length ? 'all' : 'some'; })()) }); });
     rows.sort((a, b) => String(b.d).localeCompare(String(a.d)));
     box.innerHTML = rows.map(r => r.html).join('') || `<div class="note">${P.err ? esc(P.err) : TM.ok() ? 'No films of theirs found.' : 'Add a TMDB key in Settings to see all their films.'}</div>`; }
 // the dropdown, as Stack Tracker's: under its line and joined to it, one at a time, opening and closing at once; the rest of the list dims
 function pvDD(P, sq) { const box = P.sh.querySelector('.olist'), o = box.querySelector('.row-dd'); if (o) { o.previousElementSibling.classList.remove('open'); o.remove(); } P.sh.classList.remove('dd-on'); P.sure = 0;
     if (!sq || (o && o.dataset.k === sq.dataset.or)) return; const k = sq.dataset.or, line = sq.closest('.oc2');
     if (k[0] === 's') { const id = k.slice(2); return pvSeries(id); }      // a series: no dropdown, it opens
+    if (k[0] === 'y') return toast('Add series from Television \u2192 Add New');
     const m = k[0] === 'm' ? MV(k.slice(2)) : null, cur = !m ? 'na' : m.w ? (m.wa && sDate(m.wa) === sDate(new Date()) ? 'wt' : 'wu') : 'wl', was = m && m.wa ? sDate(m.wa) : '';
     const d = document.createElement('div'); d.className = 'row-dd'; d.dataset.k = k;
     d.innerHTML = `<div class="dd-in"><div class="dd-acts">${[['wu', 'Watched', cur === 'wu' && was ? was : 'Date unknown'], ['wt', 'Watched', 'Today'], ['wl', 'Watchlist', 'Play later'], m ? ['rm', 'Remove', 'From library'] : ['na', 'Not in', 'Your library']]
@@ -4661,7 +4675,7 @@ function artStat() {
 let artStatT = 0;
 const artStatLive = () => { if (artStatT) return; artStatT = setTimeout(() => { artStatT = 0; const el = $('artStat'); if (el) el.innerHTML = artStat(); }, 300); };
 // the app's version: bumped with sw.js's CACHE every update, so the two always match
-const APP_V = 222;
+const APP_V = 223;
 function dataPage() {
     return `<div class="dv" style="--dv:#000">Version</div><div class="vcard" id="vcard"><div class="vrow"><span>This app</span><b>v${APP_V}</b></div><div class="vrow"><span>Saved for offline</span><b id="v-off">…</b></div><div class="vrow"><span>Newest online</span><b id="v-new">…</b></div><div class="vst" id="v-st"></div></div>
         <div class="dv" style="--dv:#000">Collection</div><div class="note">Every season, episode and film as a simple node, all in one window, no scrolling.</div>
