@@ -196,6 +196,8 @@
     #pvw.dd-on .pvlist { overflow: hidden; } #pvw.dd-on .olist > * { opacity: .18; } #pvw.dd-on .olist > .oc2.open, #pvw.dd-on .olist > .row-dd { opacity: 1; }
     #tcast { position: fixed; z-index: 15; left: 0; right: 0; padding: 0 var(--margin); opacity: 0; pointer-events: none; transition: opacity .12s; } #tcast.on { opacity: 1; pointer-events: auto; transition: opacity .25s .6s; }
     body.winon #tcast { content-visibility: hidden; }
+    img.hi { position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .3s; } img.hi.in { opacity: 1; }      /* the sharp copy over the thumbnail */
+    .big.tb .tart::after, .mban .bn::after { z-index: 1; } .big.tb .tart .bt, .mban .bn .bt { z-index: 2; }
     #tgrow { position: fixed; z-index: 14; display: block; padding: 0; transform-origin: 0 0; pointer-events: none; } body.winon #tgrow { content-visibility: hidden; }
     .fzb svg, .mwin .big .fzb svg { width: 56%; height: 56%; fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
     .win.grew .fzb { animation: fzbIn .4s cubic-bezier(.34,1.65,.6,1) .05s both; } @keyframes fzbIn { from { transform: translate(-50%, -50%) scale(0); } to { transform: translate(-50%, -50%) scale(1); } }
@@ -1951,6 +1953,7 @@ function tvTileGrow(id, el) {
     const sq = kind === 'b' ? { left: mid - W / 2, top: gTop, w: W, h: th } : { left: mid - R, top: gTop, w: 2 * R, h: 2 * R };
     geo = { tile: LIB().view, kind, sq, R, box: { left: mid - R, top: gTop + th + GAPB, w: 2 * R, h: BOX }, moved: [] }; big = id; lockScroll(true);
     tileScatter(el); tileFly(el, kind === 'b' ? { left: sq.left, top: gTop, width: W, r: 18 } : { left: mid - R * 2 / 3, top: gTop, width: R * 4 / 3, r: 16 }, () => { if (big === id) setTimeout(zbReveal, 60); });
+    { const S = DB.shows.find(x => x.id === id); if (S) hiShow(S, kind === 'b').then(src => { const w = $('tgrow'); if (src && w && big === id) hiPut(w.firstChild, src); }); }      // the sharp copy
     drawNextBox(true);
 }
 function tvTileShrink(id) {      // its round buttons spring away first, then it goes home
@@ -3443,6 +3446,25 @@ function pvClick(ev) { const P = PV; if (!P || P.closing) return; const el = ev.
 function pvAgain(b) { setTimeout(() => { const card = (b.ctx === 'm' ? win : $('tcast')).querySelector(`.pc[data-pp="${b.id}"]`), art = b.ctx === 'm' ? win.querySelector('.big.tile .tart') : $('tgrow');
     if (card && art) { card.scrollIntoView({ block: 'nearest', inline: 'nearest' }); pvOpen(card, art, b.ctx); } }, 60); }
 
+
+// ===== sharp art once opened: the grid's small thumbnail is kept for the grid and the grow; a big copy from TMDB fades in over it =====
+// Films: TMDB's 780-wide poster (its path asked once, kept), or the 1280-wide backdrop for a banner. Series: found on TMDB by name
+// and first year (once, kept), then the same. Nothing changes until the big one has loaded, so nothing flashes.
+const HI_P = p => 'https://image.tmdb.org/t/p/w780' + p, HI_B = p => 'https://image.tmdb.org/t/p/w1280' + p;
+function hiPut(box, src) { if (!box || !src || box.querySelector(':scope > img.hi')) return; const im = new Image(); im.className = 'hi'; im.alt = ''; im.referrerPolicy = 'no-referrer';
+    im.onload = () => { if (!box.isConnected) return; box.appendChild(im); requestAnimationFrame(() => requestAnimationFrame(() => im.classList.add('in'))); }; im.src = src; }
+async function hiFilm(m, banner) { if (!TM.ok()) return null;
+    if (banner) { if (m.bd) return HI_B(m.bd); }
+    const id = await mTmdb(m).catch(() => null); if (!id) return null;
+    const r = await tkGet('mi2:' + id, 365, async () => { const x = await TM.get('/movie/' + id); return { p: x.poster_path || '', b: x.backdrop_path || '' }; }).catch(() => null);
+    if (r && r.b && m.bd === undefined) { m.bd = r.b; save(); }
+    return r ? (banner ? (r.b ? HI_B(r.b) : null) : (r.p ? HI_P(r.p) : null)) : null; }
+async function hiShow(S, banner) { if (!TM.ok()) return null; const y = S.year || +((yearsOf(S).match(/\d{4}/) || [])[0]) || '';
+    const r = await tkGet('ti2:' + S.id, 365, async () => { const j = await TM.get('/search/tv?query=' + encodeURIComponent(S.name) + (y ? '&first_air_date_year=' + y : ''));
+        let x = (j.results || [])[0]; if (!x && y) x = ((await TM.get('/search/tv?query=' + encodeURIComponent(S.name))).results || [])[0];
+        return x ? { id: x.id, p: x.poster_path || '', b: x.backdrop_path || '' } : { id: 0, p: '', b: '' }; }).catch(() => null);
+    return r ? (banner ? (r.b ? HI_B(r.b) : null) : (r.p ? HI_P(r.p) : null)) : null; }
+
 // ===== Posters and Banners open the way coins do (Movies and Television) =====
 // The others on screen fly out past the corners, the bars go, and the chosen one springs up to the top: a poster as tall
 // as an opened coin, centred in its square; a banner the full width. A copy of it does the flying, fixed on the screen,
@@ -3652,6 +3674,7 @@ function drawMo(keepScroll) {
         win.querySelectorAll('.big .ep').forEach(el => { const m = f[+el.dataset.e]; if (m && mOut(m)) el.dataset.mw = m.id; }); }
     const nb = win.querySelector('.body'); if (nb && sc) nb.scrollTop = sc;
     const fc = win.querySelector('.fcard'); if (fc) { filmHook(fc); fitFk(fc); requestAnimationFrame(() => fitFk(fc)); }
+    { const ta = win.querySelector('.big.tile .tart'), tm = k === 's' && MV(id); if (ta && tm) hiFilm(tm, mo.tile === 'b').then(src => { if (src && win.contains(ta)) hiPut(ta, src); }); }      // the sharp copy
     const tp = win.querySelector('.big.tp'); if (tp) { const B = tp.getBoundingClientRect(), A = tp.querySelector('.tart').getBoundingClientRect(), wl = (A.left - win.getBoundingClientRect().left) / 2, wr = (A.right + win.getBoundingClientRect().right) / 2;      // a poster's round buttons: halfway between the window's edge and the poster
         tp.querySelectorAll('.fzb.tl, .fzb.bl').forEach(b => b.style.left = (wl + win.getBoundingClientRect().left - B.left) + 'px'); tp.querySelectorAll('.fzb.tr, .fzb.br').forEach(b => b.style.left = (wr - B.left) + 'px'); }
 }
@@ -4675,7 +4698,7 @@ function artStat() {
 let artStatT = 0;
 const artStatLive = () => { if (artStatT) return; artStatT = setTimeout(() => { artStatT = 0; const el = $('artStat'); if (el) el.innerHTML = artStat(); }, 300); };
 // the app's version: bumped with sw.js's CACHE every update, so the two always match
-const APP_V = 224;
+const APP_V = 225;
 function dataPage() {
     return `<div class="dv" style="--dv:#000">Version</div><div class="vcard" id="vcard"><div class="vrow"><span>This app</span><b>v${APP_V}</b></div><div class="vrow"><span>Saved for offline</span><b id="v-off">…</b></div><div class="vrow"><span>Newest online</span><b id="v-new">…</b></div><div class="vst" id="v-st"></div></div>
         <div class="dv" style="--dv:#000">Collection</div><div class="note">Every season, episode and film as a simple node, all in one window, no scrolling.</div>
