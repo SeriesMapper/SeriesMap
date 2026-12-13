@@ -2632,6 +2632,9 @@ const xfWeek = () => Math.floor(Date.now() / (7 * 864e5));
 let xfBusy = false;
 async function xfFavs() {
     await DRAWLOAD.catch(() => {}); const names = await ppl(), pts = {}, add = (id, n) => { const k = String(id); pts[k] = (pts[k] || 0) + n; }, D = { films: 0, shows: 0 };
+    // what's kept at all (to tell an empty store from one that doesn't match)
+    const K = await DRAWDB.keys('dt'); D.keys = K ? K.size : -1; D.mcAll = K ? [...K].filter(k => k.startsWith('mc:')).length : 0; D.scAll = K ? [...K].filter(k => k.startsWith('sc:')).length : 0;
+    D.seenF = DB.movies.filter(m => m.w).length; D.seenS = DB.shows.filter(S => S.seasons.some(q => q.eps.some(e => e.w))).length; D.dberr = DRAWDB.err || '';
     await Promise.all(DB.movies.filter(m => m.w).map(async m => { const c = await DRAWDB.get('dt', 'mc:' + m.id); if (c && (c.c || []).length) { D.films++; c.c.slice(0, 8).forEach(x => add(x[0], 1)); } }));
     await Promise.all(DB.shows.map(async S => { const n = S.seasons.reduce((t, q) => t + q.eps.filter(e => e.w).length, 0); if (!n) return;
         const c = await DRAWDB.get('dt', 'sc:' + S.id); if (c && (c.c || []).length) { D.shows++; c.c.forEach(x => add(x[0], n)); } }));
@@ -3248,7 +3251,8 @@ function drawMo(keepScroll) {
                 : `<div class="note">${G.auto === 'stalled' ? 'Nothing stalled: every series you\'ve started has been played in the last 60 days.' : G.auto === 'tvowned' ? 'No owned episodes yet. Mark episodes owned in a series\' watch log.' : 'Nothing in progress: start a series and it can turn up here.'}</div>`}</div>`;
         } else if (G.auto === 'xfav' && !mo.edit) {      // Christmas Favourites: the coin, then your films, then the ones you don't have
             const X = DB.settings.xfav; if (!X || !X.D || (!X.lib.length && !X.out.length && Date.now() - X.at > 6e4)) xfRefresh(true); win.style.removeProperty('--ring');
-            const Dg = X && X.D, why0 = !Dg ? 'Looking again…' : Dg.err && Dg.films === undefined ? 'Something went wrong: ' + Dg.err : !Dg.films && !Dg.shows ? 'No cast lists saved yet for the films and series you\'ve watched: run Fill in details in Data, then open this again.'
+            const Dg = X && X.D, why0 = !Dg ? 'Looking again…' : Dg.err && Dg.films === undefined ? 'Something went wrong: ' + Dg.err : !Dg.films && !Dg.shows ? (Dg.keys === -1 ? 'This phone\'s saved details can\'t be opened' + (Dg.dberr ? ' (' + Dg.dberr + ')' : '') + ', so there are no cast lists to read.'
+                    : `No cast lists to go on: ${Dg.mcAll} film and ${Dg.scAll} series cast lists are saved on this phone (${Dg.keys} saved details in all), none for the ${Dg.seenF} films and ${Dg.seenS} series you've watched. Fill in details in Data saves them.`)
                 : !Dg.favs ? `Cast checked for ${Dg.films} watched films and ${Dg.shows} watched series, but no actor turns up in 2 or more yet.`
                 : `${Dg.favs} favourite actors found. ${Dg.xmas ? `${Dg.xmas} Christmas films in your library (${Dg.xmasCast} with a cast list), none with them.` : 'No Christmas films in your library.'} ${Dg.err ? 'Films you don\'t have: ' + Dg.err + '.' : Dg.tm ? 'TMDB found none you don\'t have either.' : 'Add a TMDB key in Settings to find ones you don\'t have.'}`;      // its coin at full size (Roulette sizes its own)
             const facts = (y, rt, r, g) => [y, rt ? rt + ' min' : '', r ? '★ ' + r : '', g].filter(Boolean).join('  ·  ');
@@ -4359,7 +4363,7 @@ function artStat() {
 let artStatT = 0;
 const artStatLive = () => { if (artStatT) return; artStatT = setTimeout(() => { artStatT = 0; const el = $('artStat'); if (el) el.innerHTML = artStat(); }, 300); };
 // the app's version: bumped with sw.js's CACHE every update, so the two always match
-const APP_V = 212;
+const APP_V = 214;
 function dataPage() {
     return `<div class="dv" style="--dv:#000">Version</div><div class="vcard" id="vcard"><div class="vrow"><span>This app</span><b>v${APP_V}</b></div><div class="vrow"><span>Saved for offline</span><b id="v-off">…</b></div><div class="vrow"><span>Newest online</span><b id="v-new">…</b></div><div class="vst" id="v-st"></div></div>
         <div class="dv" style="--dv:#000">Collection</div><div class="note">Every season, episode and film as a simple node, all in one window, no scrolling.</div>
@@ -4394,7 +4398,7 @@ function dataPage() {
 // brings the film and its credits, ~8 a second), Trakt for series (one request a series brings every season's episodes; one more its people)
 // and for films TMDB can't do. Only what's missing is fetched, so it stops and picks up again; people are written every 15s.
 const BF = { ph: 'idle' };
-let PEOPLE = null; const ppl = async () => PEOPLE || (PEOPLE = (await DRAWDB.get('dt', 'p')) || {});
+let PEOPLE = null; const ppl = async () => { if (PEOPLE) return PEOPLE; const v = await DRAWDB.get('dt', 'p'); if (v === undefined && DRAWDB.err) return {}; return PEOPLE = v || {}; };      // a failed read isn't kept as 'no names'
 const pkey = (tmdb, trakt) => tmdb ? String(tmdb) : 't' + trakt;
 async function bfNeed() { const K = await DRAWDB.keys('dt'); if (!K) return null; const tm = TM.ok(), byTm = m => tm && m.tmdb, can = m => byTm(m) || m.trakt;
     const shows = DB.shows.filter(S => S.trakt);
@@ -4423,7 +4427,11 @@ async function bfCount() { if (BF.ph === 'run') return; BF.ph = 'counting'; bfDr
     BF.kept = { s: c('s:'), m: c('m:'), cc: c('mc:') + c('sc:'), p: Object.keys(P).length };
     Object.assign(BF, n, { ph: 'count', d: { tv: 0, mv: 0, cc: 0 }, fail: 0, n: 0 }); bfDraw(); }
 const r1 = x => x ? +(+x).toFixed(1) : 0;
-const bfPut = (k, v) => DRAWDB.put('dt', [[k, v]]).then(ok => { if (!ok && !BF.err) { BF.err = 'Stopped: this phone wouldn\'t save (' + DRAWDB.err + (/Quota/.test(DRAWDB.err) ? ': it\'s out of room' : '') + '). What was fetched since the last save is lost.'; if (BF.ph === 'run') BF.ph = 'pause'; bfDraw(); } return ok; });
+// what's kept is never swapped for less: the names list is merged with what's saved, and an empty cast list doesn't replace a full one
+const bfKeep = async (k, v) => { if (k === 'p') { const old = await DRAWDB.get('dt', 'p'); if (old && typeof old === 'object') v = Object.assign({}, old, v); if (PEOPLE) Object.assign(PEOPLE, v); }
+    else if (/^(mc|sc):/.test(k) && !(v.c || []).length && !(v.w || []).length) { const old = await DRAWDB.get('dt', k); if (old && ((old.c || []).length || (old.w || []).length)) return null; }
+    return v; };
+const bfPut = (k, v) => bfKeep(k, v).then(v2 => v2 === null ? true : DRAWDB.put('dt', [[k, v2]])).then(ok => { if (!ok && !BF.err) { BF.err = 'Stopped: this phone wouldn\'t save (' + DRAWDB.err + (/Quota/.test(DRAWDB.err) ? ': it\'s out of room' : '') + '). What was fetched since the last save is lost.'; if (BF.ph === 'run') BF.ph = 'pause'; bfDraw(); } return ok; });
 // a film from TMDB, with its credits in the same request
 async function bfFilmTM(m) { let r; try { r = await TM.get('/movie/' + m.tmdb + '?append_to_response=credits,keywords'); } catch (e) { if (!/ 404$/.test(e.message)) throw e; r = {}; }
     if (r.keywords) m.kw = holKw(r.keywords.keywords); if ('backdrop_path' in r) m.bd = r.backdrop_path || ''; if (r.original_language) m.lang = r.original_language; if (r.belongs_to_collection) m.coll = r.belongs_to_collection.id;
@@ -4550,7 +4558,7 @@ function wireData() {
     const bk = $('bkfill'); if (bk) bk.onclick = e => { const b = e.target.closest('[data-x]'); if (!b) return; e.stopPropagation(); const x = b.dataset.x;
         if (x === 'bfcount') bfCount(); if (x === 'bfgo') bfGo(); if (x === 'bfstop') { BF.ph = 'pause'; bfDraw(); } };
     on('saveb', async () => { const set = Object.assign({}, DB.settings); delete set.token; delete set.user;
-        if (PEOPLE) await DRAWDB.put('dt', [['p', PEOPLE]]); const dt = {};
+        if (PEOPLE) await bfPut('p', PEOPLE); const dt = {};      // merged, never shrinking the saved list
         try { (await DRAWDB.all('dt')).forEach((v, k) => { dt[k] = v; }); } catch (e) { toast('Saved without the filled-in details: they couldn\'t be read (' + (DRAWDB.err || e.name) + ')', 4000); }
         const b = new Blob([JSON.stringify({ app: 'Series Map', version: 3, saved: new Date().toISOString(), shows: DB.shows, movies: DB.movies, mgroups: DB.mgroups, settings: set, details: dt })], { type: 'application/json' });
         const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'series-map-backup-' + new Date().toISOString().slice(0, 10) + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); });
