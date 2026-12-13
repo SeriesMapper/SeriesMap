@@ -4202,7 +4202,7 @@ function artStat() {
 let artStatT = 0;
 const artStatLive = () => { if (artStatT) return; artStatT = setTimeout(() => { artStatT = 0; const el = $('artStat'); if (el) el.innerHTML = artStat(); }, 300); };
 // the app's version: bumped with sw.js's CACHE every update, so the two always match
-const APP_V = 206;
+const APP_V = 207;
 function dataPage() {
     return `<div class="dv" style="--dv:#000">Version</div><div class="vcard" id="vcard"><div class="vrow"><span>This app</span><b>v${APP_V}</b></div><div class="vrow"><span>Saved for offline</span><b id="v-off">…</b></div><div class="vrow"><span>Newest online</span><b id="v-new">…</b></div><div class="vst" id="v-st"></div></div>
         <div class="dv" style="--dv:#000">Collection</div><div class="note">Every season, episode and film as a simple node, all in one window, no scrolling.</div>
@@ -4364,11 +4364,27 @@ async function vCheck() {
     try { const r = await fetch('sw.js?' + Date.now(), { cache: 'no-store' }); if (r.ok) nw = num(await r.text()); } catch (e) {}
     set('v-new', nw ? 'v' + nw : 'can\'t check (offline?)');
     const st = $('v-st'); if (!st) return;
-    if (nw > APP_V) { st.innerHTML = `<b>v${nw} is out.</b> <span class="btn" id="v-up">Update now</span>`;
-        $('v-up').onclick = async () => { try { const r = await navigator.serviceWorker.getRegistration(); if (r) await r.update(); } catch (e) {} location.reload(); }; }      // the page comes fresh from the site
+    if (nw > APP_V) { st.innerHTML = `<b>v${nw} is out</b> · updating…`; autoUpdate(true); }
     else if (nw && nw === APP_V) st.innerHTML = off && off < APP_V ? 'Up to date · the offline copy catches up next time you open the app' : 'Up to date';
     else st.textContent = '';
 }
+// updates itself: on opening, on coming back to the app, and every so often, it checks the site's version and, when a
+// newer one is there, reloads into it (at a quiet moment: no window open, not typing). Once per version, so it can't loop.
+let auT = 0;
+async function autoUpdate(now) {
+    if (!location.protocol.startsWith('http') || !navigator.onLine) return;
+    if (!now && Date.now() - auT < 5 * 6e4) return; auT = Date.now();
+    let nw = 0; try { const r = await fetch('sw.js?' + Date.now(), { cache: 'no-store' }); if (r.ok) { const m = (await r.text()).match(/seriesmap-v(\d+)/); nw = m ? +m[1] : 0; } } catch (e) { return; }
+    if (!(nw > APP_V)) return;
+    let tried = ''; try { tried = sessionStorage.getItem('sm.upd') || ''; } catch (e) {} if (tried === String(nw)) return;
+    const go = async () => { const busy = win.classList.contains('on') || big || (document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName));
+        if (busy) return void setTimeout(go, 4000);
+        try { sessionStorage.setItem('sm.upd', String(nw)); } catch (e) {}
+        try { const reg = await navigator.serviceWorker.getRegistration(); if (reg) await reg.update(); } catch (e) {}
+        save(); location.reload(); };
+    go();
+}
+setTimeout(() => autoUpdate(true), 3000); addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') autoUpdate(); }); setInterval(() => autoUpdate(), 30 * 6e4);
 function wireData() {
     vCheck();
     const on = (x, f) => { const b = app.querySelector(`[data-x=${x}]`); if (b) b.onclick = f; };

@@ -1,4 +1,4 @@
-const CACHE = 'seriesmap-v206';
+const CACHE = 'seriesmap-v207';
 const ART = 'seriesmap-art';     // series artwork: kept across versions, so it's on hand at once every launch
 const FILES = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
@@ -12,6 +12,7 @@ self.addEventListener('fetch', e => {
         return;
     }
     if (e.request.method !== 'GET' || /(^|\.)(trakt\.tv|apple\.com|mzstatic\.com|api\.tvmaze\.com)$/.test(u.hostname)) return;      // Trakt and iTunes always live; artwork left to the browser's own cache
-    e.respondWith(fetch(e.request).then(r => { if (r.ok && (u.origin === location.origin || u.hostname.includes('fonts.g'))) { const cp = r.clone(); caches.open(CACHE).then(c => c.put(e.request, cp)); } return r; })
+    // the app's own files: always checked with the site first (never a stale copy from the browser's cache), so an update comes straight in
+    e.respondWith((u.origin === location.origin ? fetch(e.request.url, { cache: 'no-cache', credentials: 'same-origin' }) : fetch(e.request)).then(r => { if (r.ok && (u.origin === location.origin || u.hostname.includes('fonts.g'))) { const cp = r.clone(); caches.open(CACHE).then(c => c.put(e.request, cp)); } return r; })
         .catch(() => caches.match(e.request).then(r => r || caches.match('./index.html'))));
 });
