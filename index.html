@@ -339,6 +339,21 @@
     /* its dropdown, as Stack Tracker's: hangs off the bottom of the row (the row's bottom corners go square), framed in the row's border, one open at a time,
        the window dimmed behind (header above the dim); opens and closes at once, no animation */
     .logwin .lgdim { display: none; position: fixed; inset: 0; z-index: 7; background: rgba(0,0,0,.82); }
+
+    /* the Add-to picker (v239): the watch log's small cards */
+    .pkhd { display: flex; gap: 3px; height: 88px; border: 3px solid #000; border-radius: 10px; background: #000; overflow: hidden; margin: 4px 0; --panel: #fff; --ink: #1e1e1e; --muted: #6b7280; }
+    .pkp { position: relative; width: 55px; flex: none; background: #111; overflow: hidden; } .pkp img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .pkhd .lwb b { font: 700 20px Georgia, serif; }
+    .pkf { margin: 0 0 4px; }
+    .pkseg { display: flex; height: 45px; border: 3px solid #000; border-radius: 8px; overflow: hidden; background: #fff; margin-bottom: 4px; }
+    .pkseg button { flex: 1; min-width: 0; margin: 0; padding: 0 4px; border: 0; border-radius: 0; background: #fff; color: #1e1e1e; font: 600 .78rem Arial, sans-serif; letter-spacing: .3px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .pkseg button + button { border-left: 3px solid #000; } .pkseg button:active, .pkseg button.on { background: #1e1e1e; color: #fff; }
+    .pklist { display: flex; flex-direction: column; gap: 4px; --panel: #fff; --ink: #1e1e1e; --muted: #6b7280; }
+    .pkc { display: flex; gap: 3px; height: 52px; border: 3px solid #000; border-radius: 10px; background: #000; overflow: hidden; flex: none; cursor: pointer; }
+    .pkl { width: 40px; flex: none; display: grid; place-items: center; color: #fff; font: 800 13px Arial, sans-serif; }
+    .pkr { width: 40px; flex: none; display: grid; place-items: center; background: #e3e3e3; transition: background .18s; } .pkc.in .pkr { background: var(--done); }
+    .pkd { width: 28px; height: 28px; border-radius: 50%; border: 3px solid #000; background: #fff; display: grid; place-items: center; transition: background .18s; } .pkc.in .pkd { background: var(--gold); }
+    .pkd svg { width: 13px; height: 13px; fill: none; stroke: #111; stroke-width: 3.6; stroke-linecap: round; stroke-linejoin: round; } .pkc .pk-ck, .pkc.in .pk-pl { display: none; } .pkc.in .pk-ck { display: block; }
     /* ----- the watch log (v235) ----- */
     .lw { --panel: #fff; --ink: #1e1e1e; --muted: #6b7280; }
     .lw .body { padding: 4px 4px calc(30px + env(safe-area-inset-bottom)); }
@@ -560,16 +575,16 @@
     .mwin .body > .big.ts { flex: none; width: 100%; max-width: none; aspect-ratio: auto; height: var(--soh, 240px); }
     .soc.oc.v5 { position: relative; height: 100%; margin: 0; }
     .soc.oc.v5 .art-sec { width: var(--sopw, 150px); } .soc.oc.v5 .cks { width: 40px; } .soc .art-sec.tart { border: 0; container-type: normal; }
-    .soc .cks { width: 40px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: #000 !important; }
+    .soc .cks { width: 40px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; background: #000 !important; }
     .sob { flex: none; width: 34px; height: 34px; border-radius: 50%; border: 3px solid #000; display: grid; place-items: center; cursor: pointer; background: var(--color-5); }
     .sob svg { width: 56%; height: 56%; fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
-    .sob.so-o { background: var(--color-9); } .sob.so-o.on { background: var(--gold); } .sob.sg { background: var(--color-6); } .sob.sbk { background: var(--color-1); }
+    .sob.so-o { background: var(--color-9); } .sob.so-o.on { background: var(--gold); } .sob.sg { background: var(--color-6); } .sob.spl { background: var(--color-2); } .sob.sbk { background: var(--color-1); }
     .win.sgrew .soc .bd > * { animation: soIn .3s ease .08s both; }
-    .win.sgrew .sob { animation: soPop .4s cubic-bezier(.34,1.56,.64,1) both; } .win.sgrew .sob:nth-child(2) { animation-delay: .06s; } .win.sgrew .sob:nth-child(3) { animation-delay: .12s; } .win.sgrew .sob:nth-child(4) { animation-delay: .18s; }
+    .win.sgrew .sob { animation: soPop .4s cubic-bezier(.34,1.56,.64,1) both; } .win.sgrew .sob:nth-child(2) { animation-delay: .06s; } .win.sgrew .sob:nth-child(3) { animation-delay: .12s; } .win.sgrew .sob:nth-child(4) { animation-delay: .18s; } .win.sgrew .sob:nth-child(5) { animation-delay: .24s; }
     @keyframes soIn { from { opacity: 0; } } @keyframes soPop { from { transform: scale(0); } }
     .win.sout .soc .bd > * { opacity: 0; transition: opacity .25s ease; }
     .win.sout .body > :not(.big) { opacity: 0; transition: opacity .22s ease; }
-    .win.sout .sob { transform: scale(0); transition: transform .2s cubic-bezier(.36,0,.66,-.56); } .win.sout .sob:nth-last-child(2) { transition-delay: .03s; } .win.sout .sob:nth-last-child(3) { transition-delay: .06s; } .win.sout .sob:nth-last-child(4) { transition-delay: .09s; }
+    .win.sout .sob { transform: scale(0); transition: transform .2s cubic-bezier(.36,0,.66,-.56); } .win.sout .sob:nth-last-child(2) { transition-delay: .03s; } .win.sout .sob:nth-last-child(3) { transition-delay: .06s; } .win.sout .sob:nth-last-child(4) { transition-delay: .09s; } .win.sout .sob:nth-last-child(5) { transition-delay: .12s; }
     .win.simp .big.ts ~ .fcard { flex: 1; min-height: 0; height: auto !important; margin: 4px 0; padding: 12px; background: var(--panel); color: var(--ink); border: 3px solid #000; border-radius: 10px; }
     .win.simp .fcard .fk, .win.simp .fcard .ft { display: none; }
     .win.simp .fcard .nb-d { color: #222; font-family: Georgia, 'Times New Roman', serif; text-align: center; justify-content: center; }
@@ -1697,6 +1712,7 @@ const NB_H = 300, SET_H = 0,      // the watch card's height; room under it (the
     ZB_GEAR = '<svg viewBox="0 0 24 24"><path d="M10.53 4.75 L10.85 2.47 L13.15 2.47 L13.47 4.75 L16.09 5.83 L17.93 4.45 L19.55 6.07 L18.17 7.91 L19.25 10.53 L21.53 10.85 L21.53 13.15 L19.25 13.47 L18.17 16.09 L19.55 17.93 L17.93 19.55 L16.09 18.17 L13.47 19.25 L13.15 21.53 L10.85 21.53 L10.53 19.25 L7.91 18.17 L6.07 19.55 L4.45 17.93 L5.83 16.09 L4.75 13.47 L2.47 13.15 L2.47 10.85 L4.75 10.53 L5.83 7.91 L4.45 6.07 L6.07 4.45 L7.91 5.83 Z"/><circle cx="12" cy="12" r="3"/></svg>', ZB_CLOCK = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6"/><path d="M12 7.2V12l3.4 2.2"/></svg>',
     ZB_BACK = '<svg viewBox="0 0 24 24" style="width:46%;height:46%;margin-left:-6%"><path d="M17 4.5v15a1 1 0 0 1-1.5.9L4.8 12.9a1 1 0 0 1 0-1.8l10.7-7.5A1 1 0 0 1 17 4.5z" fill="#fff" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/></svg>',
     ZB_LINK = '<svg viewBox="0 0 24 24"><path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>',
+    ZB_LIST = '<svg viewBox="0 0 24 24"><path d="M3.5 6h17M3.5 12h7M3.5 18h7"/><path d="M16.5 11v7M13 14.5h7" stroke-width="3.4"/></svg>',
     ZB_DISC = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.6"/></svg>',
     SET_SVG = '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>', NB_CK = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 // what a show is doing now: 'ended', 'canceled', 'renewed' (coming back, no date), or 'unknown'
@@ -3879,7 +3895,7 @@ function drawMo(keepScroll) {
         else if (mo.cast) { head = 'Cast & crew · ' + m.t; body = castList(m); }
         else if (!mo.set && mo.tile === 's') { const G = SO_W(); simp = true; win.style.setProperty('--soh', G.H + 'px'); win.style.setProperty('--sopw', G.PW + 'px');
             body = `<div class="big tile ts"><div class="soc oc v5${m.w ? ' mw' : ''}"><span class="art-sec tart" style="background:var(--${(DB.mgroups.find(g => g.films.includes(m.id) && g.kind === 'fr') || DB.mgroups.find(g => g.films.includes(m.id)) || { color: 'color-5' }).color})"><b class="se">${m.y || 'TBA'}</b>${mPoster(m)}</span><div class="bd sob-d">${soBody(m.t, soTagsM(m))}</div>
-                <span class="cks"><span class="sob sl" data-mx="log" role="button" aria-label="Watch log">${ZB_CLOCK}</span>${mOut(m) ? `<span class="sob so-o${m.o ? ' on' : ''}" data-mx="own:${m.o ? 0 : 1}" role="button" aria-label="${m.o ? 'Owned' : 'Not owned'}">${ZB_DISC}</span>` : ''}<span class="sob sg" data-mx="set" role="button" aria-label="Settings">${ZB_GEAR}</span><span class="sob sbk" data-x="back" role="button" aria-label="Back">${ZB_BACK}</span></span></div></div>
+                <span class="cks"><span class="sob sl" data-mx="log" role="button" aria-label="Watch log">${ZB_CLOCK}</span>${mOut(m) ? `<span class="sob so-o${m.o ? ' on' : ''}" data-mx="own:${m.o ? 0 : 1}" role="button" aria-label="${m.o ? 'Owned' : 'Not owned'}">${ZB_DISC}</span>` : ''}<span class="sob spl" data-mx="pick" role="button" aria-label="Franchises and playlists">${ZB_LIST}</span><span class="sob sg" data-mx="set" role="button" aria-label="Settings">${ZB_GEAR}</span><span class="sob sbk" data-x="back" role="button" aria-label="Back">${ZB_BACK}</span></span></div></div>
               ${filmCard(m)}
               <div class="crew" data-cm="${m.id}">${crewCards(m)}</div>`; }
         else if (!mo.set && mo.tile) { const tb = mo.tile === 'b', src = tb ? mBanSrc(m) : '';
@@ -3989,16 +4005,17 @@ function drawMo(keepScroll) {
                 <div class="brow"><div class="btn" data-mx="done">Done</div></div>`;
         }
     }
-    if (k === 's' && mo.pick) { const m = MV(id), qq = (mo.pq || '').trim().toLowerCase(), list = DB.mgroups.filter(G => !qq || G.name.toLowerCase().includes(qq));
-        const row = G => { const on = G.films.includes(m.id); return `<div class="fm in ${on ? 'w' : ''}" data-min="${G.id}"><div class="n" style="${on ? `background:var(--${G.color})` : ''}">${on ? '✓' : '+'}</div><div class="t">${esc(G.name)}</div><div class="y">${G.films.length}</div></div>`; };
-        const fr = list.filter(G => G.kind === 'fr').sort((a, b) => sortT(a.name).localeCompare(sortT(b.name))), ls = list.filter(G => G.kind === 'list');
+    if (k === 's' && mo.pick) { simp = false; const m = MV(id), qq = (mo.pq || '').trim().toLowerCase(), pt = mo.pt || 'all', hit = G => !qq || G.name.toLowerCase().includes(qq), inN = DB.mgroups.filter(G => G.films.includes(m.id)).length;
+        // the same small cards as the watch log: the colour and film count at the left, in or not at the right (tap anywhere on one)
+        const row = G => { const on = G.films.includes(m.id); return `<div class="pkc${on ? ' in' : ''}" data-min="${G.id}"><span class="pkl" style="background:var(--${G.color})">${G.films.length}</span><span class="lwb"><small class="${on ? 'yes' : ''}">${G.kind === 'fr' ? 'Franchise' : 'Playlist'} · ${on ? 'Film is in it' : 'Not in it'}</small><b>${esc(G.name)}</b></span><span class="pkr"><span class="pkd"><svg class="pk-ck" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><svg class="pk-pl" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span></span></div>`; };
+        const fr = pt === 'list' ? [] : DB.mgroups.filter(G => G.kind === 'fr' && hit(G)).sort((a, b) => sortT(a.name).localeCompare(sortT(b.name))), ls = pt === 'fr' ? [] : DB.mgroups.filter(G => G.kind === 'list' && hit(G));
         head = 'Add to…';
-        body = `<div class="note" style="margin-top:8px">${esc(m.t)}</div>
-            <input class="fld" id="mps" placeholder="Find, or name a new one..." value="${esc(mo.pq || '')}" autocomplete="off">
-            ${qq && !DB.mgroups.some(G => G.name.toLowerCase() === qq) ? `<div class="brow"><div class="btn" data-mnew="fr">New franchise “${esc(mo.pq.trim())}”</div><div class="btn" data-mnew="list">New playlist “${esc(mo.pq.trim())}”</div></div>` : ''}
-            <div class="dv">Franchises</div>${fr.length ? fr.map(row).join('') : `<div class="note">${qq ? 'None match.' : 'None yet. Type a name above to make one.'}</div>`}
-            <div class="dv">Playlists</div>${ls.length ? ls.map(row).join('') : `<div class="note">${qq ? 'None match.' : 'None yet. Type a name above to make one.'}</div>`}
-            <div class="brow"><div class="btn" data-x="back">Done</div></div>`; }
+        body = `<div class="pkhd"><span class="pkp">${mPoster(m)}</span><span class="lwb"><small>${inN ? 'In ' + inN + (inN === 1 ? ' list' : ' lists') : 'In no lists'}</small><b>${esc(m.t)}</b><small>${[m.y, m.rt ? m.rt + ' min' : ''].filter(Boolean).join(' · ')}</small></span></div>
+            <input class="fld pkf" id="mps" placeholder="Find, or name a new one…" value="${esc(mo.pq || '')}" autocomplete="off">
+            ${qq && !DB.mgroups.some(G => G.name.toLowerCase() === qq) ? `<div class="pkseg"><button type="button" data-mnew="fr">New franchise “${esc(mo.pq.trim())}”</button><button type="button" data-mnew="list">New playlist “${esc(mo.pq.trim())}”</button></div>` : ''}
+            <div class="pkseg">${[['all', 'All'], ['fr', 'Franchises'], ['list', 'Playlists']].map(([v, t]) => `<button type="button" data-mx="ptab:${v}" class="${pt === v ? 'on' : ''}">${t}</button>`).join('')}</div>
+            <div class="pklist">${fr.map(row).join('')}${fr.length && ls.length ? '<div class="lwgap"></div>' : ''}${ls.map(row).join('')}${!fr.length && !ls.length ? '<div class="note">Nothing matches. Name it above to make a new one.</div>' : ''}</div>
+            <div class="note">Tap a card to add the film or take it out. It saves at once.</div>`; }
     // a film's own window: its head slides up off the screen as it opens (Back is the tab on the coin); drawn again, it stays gone
     const GL = k === 'g' && DB.mgroups.find(x => x.id === id);      // a playlist's own window goes the same way
     const film = (k === 's' && !mo.pick && !mo.set && !mo.cast && !mo.person) || (GL && (GL.kind === 'list' || GL.kind === 'tlist') && !mo.edit && !mo.det && !mo.sug) || (GL && GL.kind === 'fr' && !mo.edit && grpItems(GL).length <= 10), gone = film && mo.gone === mo.key;
@@ -4040,7 +4057,8 @@ function moClick(ev) {
         if (mo.det || mo.sug) { mo.det = mo.sug = false; return drawMo(); }
         if (mo.pvBack) { const b = mo.pvBack; if (mo.prev) { mo = mo.prev; drawMo(); } else { closeWin(); mo = null; winOff(); } return pvAgain(b); }
         if (mo.prev) { const p = mo.prev; mo = p; return drawMo(); } if (mGrown && mGrown.key === mo.key) return mShrink(); closeWin(); mo = null; mGrown = null; return render(); }
-    if (d.mx === 'pick') { mo.pick = true; mo.pq = ''; return drawMo(); }
+    if (d.mx === 'pick') { mo.pick = true; mo.pq = ''; mo.pt = 'all'; drawMo(); const bd = win.querySelector('.body'); if (bd) bd.scrollTop = 0; return; }
+    if (d.mx && d.mx.startsWith('ptab:')) { mo.pt = d.mx.slice(5); return drawMo(true); }
     if (d.mx === 'set') { mo.set = true; return drawMo(); }
     if (d.mx === 'cast') { mo.cast = true; return drawMo(); }
     if (d.mx && d.mx.startsWith('pp:')) { const [, id, ...n] = d.mx.split(':'); mo.person = { id: /^\d+$/.test(id) ? +id : id, n: n.join(':') }; return drawMo(); }
@@ -5044,7 +5062,7 @@ function artStat() {
 let artStatT = 0;
 const artStatLive = () => { if (artStatT) return; artStatT = setTimeout(() => { artStatT = 0; const el = $('artStat'); if (el) el.innerHTML = artStat(); }, 300); };
 // the app's version: bumped with sw.js's CACHE every update, so the two always match
-const APP_V = 235;
+const APP_V = 239;
 function dataPage() {
     return `<div class="dv" style="--dv:#000">Version</div><div class="vcard" id="vcard"><div class="vrow"><span>This app</span><b>v${APP_V}</b></div><div class="vrow"><span>Saved for offline</span><b id="v-off">…</b></div><div class="vrow"><span>Newest online</span><b id="v-new">…</b></div><div class="vst" id="v-st"></div></div>
         <div class="dv" style="--dv:#000">Collection</div><div class="note">Every season, episode and film as a simple node, all in one window, no scrolling.</div>
