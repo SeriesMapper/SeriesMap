@@ -476,13 +476,23 @@
     .oc.v5 .cks.un.tba { font: 800 .75rem Arial, sans-serif; }
     .oc.v5 .rnd { width: 28px; height: 28px; }
 
+    /* Simple's sizes: small and large (medium is the card above); the left end stays poster shaped, the right end square */
+    :is(.simple.z-s .oc.v5, .oc.v5.z-s) { height: 52px; } :is(.simple.z-s .oc.v5, .oc.v5.z-s) :is(.art-sec, .cks) { width: 31px; }
+    :is(.simple.z-s .oc.v5, .oc.v5.z-s) .bd { padding: 3px 8px; } :is(.simple.z-s .oc.v5, .oc.v5.z-s) :is(.k, .mt) { font-size: .5rem; } :is(.simple.z-s .oc.v5, .oc.v5.z-s) .et { font-size: .78rem; }
+    :is(.simple.z-s .oc.v5, .oc.v5.z-s) .rnd { width: 22px; height: 22px; border-width: 2px; } :is(.simple.z-s .oc.v5, .oc.v5.z-s) .ck { width: 10px; height: 10px; }
+    :is(.simple.z-s .oc.v5, .oc.v5.z-s) .art-sec b.se { font-size: .6rem; } :is(.simple.z-s .oc.v5, .oc.v5.z-s) .cks.un .un-n { font-size: .9rem; } :is(.simple.z-s .oc.v5, .oc.v5.z-s) .cks.un .un-u { font-size: .42rem; }
+    :is(.simple.z-l .oc.v5, .oc.v5.z-l) { height: 88px; } :is(.simple.z-l .oc.v5, .oc.v5.z-l) :is(.art-sec, .cks) { width: 55px; }
+    :is(.simple.z-l .oc.v5, .oc.v5.z-l) .bd { padding: 9px 12px; } :is(.simple.z-l .oc.v5, .oc.v5.z-l) :is(.k, .mt) { font-size: .7rem; } :is(.simple.z-l .oc.v5, .oc.v5.z-l) .et { font-size: 1.15rem; }
+    :is(.simple.z-l .oc.v5, .oc.v5.z-l) .rnd { width: 36px; height: 36px; } :is(.simple.z-l .oc.v5, .oc.v5.z-l) .ck { width: 16px; height: 16px; }
+    :is(.simple.z-l .oc.v5, .oc.v5.z-l) .art-sec b.se { font-size: .95rem; } :is(.simple.z-l .oc.v5, .oc.v5.z-l) .cks.un .un-n { font-size: 1.55rem; } :is(.simple.z-l .oc.v5, .oc.v5.z-l) .cks.un .un-u { font-size: .62rem; }
+
     /* ----- Simple cards, opened (v229): the card itself flies up and grows; its left end widens to the poster -----
        small: the left end black with the year; the right end keeps its fill and round check */
     .sofly, .win.simp, #nextbox.lite { --panel: #fff; --unread: #e3e3e3; --ink: #1e1e1e; --muted: #6b7280; }
     .oc.v5.sofly { position: fixed; z-index: 14; margin: 0 !important; pointer-events: none; --soez: cubic-bezier(.65,0,.35,1);
         transition: left .55s var(--soez) .2s, top .55s var(--soez) .2s, width .55s var(--soez) .2s, height .55s var(--soez) .2s; }
     .oc.v5.sofly.back { transition: left .55s var(--soez), top .55s var(--soez), width .55s var(--soez), height .55s var(--soez); }
-    .sofly .art-sec { transition: width .55s var(--soez) .2s; } .sofly.back .art-sec { transition: width .55s var(--soez); }
+    .sofly :is(.art-sec, .cks) { transition: width .55s var(--soez) .2s; } .sofly.back :is(.art-sec, .cks) { transition: width .55s var(--soez); }
     .sofly .bd > *, .sofly .cks > * { transition: opacity .22s ease; } .sofly .bd.dim > *, .sofly .cks.dim > * { opacity: 0; }
     .sofly .cks { position: relative; } .sofly .cks::after { content: ''; position: absolute; inset: 0; background: #000; opacity: 0; transition: opacity .35s ease; } .sofly.open .cks::after { opacity: 1; }
     .sofly.open { pointer-events: auto; }
@@ -1479,13 +1489,15 @@ function openMSortWin() {
     win.className = 'win sp on';
     win.innerHTML = `<div class="sh-head"><div class="bk" data-x="back">Back</div><h2>Sort, Filter and View</h2></div><div class="body">
         <div class="so-sec"><div class="ldv">View</div><div class="views">${MVIEWS.map(([k, n]) => `<div class="${L.view === k ? 'on' : ''}" data-v="${k}">${n}</div>`).join('')}</div>
-        ${L.view === 'banners' || L.view === 'posters' ? `<div class="views acr">${(L.view === 'banners' ? [1, 2, 3] : [3, 4, 5, 6, 7]).map(n => `<div class="${(L.view === 'banners' ? L.bcols || 1 : L.pcols || 3) === n ? 'on' : ''}" data-c="${n}">${n} across</div>`).join('')}</div>` : ''}</div>
+        ${L.view === 'banners' || L.view === 'posters' || L.view === 'clusters' ? `<div class="views acr">${(L.view === 'banners' ? [1, 2, 3] : L.view === 'clusters' ? [2, 3, 4] : [3, 4, 5, 6, 7]).map(n => `<div class="${(L.view === 'banners' ? L.bcols || 1 : L.view === 'clusters' ? L.ccols || 3 : L.pcols || 3) === n ? 'on' : ''}" data-c="${n}">${n} across</div>`).join('')}</div>`
+            : L.view === 'simple' ? `<div class="views acr">${[['s', 'Small'], ['m', 'Medium'], ['l', 'Large']].map(([z, n]) => `<div class="${(L.ssz || 'm') === z ? 'on' : ''}" data-z="${z}">${n}</div>`).join('')}</div>` : ''}</div>
         <div class="so-sec"><div class="ldv">Filter</div>${MFILTERS.map(([k, n, c]) => `<div class="so ${L.filter === k ? 'on' : ''}" data-f="${k}"><b>${n}</b><span>${esc(c)}</span></div>`).join('')}</div>
         <div class="ldv">Sort</div>${MSORTS.map(([k, n, ca, cd]) => `<div class="so ${L.sort === k ? 'on' : ''} ${L.sort === k && L.desc ? 'desc' : ''}" data-s="${k}"><b>${n}</b><span>${esc(L.sort === k && L.desc ? cd : ca)}</span><i>${arrow}</i></div>`).join('')}</div>`;
-    win.onclick = ev => { const el = ev.target.closest('[data-x],[data-f],[data-s],[data-v],[data-c]'); if (!el) return; const d = el.dataset;
+    win.onclick = ev => { const el = ev.target.closest('[data-x],[data-f],[data-s],[data-v],[data-c],[data-z]'); if (!el) return; const d = el.dataset;
         if (d.x === 'back') { win.className = 'win'; closeWin(); return render(); }
         if (d.v) L.view = d.v;
-        if (d.c) { if (L.view === 'banners') L.bcols = +d.c; else L.pcols = +d.c; }
+        if (d.c) { if (L.view === 'banners') L.bcols = +d.c; else if (L.view === 'clusters') L.ccols = +d.c; else L.pcols = +d.c; }
+        if (d.z) L.ssz = d.z;
         if (d.f) L.filter = d.f;
         if (d.s) { if (L.sort === d.s) L.desc = !L.desc; else { L.sort = d.s; L.desc = false; } }
         save(); render(); const top = win.querySelector('.body').scrollTop; openMSortWin(); win.querySelector('.body').scrollTop = top; };
@@ -1591,7 +1603,7 @@ const picCl = el => { if (!el || el.classList.contains('big') || el.querySelecto
 // stops scrolling. Tap it again (not on a season) and it shrinks back to its place and the rest fly back in.
 let big = null, geo = null;        // geo: where the grown one sits and how far the rest are thrown, worked out on the tap
 function fieldLayout(list, width) {
-    const cols = Math.max(2, Math.round(width / 140)), GAP = 4, r = (width - GAP * (cols - 1)) / (2 * cols);
+    const cols = LIB().ccols || 3, GAP = 4, r = (width - GAP * (cols - 1)) / (2 * cols);
     const step = 2 * r + GAP, rowH = step * Math.sqrt(3) / 2, pos = [];       // shifted rows hold one fewer, so they sit inside the full ones
     for (let i = 0, row = 0; i < list.length; row++) { const shift = row % 2, n = shift ? cols - 1 : cols;
         for (let k = 0; k < n && i < list.length; k++, i++) pos.push([r + (shift ? step / 2 : 0) + k * step, r + row * rowH, r]); }
@@ -1621,7 +1633,7 @@ function clusterField(list, width) {
 // the same one back and redraws only the series that changed
 let FIELD = { sig: '', node: null, keys: new Map() };
 function mountField(slot, list, width) {
-    const sig = width + '|' + list.map(S => S.id).join(',');
+    const sig = width + '|' + (LIB().ccols || 3) + '|' + list.map(S => S.id).join(',');
     if (FIELD.sig === sig && FIELD.node) {
         slot.appendChild(FIELD.node);
         list.forEach(S => { const k = clKey(S); if (FIELD.keys.get(S.id) !== k) { const el = FIELD.node.querySelector(`.cl[data-open="${S.id}"]`); if (el) el.setAttribute('data-fill', '1'); } });
@@ -2325,7 +2337,7 @@ function simpleCards(list) {
             <div class="bd"><span class="k ell">${esc(S.name)}</span><span class="et ell cu-say">${say}</span><span class="mt ell">${done ? 'Complete' : 'Caught up · next airs ' + airDay(nextAir(S))} · ${w}/${n} (0)${lw ? ' · ' + ago(lw) : ''}</span></div>
             <span class="cks gold" aria-label="${done ? 'Every episode watched' : 'Caught up'}"><span class="rnd">${done ? CHK2 : CHK}</span></span></div>`; };
     const go = list.filter(S => nextEp(S)), rest = list.filter(S => !nextEp(S)), cu = rest.filter(S => !(total(S) && seen(S) === total(S))), fin = rest.filter(S => total(S) && seen(S) === total(S));
-    return `<div class="simple">${go.map(card).join('')}${cu.length ? '<div class="list-divider"><span>Caught Up</span></div>' + cu.map(card).join('') : ''}${fin.length ? '<div class="list-divider"><span>Completed</span></div>' + fin.map(card).join('') : ''}</div>`;
+    return `<div class="simple z-${LIB().ssz || 'm'}">${go.map(card).join('')}${cu.length ? '<div class="list-divider"><span>Caught Up</span></div>' + cu.map(card).join('') : ''}${fin.length ? '<div class="list-divider"><span>Completed</span></div>' + fin.map(card).join('') : ''}</div>`;
 }
 
 // ----- Upcoming: every episode still to air, soonest first, under a small divider for each day -----
@@ -3032,7 +3044,7 @@ const M_EMPTY = { SZ: 400, g: '<circle cx="200" cy="200" r="194.5" fill="none" s
 function mField(keys, width) {      // a honeycomb, every cluster the same size
     if (!keys.length) return '';
     width = Math.max(200, width || 0);
-    const cols = Math.max(2, Math.round(width / 140)), GAP = 4, r = (width - GAP * (cols - 1)) / (2 * cols), step = 2 * r + GAP, rowH = step * Math.sqrt(3) / 2, pos = [];
+    const cols = MLIB().ccols || 3, GAP = 4, r = (width - GAP * (cols - 1)) / (2 * cols), step = 2 * r + GAP, rowH = step * Math.sqrt(3) / 2, pos = [];
     for (let i = 0, row = 0; i < keys.length; row++) { const sh = row % 2, n = sh ? cols - 1 : cols; for (let k = 0; k < n && i < keys.length; k++, i++) pos.push([(sh ? step / 2 : 0) + k * step, row * rowH]); }
     const H = Math.max(...pos.map(p => p[1])) + 2 * r;
     if (keys.length < cols) { const dx = (width - (keys.length * step - GAP)) / 2; pos.forEach(p => p[0] += dx); }      // fewer than a row: centred
@@ -3043,7 +3055,7 @@ function mField(keys, width) {      // a honeycomb, every cluster the same size
 // (a bit at a time, when the phone is idle) and its picture queued, so opening any tab shows pictures at once, not drawings
 let mWarmT = 0, mWarmRun = 0;
 function mWarm() { clearTimeout(mWarmT); mWarmT = setTimeout(() => DRAWLOAD.then(() => { const run = ++mWarmRun;
-    const width = Math.max(200, (document.documentElement.clientWidth || innerWidth || 360) - 8), cols = Math.max(2, Math.round(width / 140)), size = (width - 4 * (cols - 1)) / cols;
+    const width = Math.max(200, (document.documentElement.clientWidth || innerWidth || 360) - 8), cols = MLIB().ccols || 3, size = (width - 4 * (cols - 1)) / cols;
     const pri = { fr: 0, list: 1, tlist: 2 }, keys = DB.mgroups.slice().sort((a, b) => (pri[a.kind] ?? 3) - (pri[b.kind] ?? 3)).map(G => 'g:' + G.id).concat(DB.movies.map(m => 's:' + m.id));
     let i = 0;
     const step = dl => { if (run !== mWarmRun) return; const t0 = performance.now();
@@ -3083,7 +3095,7 @@ function mViewHTML(films, v) {
         const keys = [...by.keys()].sort((a, b) => a === 'No year' ? 1 : b === 'No year' ? -1 : MLIB().sort === 'year' && MLIB().desc ? b.localeCompare(a) : a.localeCompare(b));
         return `<div class="mdec">${keys.map(k => `<div class="dv">${k} · ${by.get(k).length}</div><div class="shelf">${by.get(k).map(m => `<div class="ps${mTag(m)}" data-mo="s:${m.id}" ${mNeedsArt(m) ? `data-bd="${m.id}"` : ''}><span class="ph">${esc(m.t)}</span>${mPoster(m)}</div>`).join('')}</div>`).join('')}</div>`; }
     // simple: as Television's simple cards
-    return `<div class="simple mcards">${films.map(m => { const G = DB.mgroups.find(g => g.films.includes(m.id) && g.kind === 'fr') || DB.mgroups.find(g => g.films.includes(m.id)), col = G ? G.color : 'color-5';
+    return `<div class="simple mcards z-${MLIB().ssz || 'm'}">${films.map(m => { const G = DB.mgroups.find(g => g.films.includes(m.id) && g.kind === 'fr') || DB.mgroups.find(g => g.films.includes(m.id)), col = G ? G.color : 'color-5';
         const when = m.w ? (m.wa ? 'Last played ' + airDay(m.wa) : 'Played · date unknown') : mOut(m) ? 'Not played yet' : m.rel ? 'Out ' + airDay(m.rel) : 'Release date TBA';
         return `<div class="oc v5${m.w ? ' mw' : ''}" data-mo="s:${m.id}" style="--cloth:var(--${col})"><span class="art-sec" style="background:var(--${col})"><b class="se">${m.y || 'TBA'}</b>${mPoster(m)}</span>
             <div class="bd"><span class="k ell">${esc(m.t)}</span><span class="et ell">${[m.y, m.rt ? m.rt + ' min' : '', m.cert].filter(Boolean).join(' · ') || '—'}</span><span class="mt ell">${when}${mOwn(m) ? ' · Owned' : ''}</span></div>
@@ -3596,18 +3608,18 @@ function soBack() { app.querySelectorAll('.simple > [data-flew]').forEach(c => {
     setTimeout(() => app.querySelectorAll('.simple > *').forEach(c => { if (!c.dataset.flew) c.style.transition = ''; }), 360); }
 const soBars = away => { const h = app.querySelector(':scope > .fix-top'), f = app.querySelector('.fix-foot'); if (h) h.classList.toggle('away', away); if (f) f.classList.toggle('away', away); };
 // the flying copy: the card as it is, with the poster waiting (hidden) in its left end
-function soFly(el, T, pw, pst) { const r = el.getBoundingClientRect(), fl = el.cloneNode(true);
+function soFly(el, T, pw, pst) { const r = el.getBoundingClientRect(), fl = el.cloneNode(true), zs = el.closest('.simple'); if (zs) fl.classList.add(...[...zs.classList].filter(c => /^z-/.test(c)));
     ['data-mo', 'data-open', 'data-tile'].forEach(a => fl.removeAttribute(a)); fl.querySelectorAll('[data-a]').forEach(x => x.removeAttribute('data-a')); fl.classList.add('sofly'); fl.style.transform = '';
     const as = fl.querySelector('.art-sec'); as.removeAttribute('data-art-for'); as.classList.add('tart'); if (pst && !as.querySelector('img')) as.insertAdjacentHTML('beforeend', pst);      // the poster it already shows, just wider
-    const aw = el.querySelector('.art-sec').offsetWidth; as.style.width = aw + 'px';
+    const aw = el.querySelector('.art-sec').offsetWidth, cw = el.querySelector('.cks').offsetWidth, ckE = fl.querySelector('.cks'); as.style.width = aw + 'px'; ckE.style.width = cw + 'px';
     Object.assign(fl.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' }); document.body.appendChild(fl); el.style.visibility = 'hidden'; void fl.offsetWidth;
     fl.querySelector('.bd').classList.add('dim'); fl.querySelector('.cks').classList.add('dim');      // the words fade first
-    Object.assign(fl.style, { left: T.left + 'px', top: T.top + 'px', width: T.width + 'px', height: T.height + 'px' }); as.style.width = pw + 'px';
-    fl._small = [fl.querySelector('.bd').innerHTML, fl.querySelector('.cks').innerHTML, aw]; return fl; }
+    Object.assign(fl.style, { left: T.left + 'px', top: T.top + 'px', width: T.width + 'px', height: T.height + 'px' }); as.style.width = pw + 'px'; ckE.style.width = '40px';      // whatever its size, the opened card's right end is 40px
+    fl._small = [fl.querySelector('.bd').innerHTML, fl.querySelector('.cks').innerHTML, aw, cw]; return fl; }
 // home: the copy, showing the small card again, shrinks back onto it; the year comes back once it has landed
 function soFlyHome(fl, el, done) { const r = el.getBoundingClientRect(), as = fl.querySelector('.art-sec'), bd = fl.querySelector('.bd'), ck = fl.querySelector('.cks');
     fl.classList.remove('open'); bd.classList.add('dim'); ck.classList.add('dim'); bd.style.cssText = ''; bd.innerHTML = fl._small[0]; ck.innerHTML = fl._small[1];
-    fl.classList.add('back'); Object.assign(fl.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' }); as.style.width = fl._small[2] + 'px';
+    fl.classList.add('back'); Object.assign(fl.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' }); as.style.width = fl._small[2] + 'px'; if (fl._small[3]) ck.style.width = fl._small[3] + 'px';
     setTimeout(() => { bd.classList.remove('dim'); ck.classList.remove('dim'); }, 550);
     setTimeout(() => { fl.remove(); el.style.visibility = ''; done && done(); }, 840); }
 // a long title shrinks (down to 12px) until it and every tag fit
@@ -3657,9 +3669,9 @@ function mSoShrink() { const g = mGrown, S0 = soG; if (!g || !S0 || S0.closing) 
         mGrown = null; closeWin(); mo = null; winOff();
         const el = app.querySelector(`.mcards [data-mo="${g.key}"]`) || g.el; if (!el.isConnected || !T || !m) { soG = null; soBars(false); return render(); }
         soScatter(el, true); el.style.visibility = 'hidden';
-        const fl = el.cloneNode(true); ['data-mo'].forEach(a => fl.removeAttribute(a)); fl.querySelectorAll('[data-a]').forEach(x => x.removeAttribute('data-a')); fl.classList.add('sofly', 'open'); fl.style.visibility = '';
+        const fl = el.cloneNode(true), zs = el.closest('.simple'); if (zs) fl.classList.add(...[...zs.classList].filter(c => /^z-/.test(c))); ['data-mo'].forEach(a => fl.removeAttribute(a)); fl.querySelectorAll('[data-a]').forEach(x => x.removeAttribute('data-a')); fl.classList.add('sofly', 'open'); fl.style.visibility = '';
         const as = fl.querySelector('.art-sec'); as.classList.add('tart');
-        fl._small = [fl.querySelector('.bd').innerHTML, fl.querySelector('.cks').innerHTML, el.querySelector('.art-sec').offsetWidth];
+        fl._small = [fl.querySelector('.bd').innerHTML, fl.querySelector('.cks').innerHTML, el.querySelector('.art-sec').offsetWidth, el.querySelector('.cks').offsetWidth]; fl.querySelector('.cks').style.width = '40px';
         fl.querySelector('.bd').classList.add('dim'); fl.querySelector('.cks').classList.add('dim'); as.style.width = SO_W().PW + 'px';
         Object.assign(fl.style, { transition: 'none', left: T.left + 'px', top: T.top + 'px', width: T.width + 'px', height: T.height + 'px' }); as.style.transition = 'none'; document.body.appendChild(fl); void fl.offsetWidth; fl.style.transition = ''; as.style.transition = '';
         soFlyHome(fl, el, () => { soG = null; });
@@ -4449,13 +4461,15 @@ function openSortWin() {
     win.className = 'win sp on';
     win.innerHTML = `<div class="sh-head"><div class="bk" data-x="back">Back</div><h2>Sort, Filter and View</h2></div><div class="body">
         <div class="so-sec"><div class="ldv">View</div><div class="views">${VIEWS.map(([k, n]) => `<div class="${L.view === k ? 'on' : ''}" data-v="${k}">${n}</div>`).join('')}</div>
-        ${L.view === 'banners' || L.view === 'posters' ? `<div class="views acr">${(L.view === 'banners' ? [1, 2, 3] : [3, 4, 5, 6, 7]).map(n => `<div class="${(L.view === 'banners' ? L.bcols || 1 : L.pcols || 3) === n ? 'on' : ''}" data-c="${n}">${n} across</div>`).join('')}</div>` : ''}</div>
+        ${L.view === 'banners' || L.view === 'posters' || L.view === 'clusters' ? `<div class="views acr">${(L.view === 'banners' ? [1, 2, 3] : L.view === 'clusters' ? [2, 3, 4] : [3, 4, 5, 6, 7]).map(n => `<div class="${(L.view === 'banners' ? L.bcols || 1 : L.view === 'clusters' ? L.ccols || 3 : L.pcols || 3) === n ? 'on' : ''}" data-c="${n}">${n} across</div>`).join('')}</div>`
+            : L.view === 'simple' ? `<div class="views acr">${[['s', 'Small'], ['m', 'Medium'], ['l', 'Large']].map(([z, n]) => `<div class="${(L.ssz || 'm') === z ? 'on' : ''}" data-z="${z}">${n}</div>`).join('')}</div>` : ''}</div>
         <div class="so-sec"><div class="ldv">Filter</div>${FILTERS.map(([k, n, c]) => `<div class="so ${L.filter === k ? 'on' : ''}" data-f="${k}"><b>${n}</b><span>${esc(c)}</span></div>`).join('')}</div>
         <div class="ldv">Sort</div>${SORTS.map(([k, n, ca, cd]) => `<div class="so ${L.sort === k ? 'on' : ''} ${L.sort === k && L.desc ? 'desc' : ''}" data-s="${k}"><b>${n}</b><span>${esc(L.sort === k && L.desc && cd ? cd : ca)}</span>${cd ? `<i>${arrow}</i>` : ''}</div>`).join('')}</div>`;
-    win.onclick = ev => { const el = ev.target.closest('[data-x],[data-v],[data-f],[data-s],[data-c]'); if (!el) return; const d = el.dataset;
+    win.onclick = ev => { const el = ev.target.closest('[data-x],[data-v],[data-f],[data-s],[data-c],[data-z]'); if (!el) return; const d = el.dataset;
         if (d.x === 'back') { win.className = 'win'; closeWin(); return render(); }
         if (d.v) L.view = d.v;
-        if (d.c) { if (L.view === 'banners') L.bcols = +d.c; else L.pcols = +d.c; }
+        if (d.c) { if (L.view === 'banners') L.bcols = +d.c; else if (L.view === 'clusters') L.ccols = +d.c; else L.pcols = +d.c; }
+        if (d.z) L.ssz = d.z;
         if (d.f) L.filter = d.f;
         if (d.s) { const srt = SORTS.find(x => x[0] === d.s); if (L.sort === d.s) { if (srt[3]) L.desc = !L.desc; } else { L.sort = d.s; L.desc = false; } }
         save(); render(); const top = win.querySelector('.body').scrollTop; openSortWin(); win.querySelector('.body').scrollTop = top; };
@@ -4900,7 +4914,7 @@ function artStat() {
 let artStatT = 0;
 const artStatLive = () => { if (artStatT) return; artStatT = setTimeout(() => { artStatT = 0; const el = $('artStat'); if (el) el.innerHTML = artStat(); }, 300); };
 // the app's version: bumped with sw.js's CACHE every update, so the two always match
-const APP_V = 233;
+const APP_V = 234;
 function dataPage() {
     return `<div class="dv" style="--dv:#000">Version</div><div class="vcard" id="vcard"><div class="vrow"><span>This app</span><b>v${APP_V}</b></div><div class="vrow"><span>Saved for offline</span><b id="v-off">…</b></div><div class="vrow"><span>Newest online</span><b id="v-new">…</b></div><div class="vst" id="v-st"></div></div>
         <div class="dv" style="--dv:#000">Collection</div><div class="note">Every season, episode and film as a simple node, all in one window, no scrolling.</div>
