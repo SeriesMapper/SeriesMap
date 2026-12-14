@@ -2315,7 +2315,8 @@ function itShow(S) {
 function simpleCards(list) {
     const card = S => { const n = total(S), w = seen(S), nx = nextEp(S), left = leftOf(S), lw = lastWatched(S);
         const sn = nx ? S.seasons[nx[0]].n || nx[0] + 1 : (S.seasons.at(-1) || {}).n || S.seasons.length;
-        const art = `<span class="art-sec" data-art-for="${S.id}" data-sn="${sn}" style="background:var(--${S.color})"><b>${S.seasons.length}</b>${poster(S, sn)}</span>`;
+        const art = S.tp ? `<span class="art-sec" style="background:var(--${S.color})"><b>${S.seasons.length}</b>${tvPoster(S)}</span>`      // the same poster it shows opened
+            : `<span class="art-sec" data-art-for="${S.id}" data-sn="1" style="background:var(--${S.color})"><b>${S.seasons.length}</b>${poster(S, 1)}</span>`;
         if (nx) { const s = S.seasons[nx[0]], ep = s.eps[nx[1]], fresh = ep.a && Date.now() - Date.parse(ep.a) < 14 * 86400e3;   // aired in the last two weeks: a green check
             return `<div class="oc v5" data-open="${S.id}" data-tile="${S.id}" style="--cloth:var(--${S.color})">${art}
                 <div class="bd"><span class="k ell">${esc(S.name)}</span><span class="et ell">${esc(ep.t || 'Episode ' + (nx[1] + 1))}</span><span class="mt ell">S${pad(s.n || nx[0] + 1, 10)} · E${pad(nx[1] + 1, 10)}${ep.a && ep.a.slice(0, 4) !== '1970' ? ' · ' + airDay(ep.a) : ''} · ${w}/${n} (${left})</span></div>
@@ -3675,7 +3676,7 @@ function tvSoGrow(id, el) {
     const fl = soFly(el, { left: G.left, top: G.top, width: G.W, height: G.H }, G.PW, tvPoster(S)); fl.id = 'sogrow';
     soG = { kind: 't', id, el, fl };
     setTimeout(() => { if (soG && soG.fl === fl) { soPutT(S, true); zbReveal(); } }, 770);
-    hiShow(S, false).then(src => { if (src && soG && soG.fl === fl) hiPut(fl.querySelector('.art-sec'), src); });
+    if (S.tp) hiShow(S, false).then(src => { if (src && soG && soG.fl === fl) hiPut(fl.querySelector('.art-sec'), src); });      // sharper, same picture
     soInfoT(S).then(X => { if (X && soG && soG.fl === fl) { soG.X = X; if (fl.classList.contains('open')) soPutT(S); } });
     drawNextBox(true);
 }
@@ -3874,7 +3875,7 @@ function drawMo(keepScroll) {
     const nb = win.querySelector('.body'); if (nb && sc) nb.scrollTop = sc;
     const fc = win.querySelector('.fcard'); if (fc) { filmHook(fc); fitFk(fc); requestAnimationFrame(() => fitFk(fc)); }
     { const sb = win.querySelector('.soc .bd'); if (sb) soFit(sb); }
-    { const ta = win.querySelector('.big.tile .tart'), tm = k === 's' && MV(id); if (ta && tm) hiFilm(tm, mo.tile === 'b').then(src => { if (src && win.contains(ta)) hiPut(ta, src); }); }      // the sharp copy
+    { const ta = win.querySelector('.big.tile .tart'), tm = k === 's' && MV(id); if (ta && tm && (mo.tile !== 's' || tm.pp)) hiFilm(tm, mo.tile === 'b').then(src => { if (src && win.contains(ta)) hiPut(ta, src); }); }      // the sharp copy
     const tp = win.querySelector('.big.tp'); if (tp) { const B = tp.getBoundingClientRect(), A = tp.querySelector('.tart').getBoundingClientRect(), wl = (A.left - win.getBoundingClientRect().left) / 2, wr = (A.right + win.getBoundingClientRect().right) / 2;      // a poster's round buttons: halfway between the window's edge and the poster
         tp.querySelectorAll('.fzb.tl, .fzb.bl').forEach(b => b.style.left = (wl + win.getBoundingClientRect().left - B.left) + 'px'); tp.querySelectorAll('.fzb.tr, .fzb.br').forEach(b => b.style.left = (wr - B.left) + 'px'); }
 }
@@ -4900,7 +4901,7 @@ function artStat() {
 let artStatT = 0;
 const artStatLive = () => { if (artStatT) return; artStatT = setTimeout(() => { artStatT = 0; const el = $('artStat'); if (el) el.innerHTML = artStat(); }, 300); };
 // the app's version: bumped with sw.js's CACHE every update, so the two always match
-const APP_V = 230;
+const APP_V = 231;
 function dataPage() {
     return `<div class="dv" style="--dv:#000">Version</div><div class="vcard" id="vcard"><div class="vrow"><span>This app</span><b>v${APP_V}</b></div><div class="vrow"><span>Saved for offline</span><b id="v-off">…</b></div><div class="vrow"><span>Newest online</span><b id="v-new">…</b></div><div class="vst" id="v-st"></div></div>
         <div class="dv" style="--dv:#000">Collection</div><div class="note">Every season, episode and film as a simple node, all in one window, no scrolling.</div>
