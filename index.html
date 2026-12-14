@@ -478,15 +478,11 @@
 
     /* ----- Simple cards, opened (v229): the card itself flies up and grows; its left end widens to the poster -----
        small: the left end black with the year; the right end keeps its fill and round check */
-    .simple .oc.v5 .art-sec.yb { background: #000 !important; }
     .sofly, .win.simp, #nextbox.lite { --panel: #fff; --unread: #e3e3e3; --ink: #1e1e1e; --muted: #6b7280; }
     .oc.v5.sofly { position: fixed; z-index: 14; margin: 0 !important; pointer-events: none; --soez: cubic-bezier(.65,0,.35,1);
         transition: left .55s var(--soez) .2s, top .55s var(--soez) .2s, width .55s var(--soez) .2s, height .55s var(--soez) .2s; }
     .oc.v5.sofly.back { transition: left .55s var(--soez), top .55s var(--soez), width .55s var(--soez), height .55s var(--soez); }
     .sofly .art-sec { transition: width .55s var(--soez) .2s; } .sofly.back .art-sec { transition: width .55s var(--soez); }
-    .sofly .art-sec > b { position: relative; z-index: 1; transition: opacity .22s ease; } .sofly .art-sec.yoff > b { opacity: 0; }
-    .sofly .art-sec .pst { position: absolute; inset: 0; opacity: 0; transition: opacity .45s ease; } .sofly .art-sec.pon .pst { opacity: 1; }
-    .sofly .art-sec > img.hi { z-index: 2; } .sofly .art-sec:not(.pon) > img.hi { opacity: 0 !important; }
     .sofly .bd > *, .sofly .cks > * { transition: opacity .22s ease; } .sofly .bd.dim > *, .sofly .cks.dim > * { opacity: 0; }
     .sofly .cks { position: relative; } .sofly .cks::after { content: ''; position: absolute; inset: 0; background: #000; opacity: 0; transition: opacity .35s ease; } .sofly.open .cks::after { opacity: 1; }
     .sofly.open { pointer-events: auto; }
@@ -506,15 +502,15 @@
     .win.simp .body > * { margin-left: 0; margin-right: 0; }
     .mwin .body > .big.ts { flex: none; width: 100%; max-width: none; aspect-ratio: auto; height: var(--soh, 240px); }
     .soc.oc.v5 { position: relative; height: 100%; margin: 0; }
-    .soc.oc.v5 .art-sec { width: var(--sopw, 150px); } .soc.oc.v5 .cks { width: 40px; } .soc .art-sec.tart { border: 0; container-type: normal; background: #000; } .soc .art-sec > b { display: none; }
+    .soc.oc.v5 .art-sec { width: var(--sopw, 150px); } .soc.oc.v5 .cks { width: 40px; } .soc .art-sec.tart { border: 0; container-type: normal; }
     .soc .cks { width: 40px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: #000 !important; }
     .sob { flex: none; width: 34px; height: 34px; border-radius: 50%; border: 3px solid #000; display: grid; place-items: center; cursor: pointer; background: var(--color-5); }
     .sob svg { width: 56%; height: 56%; fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
     .sob.so-o { background: var(--color-9); } .sob.so-o.on { background: var(--gold); } .sob.sg { background: var(--color-6); } .sob.sbk { background: var(--color-1); }
-    .win.sgrew .soc .tart > * { animation: soIn .45s ease both; } .win.sgrew .soc .bd > * { animation: soIn .3s ease .08s both; }
+    .win.sgrew .soc .bd > * { animation: soIn .3s ease .08s both; }
     .win.sgrew .sob { animation: soPop .4s cubic-bezier(.34,1.56,.64,1) both; } .win.sgrew .sob:nth-child(2) { animation-delay: .06s; } .win.sgrew .sob:nth-child(3) { animation-delay: .12s; } .win.sgrew .sob:nth-child(4) { animation-delay: .18s; }
     @keyframes soIn { from { opacity: 0; } } @keyframes soPop { from { transform: scale(0); } }
-    .win.sout .soc .tart > *, .win.sout .soc .bd > * { opacity: 0; transition: opacity .25s ease; }
+    .win.sout .soc .bd > * { opacity: 0; transition: opacity .25s ease; }
     .win.sout .body > :not(.big) { opacity: 0; transition: opacity .22s ease; }
     .win.sout .sob { transform: scale(0); transition: transform .2s cubic-bezier(.36,0,.66,-.56); } .win.sout .sob:nth-last-child(2) { transition-delay: .03s; } .win.sout .sob:nth-last-child(3) { transition-delay: .06s; } .win.sout .sob:nth-last-child(4) { transition-delay: .09s; }
     .win.simp .big.ts ~ .fcard { flex: 1; min-height: 0; height: auto !important; margin: 4px 0; padding: 12px; background: var(--panel); color: var(--ink); border: 3px solid #000; border-radius: 10px; }
@@ -2319,7 +2315,7 @@ function itShow(S) {
 function simpleCards(list) {
     const card = S => { const n = total(S), w = seen(S), nx = nextEp(S), left = leftOf(S), lw = lastWatched(S);
         const sn = nx ? S.seasons[nx[0]].n || nx[0] + 1 : (S.seasons.at(-1) || {}).n || S.seasons.length;
-        const art = `<span class="art-sec yb"><b class="se">${soYear(S) || S.seasons.length}</b></span>`;
+        const art = `<span class="art-sec" data-art-for="${S.id}" data-sn="${sn}" style="background:var(--${S.color})"><b>${S.seasons.length}</b>${poster(S, sn)}</span>`;
         if (nx) { const s = S.seasons[nx[0]], ep = s.eps[nx[1]], fresh = ep.a && Date.now() - Date.parse(ep.a) < 14 * 86400e3;   // aired in the last two weeks: a green check
             return `<div class="oc v5" data-open="${S.id}" data-tile="${S.id}" style="--cloth:var(--${S.color})">${art}
                 <div class="bd"><span class="k ell">${esc(S.name)}</span><span class="et ell">${esc(ep.t || 'Episode ' + (nx[1] + 1))}</span><span class="mt ell">S${pad(s.n || nx[0] + 1, 10)} · E${pad(nx[1] + 1, 10)}${ep.a && ep.a.slice(0, 4) !== '1970' ? ' · ' + airDay(ep.a) : ''} · ${w}/${n} (${left})</span></div>
@@ -3089,7 +3085,7 @@ function mViewHTML(films, v) {
     // simple: as Television's simple cards
     return `<div class="simple mcards">${films.map(m => { const G = DB.mgroups.find(g => g.films.includes(m.id) && g.kind === 'fr') || DB.mgroups.find(g => g.films.includes(m.id)), col = G ? G.color : 'color-5';
         const when = m.w ? (m.wa ? 'Last played ' + airDay(m.wa) : 'Played · date unknown') : mOut(m) ? 'Not played yet' : m.rel ? 'Out ' + airDay(m.rel) : 'Release date TBA';
-        return `<div class="oc v5${m.w ? ' mw' : ''}" data-mo="s:${m.id}" style="--cloth:var(--${col})"><span class="art-sec yb"><b class="se">${m.y || 'TBA'}</b></span>
+        return `<div class="oc v5${m.w ? ' mw' : ''}" data-mo="s:${m.id}" style="--cloth:var(--${col})"><span class="art-sec" style="background:var(--${col})"><b class="se">${m.y || 'TBA'}</b>${mPoster(m)}</span>
             <div class="bd"><span class="k ell">${esc(m.t)}</span><span class="et ell">${[m.y, m.rt ? m.rt + ' min' : '', m.cert].filter(Boolean).join(' · ') || '—'}</span><span class="mt ell">${when}${mOwn(m) ? ' · Owned' : ''}</span></div>
             <span class="cks" data-a="mplay" data-id="${m.id}" role="button" aria-label="Mark played">${m.w ? `<span class="rnd on">${CHK}</span>` : ''}</span></div>`; }).join('')}</div>`;
 }
@@ -3602,17 +3598,17 @@ const soBars = away => { const h = app.querySelector(':scope > .fix-top'), f = a
 // the flying copy: the card as it is, with the poster waiting (hidden) in its left end
 function soFly(el, T, pw, pst) { const r = el.getBoundingClientRect(), fl = el.cloneNode(true);
     ['data-mo', 'data-open', 'data-tile'].forEach(a => fl.removeAttribute(a)); fl.querySelectorAll('[data-a]').forEach(x => x.removeAttribute('data-a')); fl.classList.add('sofly'); fl.style.transform = '';
-    const as = fl.querySelector('.art-sec'); as.removeAttribute('data-art-for'); as.querySelectorAll('img').forEach(i => i.remove()); as.classList.add('tart'); as.insertAdjacentHTML('beforeend', `<span class="pst">${pst || ''}</span>`);
+    const as = fl.querySelector('.art-sec'); as.removeAttribute('data-art-for'); as.classList.add('tart'); if (pst && !as.querySelector('img')) as.insertAdjacentHTML('beforeend', pst);      // the poster it already shows, just wider
     const aw = el.querySelector('.art-sec').offsetWidth; as.style.width = aw + 'px';
     Object.assign(fl.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' }); document.body.appendChild(fl); el.style.visibility = 'hidden'; void fl.offsetWidth;
-    as.classList.add('yoff'); fl.querySelector('.bd').classList.add('dim'); fl.querySelector('.cks').classList.add('dim');      // the year and the words fade first
+    fl.querySelector('.bd').classList.add('dim'); fl.querySelector('.cks').classList.add('dim');      // the words fade first
     Object.assign(fl.style, { left: T.left + 'px', top: T.top + 'px', width: T.width + 'px', height: T.height + 'px' }); as.style.width = pw + 'px';
     fl._small = [fl.querySelector('.bd').innerHTML, fl.querySelector('.cks').innerHTML, aw]; return fl; }
 // home: the copy, showing the small card again, shrinks back onto it; the year comes back once it has landed
 function soFlyHome(fl, el, done) { const r = el.getBoundingClientRect(), as = fl.querySelector('.art-sec'), bd = fl.querySelector('.bd'), ck = fl.querySelector('.cks');
-    as.classList.remove('pon'); fl.classList.remove('open'); bd.classList.add('dim'); ck.classList.add('dim'); bd.style.cssText = ''; bd.innerHTML = fl._small[0]; ck.innerHTML = fl._small[1];
+    fl.classList.remove('open'); bd.classList.add('dim'); ck.classList.add('dim'); bd.style.cssText = ''; bd.innerHTML = fl._small[0]; ck.innerHTML = fl._small[1];
     fl.classList.add('back'); Object.assign(fl.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' }); as.style.width = fl._small[2] + 'px';
-    setTimeout(() => { as.classList.remove('yoff'); bd.classList.remove('dim'); ck.classList.remove('dim'); }, 550);
+    setTimeout(() => { bd.classList.remove('dim'); ck.classList.remove('dim'); }, 550);
     setTimeout(() => { fl.remove(); el.style.visibility = ''; done && done(); }, 840); }
 // a long title shrinks (down to 12px) until it and every tag fit
 function soFit(bd) { const t = bd.querySelector('.so-t'), g = bd.querySelector('.so-g'); if (!t || !g) return; const kids = [...g.children];
@@ -3662,7 +3658,7 @@ function mSoShrink() { const g = mGrown, S0 = soG; if (!g || !S0 || S0.closing) 
         const el = app.querySelector(`.mcards [data-mo="${g.key}"]`) || g.el; if (!el.isConnected || !T || !m) { soG = null; soBars(false); return render(); }
         soScatter(el, true); el.style.visibility = 'hidden';
         const fl = el.cloneNode(true); ['data-mo'].forEach(a => fl.removeAttribute(a)); fl.querySelectorAll('[data-a]').forEach(x => x.removeAttribute('data-a')); fl.classList.add('sofly', 'open'); fl.style.visibility = '';
-        const as = fl.querySelector('.art-sec'); as.querySelectorAll('img').forEach(i => i.remove()); as.classList.add('tart', 'yoff'); as.insertAdjacentHTML('beforeend', '<span class="pst"></span>');
+        const as = fl.querySelector('.art-sec'); as.classList.add('tart');
         fl._small = [fl.querySelector('.bd').innerHTML, fl.querySelector('.cks').innerHTML, el.querySelector('.art-sec').offsetWidth];
         fl.querySelector('.bd').classList.add('dim'); fl.querySelector('.cks').classList.add('dim'); as.style.width = SO_W().PW + 'px';
         Object.assign(fl.style, { transition: 'none', left: T.left + 'px', top: T.top + 'px', width: T.width + 'px', height: T.height + 'px' }); as.style.transition = 'none'; document.body.appendChild(fl); void fl.offsetWidth; fl.style.transition = ''; as.style.transition = '';
@@ -3685,10 +3681,10 @@ function tvSoGrow(id, el) {
 }
 function soPutT(S, first) { const g = soG; if (!g || g.kind !== 't') return; const fl = g.fl, bd = fl.querySelector('.bd'), ck = fl.querySelector('.cks');
     bd.innerHTML = soBody(S.name, soTagsT(S, g.X)); ck.innerHTML = ''; soFit(bd);
-    if (first) { void bd.offsetWidth; requestAnimationFrame(() => { bd.classList.remove('dim'); ck.classList.remove('dim'); fl.querySelector('.art-sec').classList.add('pon'); fl.classList.add('open'); }); } }
+    if (first) { void bd.offsetWidth; requestAnimationFrame(() => { bd.classList.remove('dim'); ck.classList.remove('dim'); fl.classList.add('open'); }); } }
 function tvSoShrink(id) { const g = soG; if (!g || g.closing) return; g.closing = 1;
     const zb = [...document.querySelectorAll('.zbtn.on:not(.out)')]; zb.forEach(b => b.classList.add('out'));
-    const fl = g.fl, as = fl.querySelector('.art-sec'); as.classList.remove('pon'); fl.querySelector('.bd').classList.add('dim'); fl.classList.remove('open');
+    const fl = g.fl; fl.querySelector('.bd').classList.add('dim'); fl.classList.remove('open');
     const S = DB.shows.find(x => x.id === id), was = g.el.className;
     big = null; geo = null; drawNextBox(false); soBars(true);
     setTimeout(() => { const el = app.querySelector(`.simple [data-open="${id}"]`) || g.el; if (el !== g.el) { soScatter(el, true); el.style.visibility = 'hidden'; } fl.id = '';
@@ -3740,7 +3736,7 @@ function drawMo(keepScroll) {
         if (mo.person) { const P = mo.person; head = P.n; body = castPerson(m, P); }
         else if (mo.cast) { head = 'Cast & crew · ' + m.t; body = castList(m); }
         else if (!mo.set && mo.tile === 's') { const G = SO_W(); simp = true; win.style.setProperty('--soh', G.H + 'px'); win.style.setProperty('--sopw', G.PW + 'px');
-            body = `<div class="big tile ts"><div class="soc oc v5${m.w ? ' mw' : ''}"><span class="art-sec tart">${mPoster(m)}</span><div class="bd sob-d">${soBody(m.t, soTagsM(m))}</div>
+            body = `<div class="big tile ts"><div class="soc oc v5${m.w ? ' mw' : ''}"><span class="art-sec tart" style="background:var(--${(DB.mgroups.find(g => g.films.includes(m.id) && g.kind === 'fr') || DB.mgroups.find(g => g.films.includes(m.id)) || { color: 'color-5' }).color})"><b class="se">${m.y || 'TBA'}</b>${mPoster(m)}</span><div class="bd sob-d">${soBody(m.t, soTagsM(m))}</div>
                 <span class="cks"><span class="sob sl" data-mx="log" role="button" aria-label="Watch log">${ZB_CLOCK}</span>${mOut(m) ? `<span class="sob so-o${m.o ? ' on' : ''}" data-mx="own:${m.o ? 0 : 1}" role="button" aria-label="${m.o ? 'Owned' : 'Not owned'}">${ZB_DISC}</span>` : ''}<span class="sob sg" data-mx="set" role="button" aria-label="Settings">${ZB_GEAR}</span><span class="sob sbk" data-x="back" role="button" aria-label="Back">${ZB_BACK}</span></span></div></div>
               ${filmCard(m)}
               <div class="crew" data-cm="${m.id}">${crewCards(m)}</div>`; }
@@ -4904,7 +4900,7 @@ function artStat() {
 let artStatT = 0;
 const artStatLive = () => { if (artStatT) return; artStatT = setTimeout(() => { artStatT = 0; const el = $('artStat'); if (el) el.innerHTML = artStat(); }, 300); };
 // the app's version: bumped with sw.js's CACHE every update, so the two always match
-const APP_V = 229;
+const APP_V = 230;
 function dataPage() {
     return `<div class="dv" style="--dv:#000">Version</div><div class="vcard" id="vcard"><div class="vrow"><span>This app</span><b>v${APP_V}</b></div><div class="vrow"><span>Saved for offline</span><b id="v-off">…</b></div><div class="vrow"><span>Newest online</span><b id="v-new">…</b></div><div class="vst" id="v-st"></div></div>
         <div class="dv" style="--dv:#000">Collection</div><div class="note">Every season, episode and film as a simple node, all in one window, no scrolling.</div>
