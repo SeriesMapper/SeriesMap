@@ -339,6 +339,53 @@
     /* its dropdown, as Stack Tracker's: hangs off the bottom of the row (the row's bottom corners go square), framed in the row's border, one open at a time,
        the window dimmed behind (header above the dim); opens and closes at once, no animation */
     .logwin .lgdim { display: none; position: fixed; inset: 0; z-index: 7; background: rgba(0,0,0,.82); }
+    /* ----- the watch log (v235) ----- */
+    .lw { --panel: #fff; --ink: #1e1e1e; --muted: #6b7280; }
+    .lw .body { padding: 4px 4px calc(30px + env(safe-area-inset-bottom)); }
+    .lwhd { display: flex; gap: 3px; height: 88px; border: 3px solid #000; border-radius: 10px; background: #000; overflow: hidden; margin-bottom: 4px; }
+    .lwhd .lwp { position: relative; width: 55px; flex: none; background: #111; overflow: hidden; } .lwhd .lwp img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .lwhd .lwb b { font: 700 20px Georgia, serif; }
+    .lwlist { display: flex; flex-direction: column; gap: 4px; }
+    .lwgap { height: 14px; display: flex; align-items: center; justify-content: center; } .lwgap::before { content: ''; width: 48px; height: 3px; border-radius: 2px; background: rgba(255,255,255,.28); }
+    .lwc { display: flex; gap: 3px; height: 52px; border: 3px solid #000; border-radius: 10px; background: #000; overflow: hidden; flex: none; cursor: pointer; }
+    .lwc .lwl { width: 40px; flex: none; display: grid; place-items: center; color: #fff; font: 800 12px Arial, sans-serif; } .lwc .lwl.g { font-size: 11px; letter-spacing: .04em; } .lwc .lwl.plus { font-size: 18px; }
+    .lwb { flex: 1; min-width: 0; background: var(--panel); color: var(--ink); padding: 3px 8px; display: flex; flex-direction: column; justify-content: center; line-height: 1.15; }
+    .lwb small { font: 700 9px Arial, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .lwb small.yes { color: #2e7a4f; } .lwb small.unk { color: #6a5c8a; }
+    .lwb b { font: 700 14px Georgia, serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .lwr { width: 40px; flex: none; display: flex; align-items: center; justify-content: center; }
+    .lwr svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 3.6; stroke-linecap: round; stroke-linejoin: round; }
+    .lwk { position: relative; width: 28px; height: 28px; } .lwk.two { width: 38px; height: 24px; } .lwk.two.w2 { width: 40px; }
+    .lwrc, .lwrn { position: absolute; width: 28px; height: 28px; border-radius: 50%; border: 3px solid #000; display: grid; place-items: center; box-sizing: border-box; }
+    .lwk.two .lwrc, .lwk.two .lwrn { width: 24px; height: 24px; } .lwrc { left: 0; top: 0; z-index: 1; background: #fff; color: #2e7a4f; }
+    .lwrc.yes { background: var(--gold); color: #111; } .lwrc.unk { color: #6a5c8a; } .lwrc.part { background: conic-gradient(var(--done) var(--p), #fff 0); }
+    .lwrn { right: 0; top: 0; background: #fff; color: #111; font: 800 10px/1 Arial, Helvetica, sans-serif; font-variant-numeric: lining-nums tabular-nums; padding: 1px 0 0 7px; }
+    .lwrn.d2 { font-size: 9px; letter-spacing: -.6px; padding-left: 5px; }
+    .lwc.open { border-radius: 10px 10px 0 0; }
+    /* its dropdown, as Stack Tracker's: always under its card, no height till opened (at once), sides and bottom joining it */
+    .lwd { flex: none; width: 100%; height: 0; margin: -4px 0 0; overflow: hidden; border: 0 solid #000; border-width: 0 3px; border-radius: 0 0 10px 10px; background: #e3e3e3; box-sizing: border-box; }
+    .lwd.open { border-bottom-width: 3px; }
+    .lwin { display: flex; flex-direction: column; gap: 4px; padding: 4px; }
+    .lwnow { min-height: 45px; border: 3px solid #000; border-radius: 8px; background: #fff; color: #111; display: flex; align-items: center; justify-content: center; text-align: center; padding: 0 8px; font: 700 13px var(--sans); box-sizing: border-box; }
+    .lwacts { display: flex; height: 45px; border: 3px solid #000; border-radius: 8px; overflow: hidden; background: #fff; box-sizing: border-box; }
+    .lwacts button { flex: 1; min-width: 0; margin: 0; padding: 0 4px; border: 0; border-radius: 0; background: #fff; color: #1e1e1e; font: 600 .78rem Arial, sans-serif; letter-spacing: .3px; cursor: pointer; }
+    .lwacts button + button { border-left: 3px solid #000; } .lwacts button:active { background: #1e1e1e; color: #fff; }
+    .lwacts button.on { background: #1e1e1e; color: #fff; } .lwacts button.del { color: #aa3333; } .lwacts button:disabled { color: #bbb; cursor: default; }
+    .lwacts .ownt { display: flex; align-items: center; justify-content: center; gap: 8px; } .lwacts .ownt .oi { width: 20px; height: 20px; border-radius: 50%; border: 3px solid #000; background: #fff; flex: none; box-sizing: border-box; }
+    .lwacts .ownt.yes { background: #f6e7c2; } .lwacts .ownt.yes .oi { background: var(--gold); } .lwacts .ownt.part .oi { background: conic-gradient(var(--gold) 50%, #fff 0); }
+    .lwlog { border: 3px solid #000; border-radius: 8px; background: #fff; color: #111; max-height: 176px; overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; }
+    .lwlog > div { display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 6px 0 10px; } .lwlog > div + div { border-top: 2px solid #eee; }
+    .lwlog .lgn { width: 22px; height: 22px; flex: none; border-radius: 50%; background: #111; color: #fff; display: grid; place-items: center; font: 800 10px Arial, sans-serif; }
+    .lwlog .lgd { flex: 1; font: 700 13px var(--sans); } .lwlog .lgd small { font-weight: 600; color: var(--muted); }
+    .lwlog .lgx { width: 26px; height: 26px; flex: none; border-radius: 50%; border: 2px solid #000; background: #fff; font: 800 11px var(--sans); cursor: pointer; color: #aa3333; padding: 0; }
+    .lwdate { display: flex; gap: 4px; } .lwdate[hidden] { display: none; }
+    .lwdate input { flex: 1; min-width: 0; height: 45px; border: 3px solid #000; border-radius: 8px; padding: 0 10px; font: 15px var(--sans); background: #fff; color: #111; box-sizing: border-box; }
+    .lwdate button { flex: none; width: 90px; height: 45px; border: 3px solid #000; border-radius: 8px; background: var(--done); color: #fff; font: 700 .78rem Arial, sans-serif; cursor: pointer; } .lwdate button:disabled { background: #bbb; }
+    /* the dim eases in and out; the header, the open card and its dropdown stay above it */
+    .lw .lgdim { display: block; opacity: 0; pointer-events: none; transition: opacity .32s cubic-bezier(.45,0,.55,1); }
+    .lw.ddon .lgdim { opacity: 1; pointer-events: auto; }
+    .lw.ddon .lwc.open, .lw.ddon .lwd.open, .lw .lift { position: relative; z-index: 8; }
+
     .logwin.ddon .lgdim { display: block; } .logwin .sh-head { position: relative; z-index: 9; }
     .fm.lg.open { position: relative; z-index: 8; margin-bottom: 0; border-radius: 8px 8px 0 0; }
     .lgdd { position: relative; z-index: 8; display: flex; flex-direction: column; gap: 4px; margin: 0 0 4px; padding: 4px; background: var(--bg-3); border: 3px solid #000; border-top-width: 0; border-radius: 0 0 8px 8px; }
@@ -2453,56 +2500,163 @@ function mWatch(m, w, unknown) { if (w && !mOut(m)) return toast('Not out yet');
     m.w = w ? 1 : 0; delete m.wa; delete m.wu;
     if (w) { if (unknown) m.wu = 1; else m.wa = new Date().toISOString(); }
     save(); T.sendMovie(m, w, w ? (unknown ? 'unknown' : m.wa) : undefined); }
-// ===== the watch log: every play of a film, in a window of its own over the film =====
-// From Trakt when it's linked (each play with its date), otherwise what's been kept here. A play can be taken off.
-let logEl = null, logSure = -1;
-function openLog(m) {
-    logEl = document.createElement('div'); logEl.className = 'win sp on logwin'; logEl.style.zIndex = 40; logSure = -1; document.body.appendChild(logEl);
-    logEl.onclick = ev => { const b = ev.target.closest('[data-lx]'); if (!b) return; const x = b.dataset.lx;
-        if (x === 'back') { logEl.remove(); logEl = null; return drawMo(true); }
-        if (x === 'again') return askPlayed(m, () => drawLog(m), true);
-        const i = +x.slice(3); if (x.startsWith('rm:')) { if (logSure !== i) { logSure = i; return drawLog(m); } logSure = -1; return logRemove(m, i); } };
-    drawLog(m);
+// ===== the watch log (v235): a small Simple card for each episode (or each play of a film), its right end saying how it
+// stands; tapping the card opens a dropdown under it (as Stack Tracker's: at once, one at a time, the rest dimmed) with
+// its own log of plays and the choices. A series also has a card for the whole series and for each season.
+const lwT = at => at ? new Date(at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '';
+const lwHM = at => new Date(at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+const lwOrd = n => n + (['th', 'st', 'nd', 'rd'][(n % 100 - 20) % 10] || ['th', 'st', 'nd', 'rd'][n % 100] || 'th');
+const lwByNew = (a, b) => (b.at ? Date.parse(b.at) : -1) - (a.at ? Date.parse(a.at) : -1);
+const LW_Q = '<svg viewBox="0 0 24 24"><path d="M9.2 9a3 3 0 1 1 4.2 2.8c-.9.4-1.4 1.1-1.4 2v.7"/><circle cx="12" cy="18" r=".6" fill="currentColor"/></svg>',
+    LW_K = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>', LW_BG = { no: '#e3e3e3', unk: '#8a7ca8', yes: 'var(--done)', soon: '#cfcfcf' };
+// the round(s) in a card's right end: a check (or ? or empty); more than one play, a second round with the count, beside it, behind
+const lwRounds = (m, n, pct) => m === 'part' ? `<span class="lwk"><span class="lwrc part" style="--p:${pct}%"></span></span>`
+    : `<span class="lwk${n > 1 ? ' two' : ''}${n > 9 ? ' w2' : ''}">${n > 1 ? `<span class="lwrn${n > 9 ? ' d2' : ''}">${Math.min(99, n)}</span>` : ''}<span class="lwrc ${m}">${m === 'yes' ? LW_K : m === 'unk' ? LW_Q : ''}</span></span>`;
+const lwMode = L => !L.length ? 'no' : L.some(x => x.at) ? 'yes' : 'unk';
+// an episode's plays: kept as e.log ({ at }, newest first), always in step with what the rest of the app reads (w, wa, pl).
+// Should those change elsewhere (a Trakt sync), the log is made again from them.
+const epLog = e => { const n = e.w ? (e.pl || 1) : 0, wa = realAt(e.wa) || null;
+    if (!Array.isArray(e.log) || e.log.length !== n || (n && (e.log.map(x => x.at).filter(Boolean).sort().pop() || null) !== wa))
+        e.log = n ? [{ at: wa }].concat(Array.from({ length: n - 1 }, () => ({ at: null }))) : [];
+    return e.log; };
+const epFromLog = e => { const L = e.log || []; L.sort(lwByNew); e.w = L.length ? 1 : 0; if (L.length > 1) e.pl = L.length; else delete e.pl;
+    const d = L.map(x => x.at).filter(Boolean).sort().pop(); if (d) e.wa = d; else delete e.wa; if (!L.length) delete e.log; };
+// Trakt, after a play of an episode is taken off or moved: all its plays taken off there, then the ones left put back
+function trEpPlays(S, k, ee) { if (!T.on() || !S.trakt) return; const ep = S.seasons[k].eps[ee], num = ep.n || ee + 1;
+    const body = eps => ({ shows: [{ ids: { trakt: S.trakt }, seasons: [{ number: S.seasons[k].n, episodes: eps }] }] });
+    T.req('/sync/history/remove', { method: 'POST', body: body([{ number: num }]), auth: true })
+        .then(() => { const L = epLog(ep); if (L.length) return T.req('/sync/history', { method: 'POST', body: body(L.map(x => ({ number: num, watched_at: x.at || 'unknown' }))), auth: true }); })
+        .catch(e => toast('Trakt sync: ' + e.message)); }
+// and a film's, after a play is moved
+function trMvPlays(m) { if (!T.on() || !m.trakt) return; const ids = { trakt: m.trakt };
+    T.req('/sync/history/remove', { method: 'POST', body: { movies: [{ ids }] }, auth: true })
+        .then(() => { const L = mLog(m); if (L.length) return T.req('/sync/history', { method: 'POST', body: { movies: L.map(x => ({ ids, watched_at: x.at || 'unknown' })) }, auth: true }); })
+        .then(() => { mLog(m).forEach(x => delete x.hid); save(); }).catch(e => toast('Trakt sync: ' + e.message)); }
+let logEl = null, lwX = null;      // lwX: what's open: { m } (a film) or { S, home } (a series)
+function lwWin() { if (logEl) logEl.remove(); logEl = document.createElement('div'); logEl.className = 'win sp on logwin lw'; logEl.style.zIndex = 40; document.body.appendChild(logEl);
+    logEl.onclick = lwClick; logEl.addEventListener('input', e => { const i = e.target.closest('.lwdate input'); if (i) i.nextElementSibling.disabled = !i.value; }); }
+function openLog(m) { lwWin(); lwX = { m }; lwDraw();
     if (T.on() && m.trakt) T.req('/sync/history/movies/' + m.trakt + '?limit=200', { auth: true }).then(r => { if (!Array.isArray(r)) return;
-        m.log = r.map(h => ({ at: realAt(h.watched_at), hid: h.id })); mFromLog(m); save(); if (logEl) drawLog(m); }).catch(() => {});
-}
-function drawLog(m) {
-    if (!logEl) return; const L = mLog(m), when = at => at ? new Date(at).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) + ' · ' + new Date(at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : 'Date unknown';
-    logEl.innerHTML = `<div class="sh-head"><div class="bk" data-lx="back">Back</div><h2>Watch log</h2></div><div class="body">
-        <div class="nx"><div class="nl"><div class="k">${L.length} play${L.length === 1 ? '' : 's'}</div><div class="t">${esc(m.t)}</div></div><div class="btn nb" data-lx="again">Rewatch</div></div>
-        ${L.length ? L.map((x, i) => `<div class="fm w"><div class="n">${L.length - i}</div><div class="t">${when(x.at)}</div><div class="ib ${logSure === i ? 'red' : ''}" data-lx="rm:${i}">${logSure === i ? 'Sure?' : '✕'}</div></div>`).join('') : '<div class="note">No plays yet.</div>'}
-        <div class="note">Tap ✕ twice to take a play off${T.on() && m.trakt ? ', here and on Trakt' : ''}.</div></div>`;
-}
+        m.log = r.map(h => ({ at: realAt(h.watched_at), hid: h.id })); mFromLog(m); save(); if (logEl && lwX && lwX.m === m && !lwOpenDD()) lwDraw(); }).catch(() => {}); }
+function openShowLog(S, home) { lwWin(); lwX = { S, home }; lwDraw();
+    const n = nextEp(S), b = logEl.querySelector('.body'), c = n && logEl.querySelector(`.lwc[data-c="e:${n[0]}:${n[1]}"]`);      // opens at the next episode
+    if (b && c) b.scrollTop = Math.max(0, c.offsetTop - b.offsetTop - 140); }
+const drawLog = () => lwDraw(), drawShowLog = () => lwDraw();      // (what else calls them)
+function lwBack() { const x = lwX; logEl.remove(); logEl = null; lwX = null; if (x.m) return drawMo(true); if (x.home) return drawNextBox(false, true); return openMore(x.S); }
+// ---- what each card says ----
+function lwCard(key) { const p = key.split(':');
+    if (p[0] === 'e') { const S = lwX.S, k = +p[1], ee = +p[2], e = S.seasons[k].eps[ee], out = aired(e), L = epLog(e), m = out ? lwMode(L) : 'soon', last = L.find(x => x.at);
+        const line = !out ? 'Airs ' + airDay(e.a) : m === 'no' ? 'Not watched' : m === 'unk' ? 'Watched · date unknown' : 'Watched ' + lwT(last.at) + (L.length > 1 ? ' · ×' + L.length : '');
+        return `<span class="lwl">E${e.n || ee + 1}</span><span class="lwb"><small>S${S.seasons[k].n || k + 1} · E${e.n || ee + 1}</small><b>${esc(e.t || 'Episode ' + (e.n || ee + 1))}</b><small class="${m}">${line}${e.o ? ' · Owned' : ''}</small></span><span class="lwr" style="background:${LW_BG[m]}">${lwRounds(m === 'soon' ? 'no' : m, L.length)}</span>`; }
+    if (p[0] === 'g') { const eps = lwGrp(p[1]), out = eps.filter(aired), w = out.filter(e => e.w).length, o = out.filter(e => e.o).length, m = !out.length ? 'no' : w === out.length ? 'yes' : w ? 'part' : 'no';
+        const wl = p[1] === 'a' ? lwX.S.wl : lwX.S.wl || lwX.S.seasons[+p[1]].wl;
+        return `<span class="lwl g">${p[1] === 'a' ? 'ALL' : 'S' + (lwX.S.seasons[+p[1]].n || +p[1] + 1)}</span><span class="lwb"><small>${p[1] === 'a' ? 'Whole series' : 'Season ' + (lwX.S.seasons[+p[1]].n || +p[1] + 1)}${wl ? ' · Watchlist' : ''}</small><b>${w} of ${eps.length} watched</b><small class="${o && o === out.length ? 'yes' : 'no'}">${!out.length ? 'Not out yet' : o === out.length ? 'All owned' : o ? o + ' of ' + out.length + ' owned' : 'None owned'}</small></span><span class="lwr" style="background:${m === 'part' ? '#cfe9d9' : LW_BG[m]}">${lwRounds(m, 1, out.length ? Math.round(w / out.length * 100) : 0)}</span>`; }
+    const m = lwX.m, Lg = mLog(m);
+    if (p[0] === 'new') return `<span class="lwl plus">＋</span><span class="lwb"><small>${Lg.length ? lwOrd(Lg.length + 1) + ' play' : esc(m.t)}</small><b>${Lg.length ? 'Log another play' : esc(m.t)}</b><small class="no">${!mOut(m) ? 'Not out yet' : Lg.length ? 'Not logged yet' : 'Not watched'}${mOwn(m) ? ' · Owned' : ''}</small></span><span class="lwr" style="background:${LW_BG.no}">${lwRounds('no', 0)}</span>`;
+    const x = Lg[+p[1]], n = lwPlays().indexOf(x) + 1, md = x.at ? 'yes' : 'unk';
+    return `<span class="lwl">${x.at ? new Date(x.at).getFullYear() : '—'}</span><span class="lwb"><small>${lwOrd(n)} play of ${Lg.length}</small><b>${esc(m.t)}</b><small class="${md}">${x.at ? 'Watched ' + lwT(x.at) + ' · ' + lwHM(x.at) : 'Watched · date unknown'}</small></span><span class="lwr" style="background:${LW_BG[md]}">${lwRounds(md, 1)}</span>`; }
+const lwGrp = q => q === 'a' ? lwX.S.seasons.flatMap(s => s.eps) : lwX.S.seasons[+q].eps;
+const lwPlays = () => mLog(lwX.m).slice().sort((a, b) => (a.at ? Date.parse(a.at) : Infinity) - (b.at ? Date.parse(b.at) : Infinity));      // oldest first, undated last
+// ---- what each dropdown holds, in Stack Tracker's cards ----
+const lwDate = `<div class="lwdate" hidden><input type="date" max="${new Date().toISOString().slice(0, 10)}"><button type="button" data-w="day" disabled>Set</button></div>`;
+const lwOwnT = (st, txt, off) => `<div class="lwacts"><button type="button" data-w="own" class="ownt ${st}"${off ? ' disabled' : ''}><span class="oi"></span>${txt}</button></div>`;
+function lwDD(key) { const p = key.split(':');
+    if (p[0] === 'e') { const S = lwX.S, e = S.seasons[+p[1]].eps[+p[2]], out = aired(e), L = epLog(e), n = L.length;
+        return `<div class="lwin"><div class="lwnow">S${S.seasons[+p[1]].n || +p[1] + 1} E${e.n || +p[2] + 1} · ${!out ? 'airs ' + airDay(e.a) : !n ? 'Not watched' : n === 1 ? 'Watched once' : 'Watched ' + n + ' times'}</div>
+            ${n ? `<div class="lwlog">${L.map((x, i) => `<div><span class="lgn">${n - i}</span><span class="lgd">${x.at ? lwT(x.at) + '<small> · ' + lwHM(x.at) + '</small>' : 'Date unknown'}</span><button type="button" class="lgx" data-w="rm:${i}" aria-label="Take this play off">✕</button></div>`).join('')}</div>` : ''}
+            <div class="lwacts"><button type="button" data-w="none" class="${!n ? 'on' : ''}"${out ? '' : ' disabled'}>Unwatched</button><button type="button" data-w="unk"${out ? '' : ' disabled'}>${n ? '+ ' : ''}Date unknown</button></div>
+            <div class="lwacts"><button type="button" data-w="now"${out ? '' : ' disabled'}>${n ? '+ ' : ''}Today</button><button type="button" data-w="pick"${out ? '' : ' disabled'}>${n ? '+ ' : ''}On a day…</button></div>${lwDate}
+            ${lwOwnT(e.o ? 'yes' : '', e.o ? 'Owned · tap for not owned' : 'Not owned · tap to own it', !out)}</div>`; }
+    if (p[0] === 'g') { const eps = lwGrp(p[1]), out = eps.filter(aired), w = out.filter(e => e.w).length, o = out.filter(e => e.o).length, left = out.length - w, nm = p[1] === 'a' ? 'Whole series' : 'Season ' + (lwX.S.seasons[+p[1]].n || +p[1] + 1);
+        const wl = p[1] === 'a' ? lwX.S.wl : lwX.S.wl || lwX.S.seasons[+p[1]].wl;
+        return `<div class="lwin"><div class="lwnow">${nm} · ${w}/${out.length} watched · ${o}/${out.length} owned</div>
+            <div class="lwacts"><button type="button" data-w="none" class="${!w ? 'on' : ''}">All unwatched</button><button type="button" data-w="unk"${left ? '' : ' disabled'}>Rest · date unknown</button></div>
+            <div class="lwacts"><button type="button" data-w="now"${left ? '' : ' disabled'}>Rest · today</button><button type="button" data-w="pick"${left ? '' : ' disabled'}>Rest · on a day…</button></div>${lwDate}
+            ${lwOwnT(o && o === out.length ? 'yes' : o ? 'part' : '', o && o === out.length ? 'All owned · tap for none' : o ? o + ' of ' + out.length + ' owned · tap to own all' : 'None owned · tap to own all', !out.length)}
+            <div class="lwacts"><button type="button" data-w="wl" class="${wl ? 'on' : ''}">${wl ? 'On the watchlist · tap to take off' : 'Put on the watchlist (unmarks it)'}</button></div></div>`; }
+    const m = lwX.m, ok = mOut(m), own = lwOwnT(mOwn(m) ? 'yes' : '', mOwn(m) ? 'Owned · tap for not owned' : 'Not owned · tap to own it', !ok);
+    if (p[0] === 'new') return `<div class="lwin"><div class="lwnow">${!ok ? esc(m.t) + ' · not out yet' : mLog(m).length ? 'A new play of ' + esc(m.t) : esc(m.t) + ' · not watched'}</div>
+            <div class="lwacts"><button type="button" data-w="unk"${ok ? '' : ' disabled'}>Date unknown</button><button type="button" data-w="now"${ok ? '' : ' disabled'}>Today</button><button type="button" data-w="pick"${ok ? '' : ' disabled'}>On a day…</button></div>${lwDate}${own}</div>`;
+    const x = mLog(m)[+p[1]], tod = x.at && new Date(x.at).toDateString() === new Date().toDateString();
+    return `<div class="lwin"><div class="lwnow">This play · ${x.at ? lwT(x.at) + ' · ' + lwHM(x.at) : 'date unknown'}</div>
+            <div class="lwacts"><button type="button" data-w="none" class="del">Take this play off</button><button type="button" data-w="unk" class="${!x.at ? 'on' : ''}">Date unknown</button></div>
+            <div class="lwacts"><button type="button" data-w="now" class="${tod ? 'on' : ''}">Today</button><button type="button" data-w="pick" class="${x.at && !tod ? 'on' : ''}">${x.at && !tod ? 'On ' + lwT(x.at) : 'On a day…'}</button></div>${lwDate}${own}</div>`; }
+// ---- the window ----
+function lwHead() { const x = lwX;
+    if (x.m) { const m = x.m, n = mLog(m).length; return `<div class="lwhd"><span class="lwp">${mPoster(m)}</span><span class="lwb"><small>${n ? n + (n === 1 ? ' play' : ' plays') : mOut(m) ? 'Not watched' : 'Not out yet'}</small><b>${esc(m.t)}</b><small>${mOwn(m) ? 'Owned' : 'Not owned'}</small></span></div>`; }
+    const S = x.S, eps = S.seasons.flatMap(s => s.eps), out = eps.filter(aired), w = eps.filter(e => e.w).length, o = out.filter(e => e.o).length;
+    return `<div class="lwhd"><span class="lwp">${tvPoster(S)}</span><span class="lwb"><small>${w} of ${eps.length} watched</small><b>${esc(S.name)}</b><small>${o && o === out.length ? 'All owned' : o ? o + ' of ' + out.length + ' owned' : 'None owned'}</small></span></div>`; }
+const lwOne = key => `<div class="lwc" data-c="${key}">${lwCard(key)}</div><div class="lwd" data-d="${key}"></div>`;
+function lwDraw() { if (!logEl || !lwX) return; const b0 = logEl.querySelector('.body'), top = b0 ? b0.scrollTop : 0; let h = '';
+    if (lwX.m) { const L = mLog(lwX.m); h = lwPlays().map(x => lwOne('p:' + L.indexOf(x))).join('') + lwOne('new'); }
+    else { const S = lwX.S; h = lwOne('g:a') + S.seasons.map((s, k) => s.eps.length ? `<div class="lwgap"></div>` + lwOne('g:' + k) + s.eps.map((e, ee) => lwOne(`e:${k}:${ee}`)).join('') : '').join(''); }
+    logEl.innerHTML = `<div class="sh-head"><div class="bk" data-lx="back">Back</div><h2>Watch log</h2></div><div class="lgdim" data-lx="dim"></div><div class="body">${lwHead()}<div class="lwlist">${h}</div></div>`;
+    const b = logEl.querySelector('.body'); b.scrollTop = top; b.addEventListener('scroll', lwClamp, { passive: true }); lwSync(); }
+// ---- the dropdown: one open at a time, opening and closing at once; the rest dims behind it ----
+const lwOpenDD = () => logEl && logEl.querySelector('.lwd.open');
+const lwSync = () => logEl && logEl.classList.toggle('ddon', !!lwOpenDD());
+function lwShut(dd, now) { if (!dd) return; const row = dd.previousElementSibling;
+    if (!now) [dd, row].forEach(e => { e.classList.add('lift'); clearTimeout(e._lt); e._lt = setTimeout(() => e.classList.remove('lift'), 340); });      // above the dim while it fades
+    dd.classList.remove('open'); dd.style.height = ''; dd.innerHTML = ''; row.classList.remove('open'); lwSync(); }
+const lwFit = dd => { dd.style.height = (dd.firstElementChild.offsetHeight + 3) + 'px'; };      // + its bottom border
+function lwOpen(row) { const dd = row.nextElementSibling; logEl.querySelectorAll('.lwd.open').forEach(o => { if (o !== dd) lwShut(o, true); });
+    dd.innerHTML = lwDD(row.dataset.c); dd.classList.add('open'); row.classList.add('open'); lwFit(dd); lwSync(); requestAnimationFrame(lwKeep); }
+// it can't leave the screen: the list scrolls just enough to keep the card and its dropdown in view (4px to spare), and
+// while it's open, no further than that
+function lwRange() { const dd = lwOpenDD(); if (!dd) return null; const b = logEl.querySelector('.body'), br = b.getBoundingClientRect(), hd = logEl.querySelector('.sh-head').getBoundingClientRect();
+    const r = dd.previousElementSibling.getBoundingClientRect(), d = dd.getBoundingClientRect(), h = parseFloat(dd.style.height) || d.height, top = Math.max(br.top, hd.bottom) + 4, bot = Math.min(br.bottom, innerHeight) - 4, y = b.scrollTop;
+    const a = r.top + y - top, c = d.top + h + y - bot; return { min: Math.max(0, Math.min(a, c)), max: Math.max(a, c) }; }
+let lwSettle = 0;
+function lwKeep() { const R = lwRange(); if (!R) return; const b = logEl.querySelector('.body'), to = Math.max(R.min, Math.min(R.max, b.scrollTop)); if (Math.abs(to - b.scrollTop) > 1) { lwSettle = Date.now() + 450; b.scrollTo({ top: to, behavior: 'smooth' }); } }
+function lwClamp() { if (!lwOpenDD() || Date.now() < lwSettle) return; const R = lwRange(); if (!R) return; const b = logEl.querySelector('.body'); if (b.scrollTop > R.max + .5) b.scrollTop = R.max; else if (b.scrollTop < R.min - .5) b.scrollTop = R.min; }
+// ---- choosing ----
+function lwDo(key, w, at) { const p = key.split(':'), now = new Date().toISOString();
+    if (p[0] === 'e') { const S = lwX.S, k = +p[1], ee = +p[2], e = S.seasons[k].eps[ee];
+        if (w === 'own') { if (!aired(e)) return; if (e.o) delete e.o; else e.o = 1; S.updated = Date.now(); return save(); }
+        if (w === 'none') { epSet(S, k, ee, 'not'); delete e.log; return; }
+        if (w.startsWith('rm:')) { const L = epLog(e); L.splice(+w.slice(3), 1); epFromLog(e); trEpPlays(S, k, ee); S.updated = Date.now(); return save(); }
+        if (!aired(e)) return toast('Not out yet');
+        const t = w === 'unk' ? null : w === 'now' ? now : at; epLog(e).unshift({ at: t }); epFromLog(e); T.send(S, k, ee, true, t || 'unknown'); S.lastTick = S.updated = Date.now(); return save(); }
+    if (p[0] === 'g') { const S = lwX.S, q = p[1] === 'a' ? null : +p[1], eps = q === null ? S.seasons.map((s, k) => s.eps.map((e, ee) => [k, ee])).flat() : S.seasons[q].eps.map((e, ee) => [q, ee]);
+        if (w === 'own') { const out = eps.map(([k, ee]) => S.seasons[k].eps[ee]).filter(aired); return groupSet(S, q, out.length && out.every(e => e.o) ? 'unown' : 'own'); }
+        if (w === 'none') { groupSet(S, q, 'not'); eps.forEach(([k, ee]) => delete S.seasons[k].eps[ee].log); return; }
+        if (w === 'wl') { const on = q === null ? S.wl : S.wl || S.seasons[q].wl;
+            if (!on) return groupSet(S, q, 'wl');
+            if (q === null) { delete S.wl; S.seasons.forEach(s => delete s.wl); } else { delete S.seasons[q].wl; if (S.wl) { delete S.wl; S.seasons.forEach((s, k) => { if (k !== q) s.wl = 1; }); } }
+            if (T.on() && S.trakt) T.req('/sync/watchlist/remove', { method: 'POST', body: { shows: [Object.assign({ ids: { trakt: S.trakt } }, q === null ? {} : { seasons: [{ number: S.seasons[q].n }] })] }, auth: true }).catch(() => {});
+            S.updated = Date.now(); return save(); }
+        const t = w === 'unk' ? null : w === 'now' ? now : at;      // the rest: every episode out and not watched yet, watched then
+        eps.forEach(([k, ee]) => { const e = S.seasons[k].eps[ee]; if (!aired(e) || e.w) return; e.log = [{ at: t }]; epFromLog(e); T.send(S, k, ee, true, t || 'unknown'); });
+        S.lastTick = S.updated = Date.now(); return save(); }
+    const m = lwX.m;
+    if (w === 'own') { if (!mOut(m)) return; if (m.o) delete m.o; else m.o = 1; return save(); }
+    if (p[0] === 'new') { if (!mOut(m)) return toast('Not out yet'); const t = w === 'unk' ? null : w === 'now' ? now : at; mLog(m).unshift({ at: t }); mLog(m).sort(lwByNew); mFromLog(m); save(); return T.sendMovie(m, true, t || 'unknown'); }
+    const i = +p[1], x = mLog(m)[i]; if (!x) return;
+    if (w === 'none') return logRemove(m, i);      // (it redraws when Trakt has it)
+    x.at = w === 'unk' ? null : w === 'now' ? now : at; delete x.hid; mLog(m).sort(lwByNew); mFromLog(m); save(); trMvPlays(m); }
+function lwClick(ev) { const t = ev.target;
+    if (t.closest('[data-lx="back"]')) return lwBack();
+    if (t.closest('[data-lx="dim"]')) return lwShut(lwOpenDD());
+    const row = t.closest('.lwc'); if (row) { const dd = row.nextElementSibling; return dd.classList.contains('open') ? lwShut(dd) : lwOpen(row); }      // anywhere on the card
+    const b = t.closest('[data-w]'); if (!b || b.disabled) return; const dd = b.closest('.lwd'), key = dd.dataset.d, w = b.dataset.w;
+    if (w === 'pick') { const p = dd.querySelector('.lwdate'); p.hidden = !p.hidden; lwFit(dd); requestAnimationFrame(lwKeep); if (!p.hidden) { const i = p.querySelector('input'); i.focus(); try { i.showPicker(); } catch (_) {} } return; }
+    let at;
+    if (w === 'day') { const v = dd.querySelector('.lwdate input').value; if (!v) return; const [y, mo, d] = v.split('-').map(Number); at = new Date(y, mo - 1, d, 20, 0).toISOString(); }
+    lwDo(key, w === 'day' ? 'at' : w, at);
+    // after a change: an episode's own owning or a play taken off keeps its dropdown open, showing the new state; anything else shuts it
+    const stay = w === 'own' || (w.startsWith('rm:') && key[0] === 'e' && epLog(lwX.S.seasons[+key.split(':')[1]].eps[+key.split(':')[2]]).length);
+    if (key[0] === 'e' && !stay) { const r = dd.previousElementSibling; r.innerHTML = lwCard(key); logEl.querySelector('.lwhd').outerHTML = lwHead(); lwShut(dd);
+        ['g:a', 'g:' + key.split(':')[1]].forEach(g => { const c = logEl.querySelector(`.lwc[data-c="${g}"]`); if (c) c.innerHTML = lwCard(g); }); return; }
+    if (stay) { lwDraw(); const r = logEl.querySelector(`.lwc[data-c="${key}"]`); if (r) { const d2 = r.nextElementSibling; d2.innerHTML = lwDD(key); d2.classList.add('open'); r.classList.add('open'); lwFit(d2); lwSync(); } return; }
+    lwDraw(); }
 async function logRemove(m, i) {
     const L = mLog(m), x = L[i]; if (!x) return;
     if (T.on() && m.trakt) { try { if (x.hid) await T.req('/sync/history/remove', { method: 'POST', body: { ids: [x.hid] }, auth: true });
         else if (L.length === 1) await T.req('/sync/history/remove', { method: 'POST', body: { movies: [{ ids: { trakt: m.trakt } }] }, auth: true }); } catch (e) { toast('Trakt: ' + e.message); return drawLog(m); } }
     L.splice(i, 1); mFromLog(m); save(); drawLog(m);
 }
-// ----- a series' watch log: every play of its episodes, newest first, in the same window as a film's -----
-// From Trakt when it's linked (each play with its date, rewatches too), otherwise the episodes marked here. A play can be taken off.
-const slogWhen = at => at ? new Date(at).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) + ' · ' + new Date(at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : 'Date unknown';
 // the episodes marked here, as plays
 const slogLocal = S => { const L = []; S.seasons.forEach((s, k) => s.eps.forEach((e, ee) => { if (e.w) L.push({ k, ee, at: realAt(e.wa) }); })); return L; };
-// every episode, season by season under a short divider; on the right of each, whether it's watched and whether it's owned.
-// Tapping that opens a list under it to set either (one open at a time, opening and closing at once).
-const LG_OWN = '<svg viewBox="0 0 24 24" style="width:20px;height:20px"><circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/></svg>';      // a disc: owned
-// the owned | watched pill, on every row of the watch log
-const lgPill = (o, w, ao, aw, off, open, sure) => `<span class="lgpill${open ? ' open' : ''}"><i class="o${o ? ' on' : ''}${off ? ' off' : ''}${sure ? ' sure' : ''}" ${ao}>${sure ? '?' : LG_OWN}</i><i class="w${w ? ' on' : ''}" ${aw}>${LG_CK}</i></span>`;
-const LG_CK = '<svg viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-let slogDD = null, slogSure = null;      // slogSure: a season's or the series' option tapped once, waiting for the second tap      // the episode whose list is open: 'season:episode'
-function openShowLog(S, home) {
-    logEl = document.createElement('div'); logEl.className = 'win sp on logwin'; logEl.style.zIndex = 40; slogDD = null; document.body.appendChild(logEl);
-    logEl.onclick = ev => { const b = ev.target.closest('[data-lx]'); if (!b) return; const x = b.dataset.lx;
-        if (x === 'back') { logEl.remove(); logEl = null; if (home) { drawNextBox(false, true); return; } return openMore(S); }
-        if (x === 'dim') { slogDD = slogSure = null; return drawShowLog(S); }
-        const [a, k, ee] = x.split(':'); if (a === 'dd') { slogDD = slogDD === k + ':' + ee ? null : k + ':' + ee; slogSure = null; return drawShowLog(S); }
-        if (a === 'gown') { if (slogSure !== x) { slogSure = x; return drawShowLog(S); } slogSure = null; const eps = k === 'a' ? S.seasons.flatMap(s => s.eps) : S.seasons[+ee].eps, out = eps.filter(aired);
-            groupSet(S, k === 'a' ? null : +ee, out.length && out.every(e => e.o) ? 'unown' : 'own'); return drawShowLog(S); }
-        if ((k === 's' || k === 'a') && slogSure !== x) { slogSure = x; return drawShowLog(S); }      // a whole season or the series: Sure? first
-        slogSure = null;
-        if (k === 's' || k === 'a') groupSet(S, k === 'a' ? null : +ee, a); else epSet(S, +k, +ee, a); slogDD = null; drawShowLog(S); };
-    drawShowLog(S); }
 // Trakt, when an episode's state is changed rather than first set: every play of them taken off, then one put back with the new date ('unknown': none),
 // so Trakt ends up as it is here (done straight away, in that order: the queue sends adds before removes)
 function trReplace(S, L, when) { if (!T.on() || !S.trakt || !L.length) return;
@@ -2533,30 +2687,6 @@ function groupSet(S, q, a) { const now = new Date().toISOString(), ks = q === nu
     if (T.on() && S.trakt && (wl || was)) T.req(wl ? '/sync/watchlist' : '/sync/watchlist/remove', { method: 'POST', body, auth: true }).catch(() => {});
     if (a === 'now' || a === 'unk' || a === 'rw') S.lastTick = Date.now(); S.updated = Date.now(); save(); }
 // where a set of episodes stands, for the option to light: all out watched (dated or not), none, or on the watchlist
-const grpSt = (eps, wl) => { const o = eps.filter(aired); return wl ? 'wl' : o.length && o.every(e => e.w) ? (o.some(e => realAt(e.wa)) ? 'now' : 'unk') : eps.some(e => e.w) ? '' : 'not'; };
-function drawShowLog(S) {
-    if (!logEl) return; const keep = logEl.querySelector('.body'), top = keep ? keep.scrollTop : 0, all = S.seasons.reduce((a, s) => a + s.eps.length, 0), seen = slogLocal(S).length;
-    const row = (s, k, e, ee) => { const id = k + ':' + ee, out = aired(e), at = realAt(e.wa), open = slogDD === id;
-        const when = e.w ? (at ? 'Watched ' + slogWhen(at) : 'Played · date unknown') + (e.pl > 1 ? ' · ' + e.pl + ' plays' : '') : out ? (e.a ? 'Aired ' + airDay(e.a) : 'Not watched') : 'Airs ' + airDay(e.a);
-        const opt = (a, l, on, off) => `<button class="lgo${on ? ' on' : ''}${off ? ' off' : ''}" ${off ? 'disabled' : `data-lx="${a}:${k}:${ee}"`}>${l}</button>`;
-        return `<div class="fm lg${e.w ? ' w' : ''}${out ? '' : ' u'}${open ? ' open' : ''}"><div class="n">${e.n || ee + 1}</div><div class="t">${esc(e.t || 'Episode ' + (e.n || ee + 1))}<small>${when}${e.o ? ' · Owned' : ''}</small></div>`
-            // the pill: owned on the left (tapped on and off at once), watched on the right (opens its dropdown)
-            + lgPill(e.o, e.w, out ? `data-lx="${e.o ? 'unown' : 'own'}:${k}:${ee}"` : '', `data-lx="dd:${k}:${ee}"`, !out, open) + `</div>`
-            + (open ? `<div class="lgdd"><div class="lgacts">${opt('now', 'Watched today', e.w && at, !out)}${opt('unk', 'Date unknown', e.w && !at, !out)}</div><div class="lgacts">${opt('not', 'Not watched', !e.w)}${opt('rw', 'Rewatch', 0, !e.w)}</div></div>` : ''); };
-    // a whole season's or the series' card: tap it for the same dropdown, to mark all its episodes at once
-    const grp = (id, title, eps, wl) => { const open = slogDD === id, st = grpSt(eps, wl), [g, q] = id.split(':'), w = eps.filter(e => e.w).length;
-        const out = eps.filter(aired), ost = out.length && out.every(e => e.o) ? 'own' : eps.some(e => e.o) ? '' : 'unown';
-        const opt = (a, l, off) => { const sure = slogSure === a + ':' + g + ':' + q; return `<button class="lgo${sure ? ' sure' : st === a || ost === a ? ' on' : ''}" ${off ? 'disabled' : `data-lx="${a}:${g}:${q}"`}>${sure ? 'Sure? Tap again' : l}</button>`; };
-        const gs = slogSure === 'gown:' + g + ':' + q, no = eps.filter(e => e.o).length;
-        return `<div class="lgsd${open ? ' open' : ''}${g === 'a' ? ' all' : ''}" data-lx="dd:${g}:${q}"><b>${title}</b><span>${wl ? '<em>Watchlist</em>' : ''}${no} owned · ${w}/${eps.length}</span>`
-            + lgPill(ost === 'own', st === 'now' || st === 'unk', out.length ? `data-lx="gown:${g}:${q}"` : '', `data-lx="dd:${g}:${q}"`, !out.length, open, gs) + `</div>`
-            + (open ? `<div class="lgdd"><div class="lgacts">${opt('now', 'Watched today')}${opt('unk', 'Date unknown')}</div><div class="lgacts">${opt('not', 'Not watched')}${opt('wl', 'Watchlist')}</div><div class="lgacts">${opt('rw', 'Rewatch', !w)}</div></div>` : ''); };
-    logEl.classList.toggle('ddon', !!slogDD);
-    logEl.innerHTML = `<div class="sh-head"><div class="bk" data-lx="back">Back</div><h2>Watch log</h2></div><div class="lgdim" data-lx="dim"></div><div class="body">
-        <div class="nx"><div class="nl"><div class="k">${seen} of ${all} watched</div><div class="t">${esc(S.name)}</div></div></div>
-        ${grp('a:0', 'Whole series', S.seasons.flatMap(s => s.eps), S.wl)}
-        ${S.seasons.map((s, k) => s.eps.length ? grp('s:' + k, 'Season ' + (s.n || k + 1), s.eps, S.wl || s.wl) + s.eps.map((e, ee) => row(s, k, e, ee)).join('') : '').join('')}</div>`;
-    const b = logEl.querySelector('.body'); if (b) b.scrollTop = top; }
 // two playlists made by themselves, kept up as films are played and come out:
 //  Watchlist: every film out and not played yet, in release order. It takes over a Watchlist already here (from Trakt, or
 //   one named so); a film from Trakt's watchlist joins the library, so it's on it too.
@@ -4914,7 +5044,7 @@ function artStat() {
 let artStatT = 0;
 const artStatLive = () => { if (artStatT) return; artStatT = setTimeout(() => { artStatT = 0; const el = $('artStat'); if (el) el.innerHTML = artStat(); }, 300); };
 // the app's version: bumped with sw.js's CACHE every update, so the two always match
-const APP_V = 234;
+const APP_V = 235;
 function dataPage() {
     return `<div class="dv" style="--dv:#000">Version</div><div class="vcard" id="vcard"><div class="vrow"><span>This app</span><b>v${APP_V}</b></div><div class="vrow"><span>Saved for offline</span><b id="v-off">…</b></div><div class="vrow"><span>Newest online</span><b id="v-new">…</b></div><div class="vst" id="v-st"></div></div>
         <div class="dv" style="--dv:#000">Collection</div><div class="note">Every season, episode and film as a simple node, all in one window, no scrolling.</div>
