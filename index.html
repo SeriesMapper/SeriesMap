@@ -1419,7 +1419,7 @@ async function pullShow(S, quiet) {
 // main: tab main | data | settings.  series: id, build (true = BUILD mode); mode list | map
 let screen = { name: 'main', tab: 'main' }, q = '', searching = false, mode = 'list', openS = new Set(), zoom = null, sure = null, acting = null;
 // the main window's filter, sort and view (kept with the settings)
-const LIB = () => (DB.settings.lib = Object.assign({ filter: 'all', sort: 'manual', desc: false, view: 'cards' }, DB.settings.lib));
+const LIB = () => { const L = DB.settings.lib = Object.assign({ filter: 'all', sort: 'manual', desc: false, view: 'simple' }, DB.settings.lib); if (!['simple', 'clusters', 'posters', 'banners'].includes(L.view)) L.view = 'simple'; return L; };
 const FILTERS = [
     ['all', 'All series', 'Every series you have'],
     ['watching', 'Watching', 'Started, with aired episodes still to watch'],
@@ -1449,11 +1449,10 @@ function unSearch() { clearTimeout(qTimer); if (DB.settings.kind === 'movies') {
 document.addEventListener('pointerdown', e => { if (!e.target.closest('#sort-close')) return; e.preventDefault(); e.stopPropagation(); eatTap = Date.now(); unSearch(); }, true);
 let eatTap = 0;      // the tap that closed the search ends on the Filter / Sort card: it mustn't open the window too
 document.addEventListener('click', e => { if (Date.now() - eatTap < 700) { eatTap = 0; e.preventDefault(); e.stopPropagation(); } }, true);
-const MLIB = () => (DB.settings.mlib = Object.assign({ filter: 'all', sort: 'name', desc: false, view: 'clusters', bcols: 1, pcols: 3 }, DB.settings.mlib));
+const MLIB = () => { const L = DB.settings.mlib = Object.assign({ filter: 'all', sort: 'name', desc: false, view: 'clusters', bcols: 1, pcols: 3 }, DB.settings.mlib); if (!['simple', 'clusters', 'posters', 'banners'].includes(L.view)) L.view = 'simple'; return L; };
 // how Movies shows its films: [key, name, caption]
-const MVIEWS = [['clusters', 'Clusters', 'Every film as its coin'], ['banners', 'Banners', 'Each film’s TMDB backdrop with its title, 1 to 3 across'],
-    ['posters', 'Posters', 'A wall of posters, 3 to 7 across'], ['simple', 'Simple', 'A card each: poster, title, year and length, last played'],
-    ['decades', 'Decades', 'A shelf of posters for each decade, swiped sideways']];
+const MVIEWS = [['simple', 'Simple', 'A card each: poster, title, year and length, last played'], ['clusters', 'Clusters', 'Every film as its coin'],
+    ['posters', 'Posters', 'A wall of posters, 3 to 7 across'], ['banners', 'Banners', 'Each film’s TMDB backdrop with its title, 1 to 3 across']];
 const MFILTERS = [
     ['all', 'All films', 'Every film you have'],
     ['unwatched', 'Not watched', 'Out now, never played'],
@@ -1491,7 +1490,7 @@ function openMSortWin() {
         if (d.s) { if (L.sort === d.s) L.desc = !L.desc; else { L.sort = d.s; L.desc = false; } }
         save(); render(); const top = win.querySelector('.body').scrollTop; openMSortWin(); win.querySelector('.body').scrollTop = top; };
 }
-const VIEWS = [['cards', 'Cards'], ['simple', 'Simple'], ['compact', 'Compact'], ['rings', 'Rings'], ['clusters', 'Clusters'], ['posters', 'Posters'], ['banners', 'Banners']];
+const VIEWS = [['simple', 'Simple'], ['clusters', 'Clusters'], ['posters', 'Posters'], ['banners', 'Banners']];      // the same four views as Movies
 // ----- the Clusters view: every series' map, all the same size, fitted together on the page -----
 // A honeycomb: rows of maps, every other row shifted half a step, so each sits in the nook of the row above with
 // the same small gap all round. As many across as suits the width (about 140px each); in the order picked.
@@ -4901,7 +4900,7 @@ function artStat() {
 let artStatT = 0;
 const artStatLive = () => { if (artStatT) return; artStatT = setTimeout(() => { artStatT = 0; const el = $('artStat'); if (el) el.innerHTML = artStat(); }, 300); };
 // the app's version: bumped with sw.js's CACHE every update, so the two always match
-const APP_V = 231;
+const APP_V = 232;
 function dataPage() {
     return `<div class="dv" style="--dv:#000">Version</div><div class="vcard" id="vcard"><div class="vrow"><span>This app</span><b>v${APP_V}</b></div><div class="vrow"><span>Saved for offline</span><b id="v-off">…</b></div><div class="vrow"><span>Newest online</span><b id="v-new">…</b></div><div class="vst" id="v-st"></div></div>
         <div class="dv" style="--dv:#000">Collection</div><div class="note">Every season, episode and film as a simple node, all in one window, no scrolling.</div>
