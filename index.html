@@ -154,7 +154,7 @@
     .big.tp .tart .ph { position: absolute; inset: 0; display: grid; place-items: center; padding: 5cqw; text-align: center; font: 800 10cqw/1.2 Arial, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: rgba(255,255,255,.5); }
     .big.tb .tart::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 62%; background: linear-gradient(180deg, rgba(0,0,0,0), rgba(0,0,0,.45) 45%, rgba(0,0,0,.82)); pointer-events: none; }
     .big.tb .tart .bt { position: absolute; z-index: 3; left: 3.7cqw; right: 3.7cqw; bottom: 2.7cqw; text-align: center; font: 800 7.2cqw/1.08 var(--sans); color: #fff; text-shadow: 0 1px 6px rgba(0,0,0,.5); text-wrap: balance; }
-    .big.tile .fzb { z-index: 2; } .big.tb .fzb { width: 48px; } .big.tb .fzb.tl, .big.tb .fzb.bl { left: 34px; } .big.tb .fzb.tr, .big.tb .fzb.br { left: calc(100% - 34px); } .big.tb .fzb.tl, .big.tb .fzb.tr { top: 34px; } .big.tb .fzb.bl, .big.tb .fzb.br { top: calc(100% - 34px); }
+    .big.tile .fzb { z-index: 4; }      /* over a banner's title too */ .big.tb .fzb { width: 48px; } .big.tb .fzb.tl, .big.tb .fzb.bl { left: 34px; } .big.tb .fzb.tr, .big.tb .fzb.br { left: calc(100% - 34px); } .big.tb .fzb.tl, .big.tb .fzb.tr { top: 34px; } .big.tb .fzb.bl, .big.tb .fzb.br { top: calc(100% - 34px); }
     .fzb.ck, .fzb.gr, .fzb.bk, .fzb.ow, .zbtn.tc { border-color: #000; } .fzb.ck, .zbtn.tc.ck { background: var(--color-5); } .fzb.gr, .zbtn.tc.gr { background: var(--color-6); } .fzb.bk, .zbtn.tc.bk { background: var(--color-1); }
     .fzb.ow, .zbtn.tc.ow { background: var(--color-9); } .fzb.ow.on, .zbtn.tc.ow.own { background: var(--gold); }
 
@@ -444,7 +444,7 @@
     .v5 .cks { flex: none; width: 45px; padding: 0 3px 0 0; border-left: 3px solid #000; display: grid; place-items: center;
         background: linear-gradient(to top, var(--cloth) calc(3px + (100% - 6px) * var(--f, 0)), var(--unread) 0); background-origin: border-box; }
     .v5 .rnd { width: 24px; height: 24px; padding: 0; box-sizing: border-box; display: grid; place-items: center; border: 3px solid #000; border-radius: 50%; background: var(--panel); color: var(--ink); cursor: pointer; }
-    .v5 .rnd.fresh { color: #2f8a45; }
+    .v5 .rnd.fresh { color: #2f8a45; } .v5 .rnd.pop { animation: soPop .45s cubic-bezier(.34,1.56,.64,1); }
     .v5 .ck { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 3.6; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
     .v5 .cks.gold { background: var(--cloth); cursor: default; }
     .v5 .cks.gold .rnd { background: #000; border: 2px solid #fff; color: #f0cf6e; cursor: default; }
@@ -475,6 +475,62 @@
     .oc.v5 .cks.un .un-u { font: 800 .5rem/1 Arial, sans-serif; letter-spacing: .3px; color: var(--muted); }
     .oc.v5 .cks.un.tba { font: 800 .75rem Arial, sans-serif; }
     .oc.v5 .rnd { width: 28px; height: 28px; }
+
+    /* ----- Simple cards, opened (v229): the card itself flies up and grows; its left end widens to the poster -----
+       small: the left end black with the year; the right end keeps its fill and round check */
+    .simple .oc.v5 .art-sec.yb { background: #000 !important; }
+    .sofly, .win.simp, #nextbox.lite { --panel: #fff; --unread: #e3e3e3; --ink: #1e1e1e; --muted: #6b7280; }
+    .oc.v5.sofly { position: fixed; z-index: 14; margin: 0 !important; pointer-events: none; --soez: cubic-bezier(.65,0,.35,1);
+        transition: left .55s var(--soez) .2s, top .55s var(--soez) .2s, width .55s var(--soez) .2s, height .55s var(--soez) .2s; }
+    .oc.v5.sofly.back { transition: left .55s var(--soez), top .55s var(--soez), width .55s var(--soez), height .55s var(--soez); }
+    .sofly .art-sec { transition: width .55s var(--soez) .2s; } .sofly.back .art-sec { transition: width .55s var(--soez); }
+    .sofly .art-sec > b { position: relative; z-index: 1; transition: opacity .22s ease; } .sofly .art-sec.yoff > b { opacity: 0; }
+    .sofly .art-sec .pst { position: absolute; inset: 0; opacity: 0; transition: opacity .45s ease; } .sofly .art-sec.pon .pst { opacity: 1; }
+    .sofly .art-sec > img.hi { z-index: 2; } .sofly .art-sec:not(.pon) > img.hi { opacity: 0 !important; }
+    .sofly .bd > *, .sofly .cks > * { transition: opacity .22s ease; } .sofly .bd.dim > *, .sofly .cks.dim > * { opacity: 0; }
+    .sofly .cks { position: relative; } .sofly .cks::after { content: ''; position: absolute; inset: 0; background: #000; opacity: 0; transition: opacity .35s ease; } .sofly.open .cks::after { opacity: 1; }
+    .sofly.open { pointer-events: auto; }
+    /* inside an opened card: the title at the top, centred; the tags at the bottom, each full width */
+    .soc .bd.sob-d, .sofly.open .bd { display: flex; flex-direction: column; padding: 10px; gap: 0; }
+    .so-t { flex: none; display: block; text-align: center; font: 800 22px/1.12 var(--sans); color: #111; text-transform: none; letter-spacing: 0; text-wrap: balance; overflow-wrap: anywhere; }
+    .so-g { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 3px; margin-top: 8px; scrollbar-width: none; } .so-g::-webkit-scrollbar { display: none; }
+    .so-g > .tg:first-child { margin-top: auto; }
+    .so-g .tg { display: block; flex: none; padding: 2px 8px; border-radius: 99px; text-align: center; font: 700 10px Arial, sans-serif; font-style: normal; text-transform: none; letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .so-g .tg.yr, .so-g .tg.ln { background: #ececec; color: #333; } .so-g .tg.gn { background: #f6dde5; color: #8a3456; } .so-g .tg.rl { background: #dce9f5; color: #2f5f8a; }
+    .so-g .tg.wt { background: #d8f0e2; color: #2e7a4f; } .so-g .tg.ow { background: #f6e7c2; color: #8a6208; } .so-g .tg.no { background: #ececec; color: #8a8f98; }
+    .so-g .tg.pg { background: #e6e1f0; color: #5b4a86; } .so-g .tg.op { background: #fbf2dc; color: #a07a1a; box-shadow: inset 0 0 0 1.5px #e8cf8f; }
+    /* a film's opened card, in its window */
+    .win.simp .sh-head { display: none; }
+    .win.simp.mwin .body { padding-top: calc(4px + env(safe-area-inset-top)) !important; }
+    .win.simp .body { display: flex; flex-direction: column; overflow: hidden; padding: calc(4px + env(safe-area-inset-top)) 4px calc(4px + env(safe-area-inset-bottom)); }
+    .win.simp .body > * { margin-left: 0; margin-right: 0; }
+    .mwin .body > .big.ts { flex: none; width: 100%; max-width: none; aspect-ratio: auto; height: var(--soh, 240px); }
+    .soc.oc.v5 { position: relative; height: 100%; margin: 0; }
+    .soc.oc.v5 .art-sec { width: var(--sopw, 150px); } .soc.oc.v5 .cks { width: 40px; } .soc .art-sec.tart { border: 0; container-type: normal; background: #000; } .soc .art-sec > b { display: none; }
+    .soc .cks { width: 40px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: #000 !important; }
+    .sob { flex: none; width: 34px; height: 34px; border-radius: 50%; border: 3px solid #000; display: grid; place-items: center; cursor: pointer; background: var(--color-5); }
+    .sob svg { width: 56%; height: 56%; fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+    .sob.so-o { background: var(--color-9); } .sob.so-o.on { background: var(--gold); } .sob.sg { background: var(--color-6); } .sob.sbk { background: var(--color-1); }
+    .win.sgrew .soc .tart > * { animation: soIn .45s ease both; } .win.sgrew .soc .bd > * { animation: soIn .3s ease .08s both; }
+    .win.sgrew .sob { animation: soPop .4s cubic-bezier(.34,1.56,.64,1) both; } .win.sgrew .sob:nth-child(2) { animation-delay: .06s; } .win.sgrew .sob:nth-child(3) { animation-delay: .12s; } .win.sgrew .sob:nth-child(4) { animation-delay: .18s; }
+    @keyframes soIn { from { opacity: 0; } } @keyframes soPop { from { transform: scale(0); } }
+    .win.sout .soc .tart > *, .win.sout .soc .bd > * { opacity: 0; transition: opacity .25s ease; }
+    .win.sout .body > :not(.big) { opacity: 0; transition: opacity .22s ease; }
+    .win.sout .sob { transform: scale(0); transition: transform .2s cubic-bezier(.36,0,.66,-.56); } .win.sout .sob:nth-last-child(2) { transition-delay: .03s; } .win.sout .sob:nth-last-child(3) { transition-delay: .06s; } .win.sout .sob:nth-last-child(4) { transition-delay: .09s; }
+    .win.simp .big.ts ~ .fcard { flex: 1; min-height: 0; height: auto !important; margin: 4px 0; padding: 12px; background: var(--panel); color: var(--ink); border: 3px solid #000; border-radius: 10px; }
+    .win.simp .fcard .fk, .win.simp .fcard .ft { display: none; }
+    .win.simp .fcard .nb-d { color: #222; font-family: Georgia, 'Times New Roman', serif; text-align: center; justify-content: center; }
+    .win.simp .fcard .nb-wait { color: rgba(255,255,255,.7); }
+    .win.simp .body > .crew { flex: none; margin: 0 -4px; padding: 0 4px; scroll-padding: 0 4px; gap: 4px; }
+    /* a series' opened card: its Up next card white, under it; the cast row at the bottom */
+    #nextbox.lite { background: var(--panel); color: var(--ink); border: 3px solid #000 !important; border-radius: 10px; }
+    #nextbox.lite .nb-eps { background: #f3f3f3; border-bottom: 3px solid #000; } #nextbox.lite .nb-eps .c { color: #a3a3a3; } #nextbox.lite .nb-eps .c.w { color: var(--gold); } #nextbox.lite .nb-eps .c.nu { color: var(--done); } #nextbox.lite .nb-eps .c.on { color: #111; } #nextbox.lite .nb-eps .c.ss { border-left-color: rgba(0,0,0,.12); }
+    #nextbox.lite .nb-k { color: var(--muted); } #nextbox.lite .nb-t { color: #111; font-weight: 800; } #nextbox.lite .nb-m span { background: #ececec; color: #555; } #nextbox.lite .nb-m span.fin { background: #f6e7c2; color: #8a6208; }
+    #nextbox.lite .nb-d { color: #222; font-family: Georgia, 'Times New Roman', serif; } #nextbox.lite .nb-bar { margin: 8px 10px 10px; }
+    #nextbox.lite.gold { border-color: var(--gold) !important; }
+    #tcast.lite { padding: 0; } #tcast.lite .cdv { display: none; } #tcast.lite .crew { margin: 0; padding: 0 4px; scroll-padding: 0 4px; gap: 4px; }
+    .zbtn.zso.on { transition-delay: var(--zd, 0s); } .zbtn.zso.on.out { transition: transform .2s cubic-bezier(.36,0,.66,-.56) var(--zo, 0s), opacity .05s calc(var(--zo, 0s) + .15s); }
+    .zbtn.tc.ow.part svg circle:last-child { fill: var(--gold); r: 4.4px; }
     /* rings view */
     .ringgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--margin); }
     .rt { position: relative; padding: 8px 4px 6px; text-align: center; background: var(--bg-2); border: var(--border-width) solid #000; border-radius: var(--card-radius); cursor: pointer; }
@@ -1657,7 +1713,7 @@ function drawNextBox(fresh, quiet) {
     const sc = $('setcard');
     const zl = $('zlog'), zs = $('zset'), zo = $('zown'), zb = $('zbk');
     const zk = $('zback');
-    if (!S) { zl.className = zs.className = zo.className = zb.className = 'zbtn'; zo.dataset.ok = zb.dataset.ok = ''; tvCastRow(null); zk.setAttribute('class', ''); sc.className = 'setc'; box.className = ''; box.innerHTML = ''; box.dataset.k = ''; if (sOpen) { const o = $('sgrow'); if (o) o.remove(); sOpen = null; app.querySelectorAll('.cl').forEach(c => c.style.visibility = ''); } return; }
+    if (!S) { zl.className = zs.className = zo.className = zb.className = 'zbtn'; $('tcast').classList.remove('lite'); zo.dataset.ok = zb.dataset.ok = ''; tvCastRow(null); zk.setAttribute('class', ''); sc.className = 'setc'; box.className = ''; box.innerHTML = ''; box.dataset.k = ''; if (sOpen) { const o = $('sgrow'); if (o) o.remove(); sOpen = null; app.querySelectorAll('.cl').forEach(c => c.style.visibility = ''); } return; }
     if (box.dataset.busy) return;
     const b = geo.box, bw = Math.max(2, 9 * geo.R / 200);     // the rings are 9 wide at the 400 the series is drawn at
     Object.assign(box.style, { left: '8px', top: b.top + 'px', width: (pageW() - 16) + 'px', height: b.h + 'px', borderWidth: bw.toFixed(1) + 'px' });      // the page's full width, a margin each side
@@ -1666,7 +1722,12 @@ function drawNextBox(fresh, quiet) {
     const cR = geo.R, cx = b.left + cR, cy = b.top - 14 - cR, rho = cR * (Math.SQRT2 - 1) / (Math.SQRT2 + 1), D = Math.min(56, 2 * rho * .86), off = rho * Math.SQRT1_2 * 1.0;
     const place = (el, sx, sy) => Object.assign(el.style, { width: D + 'px', height: D + 'px', left: (cx + sx * (cR - rho) - D / 2) + 'px', top: (cy + sy * (cR - rho) - D / 2) + 'px', borderWidth: Math.max(2, bw * .6).toFixed(1) + 'px' });
     const tl = geo.tile ? geo.sq : null;
-    if (tl) { const a = geo.kind === 'b' ? 34 : tl.w * .0858, TD = 48, put = (el, x, y) => Object.assign(el.style, { width: TD + 'px', height: TD + 'px', left: (x - TD / 2) + 'px', top: (y - TD / 2) + 'px', borderWidth: '3px' });      // opened from Posters or Banners: a button in each corner
+    if (tl && geo.kind === 's') { const D = 34, G2 = 10, x = tl.left + tl.w - 3 - 20, y0 = tl.top + tl.h / 2 - (4 * D + 3 * G2) / 2 + D / 2;
+        [zl, zo, zs, zb].forEach((el, i) => { Object.assign(el.style, { width: D + 'px', height: D + 'px', left: (x - D / 2) + 'px', top: (y0 + i * (D + G2) - D / 2) + 'px', borderWidth: '3px' }); el.style.setProperty('--zd', (i * .06) + 's'); el.style.setProperty('--zo', ((3 - i) * .03) + 's'); });
+        Object.assign(box.style, { left: tl.left + 'px', width: tl.w + 'px', borderWidth: '3px' });
+        tvCastRow(S, geo.castTop, fresh); $('tcast').classList.add('lite');
+        zo.innerHTML = ZB_DISC; zb.innerHTML = ZB_BACK; const eps = S.seasons.flatMap(s => s.eps).filter(e => aired(e)); zo.dataset.own = eps.length && eps.every(e => e.o) ? 1 : ''; zo.dataset.part = !zo.dataset.own && S.seasons.some(s => s.eps.some(e => e.o)) ? 1 : ''; }
+    else if (tl) { const a = geo.kind === 'b' ? 34 : tl.w * .0858, TD = 48, put = (el, x, y) => Object.assign(el.style, { width: TD + 'px', height: TD + 'px', left: (x - TD / 2) + 'px', top: (y - TD / 2) + 'px', borderWidth: '3px' });      // opened from Posters or Banners: a button in each corner
         const pw = geo.kind === 'b' ? tl.w : tl.h * 2 / 3, pl = tl.left + (tl.w - pw) / 2, xl = geo.kind === 'b' ? tl.left + a : pl / 2, xr = geo.kind === 'b' ? tl.left + tl.w - a : (pl + pw + innerWidth) / 2;      // a poster's: halfway out to the screen's edge
         put(zl, xl, tl.top + a); put(zo, xr, tl.top + a); put(zb, xl, tl.top + tl.h - a); put(zs, xr, tl.top + tl.h - a);
         tvCastRow(S, b.top + b.h + 10, fresh);
@@ -1678,7 +1739,9 @@ function drawNextBox(fresh, quiet) {
     if (!zk.dataset.k) { const r = mRings(true); zk.innerHTML = cornerTab(r.C, r.RO, r.RW, r.SZ / 382, BACK_TRI, true, 'class="fback" data-a="unbig" role="button" aria-label="Back"') + `<circle cx="${r.C}" cy="${r.C}" r="${r.RO + r.RW / 2 + .5}" fill="var(--bg-1)"/>`; zk.dataset.k = 1; }
     if (fresh || tl) zk.setAttribute('class', ''); else if (!zk.classList.contains('on')) zk.setAttribute('class', 'on');
     const hasLog = S.seasons.some(s => s.eps.some(e => e.w));      // the watch log only when something's been played
-    for (const [el, show] of [[zl, hasLog], [zs, true], [zo, !!tl], [zb, !!tl]]) { el.dataset.ok = show ? 1 : ''; if (!show) { el.className = 'zbtn'; continue; }
+    const so = !!(tl && geo.kind === 's'); [zl, zs, zo, zb].forEach(el => el.classList.toggle('zso', so)); box.classList.toggle('lite', so); if (!so) $('tcast').classList.remove('lite');
+    zo.classList.toggle('part', !!(so && zo.dataset.part));
+    for (const [el, show] of [[zl, hasLog || so], [zs, true], [zo, !!tl], [zb, !!tl]]) { el.dataset.ok = show ? 1 : ''; if (!show) { el.className = 'zbtn'; continue; }
         if (fresh) el.classList.remove('on', 'delay'); else el.classList.add('on'); }
     [[zl, 'ck'], [zs, 'gr'], [zo, 'ow'], [zb, 'bk']].forEach(([el, c]) => { el.classList.toggle('tc', !!tl); el.classList.toggle(c, !!tl); }); zo.classList.toggle('own', !!(tl && zo.dataset.own));
     if (fresh) { clearTimeout(zbReveal.t); zbReveal.t = setTimeout(zbReveal, 1800); }      // shown once the coin has landed (zbReveal from growCluster); this only if that never comes
@@ -1808,6 +1871,7 @@ function nbBarStep(BB) { const BL = BB.querySelector('.nb-lab'), [, parts] = BB.
     }, going.length ? 175 : 0); }
 // the card swaps to whatever is chosen: the details slide fully across, the old off one side as the new comes in from the other
 function nbSwap(dir) {
+    if (soG && soG.kind === 't' && soG.fl.classList.contains('open')) { const X = DB.shows.find(x => x.id === soG.id); if (X) soPutT(X); }
     const box = $('nextbox'), S = DB.shows.find(x => x.id === big); if (!S || !box.querySelector('.nb-info')) return;
     const sel = nbGetSel(S), I = nbInfo(S, sel), info = box.querySelector('.nb-info'), old = info.firstElementChild;
     const key = I.key + (I.end ? I.end.w : ''); if (key === box.dataset.k && dir !== 0) { nbStripTo(box, S, sel || nextEp(S) || nbLast(S), true); return; }
@@ -1943,7 +2007,8 @@ function tvCastRow(S, top, fresh) { const el = $('tcast'); if (!el) return;
     if (el.dataset.id === S.id) return; el.dataset.id = S.id;
     const fill = l => { if (el.dataset.id !== S.id) return; el.innerHTML = `<div class="cdv">Cast &amp; crew</div><div class="crew">${l.length ? l.map(x => pcCard(x, x.j)).join('') : '<div class="note">No cast saved yet: Fill in details in Data, or link Trakt.</div>'}</div>`; };
     const k = TVCAST.get(S.id); if (k) fill(k); else { el.innerHTML = '<div class="cdv">Cast &amp; crew</div><div class="crew"><div class="note">Getting the cast…</div></div>'; tvCast(S).then(fill); }
-    el.onclick = ev => { const c = ev.target.closest('[data-pp]'); if (c) pvOpen(c, $('tgrow'), 't'); }; }
+    el.onclick = ev => { const c = ev.target.closest('[data-pp]'); if (c) pvOpen(c, soArt(), 't'); }; }
+const soArt = () => { const s = $('sogrow'); if (s) return s.querySelector('.art-sec'); return $('tgrow'); };
 // a series' poster or banner, tapped: it springs up to where an opened coin goes, its Up next card under it
 function tvTileGrow(id, el) {
     if (big) return; const kind = el.classList.contains('bn') ? 'b' : 'p', pg = app.querySelector('.page').getBoundingClientRect(), mid = pg.left + pg.width / 2, W = pg.width - 8;
@@ -1958,6 +2023,7 @@ function tvTileGrow(id, el) {
     drawNextBox(true);
 }
 function tvTileShrink(id) {      // its round buttons spring away first, then it goes home
+    if (geo && geo.kind === 's') return tvSoShrink(id);
     const zb = [...document.querySelectorAll('.zbtn.on:not(.out)')];
     if (zb.length && !tvTileShrink.popping) { tvTileShrink.popping = true; zb.forEach(b => b.classList.remove('delay')); void document.body.offsetWidth; zb.forEach(b => b.classList.add('out'));
         return setTimeout(() => { tvTileShrink.popping = false; if (big === id) tvTileShrink(id); }, 160); }
@@ -2253,7 +2319,7 @@ function itShow(S) {
 function simpleCards(list) {
     const card = S => { const n = total(S), w = seen(S), nx = nextEp(S), left = leftOf(S), lw = lastWatched(S);
         const sn = nx ? S.seasons[nx[0]].n || nx[0] + 1 : (S.seasons.at(-1) || {}).n || S.seasons.length;
-        const art = `<span class="art-sec" data-art-for="${S.id}" data-sn="${sn}" style="background:var(--${S.color})"><b>${S.seasons.length}</b>${poster(S, sn)}</span>`;
+        const art = `<span class="art-sec yb"><b class="se">${soYear(S) || S.seasons.length}</b></span>`;
         if (nx) { const s = S.seasons[nx[0]], ep = s.eps[nx[1]], fresh = ep.a && Date.now() - Date.parse(ep.a) < 14 * 86400e3;   // aired in the last two weeks: a green check
             return `<div class="oc v5" data-open="${S.id}" data-tile="${S.id}" style="--cloth:var(--${S.color})">${art}
                 <div class="bd"><span class="k ell">${esc(S.name)}</span><span class="et ell">${esc(ep.t || 'Episode ' + (nx[1] + 1))}</span><span class="mt ell">S${pad(s.n || nx[0] + 1, 10)} · E${pad(nx[1] + 1, 10)}${ep.a && ep.a.slice(0, 4) !== '1970' ? ' · ' + airDay(ep.a) : ''} · ${w}/${n} (${left})</span></div>
@@ -3023,9 +3089,9 @@ function mViewHTML(films, v) {
     // simple: as Television's simple cards
     return `<div class="simple mcards">${films.map(m => { const G = DB.mgroups.find(g => g.films.includes(m.id) && g.kind === 'fr') || DB.mgroups.find(g => g.films.includes(m.id)), col = G ? G.color : 'color-5';
         const when = m.w ? (m.wa ? 'Last played ' + airDay(m.wa) : 'Played · date unknown') : mOut(m) ? 'Not played yet' : m.rel ? 'Out ' + airDay(m.rel) : 'Release date TBA';
-        return `<div class="oc v5${m.w ? ' mw' : ''}" data-mo="s:${m.id}" style="--cloth:var(--${col})"><span class="art-sec" style="background:var(--${col})"><b class="se">${m.y || 'TBA'}</b>${mPoster(m)}</span>
+        return `<div class="oc v5${m.w ? ' mw' : ''}" data-mo="s:${m.id}" style="--cloth:var(--${col})"><span class="art-sec yb"><b class="se">${m.y || 'TBA'}</b></span>
             <div class="bd"><span class="k ell">${esc(m.t)}</span><span class="et ell">${[m.y, m.rt ? m.rt + ' min' : '', m.cert].filter(Boolean).join(' · ') || '—'}</span><span class="mt ell">${when}${mOwn(m) ? ' · Owned' : ''}</span></div>
-            <span class="cks">${m.w ? `<span class="rnd on">${CHK}</span>` : ''}</span></div>`; }).join('')}</div>`;
+            <span class="cks" data-a="mplay" data-id="${m.id}" role="button" aria-label="Mark played">${m.w ? `<span class="rnd on">${CHK}</span>` : ''}</span></div>`; }).join('')}</div>`;
 }
 // banners still to find: the TMDB backdrop of each one coming into sight, a few at a time, kept with the film
 let bnIO = null; const bnQ = []; let bnBusy = 0;
@@ -3447,7 +3513,7 @@ function pvClick(ev) { const P = PV; if (!P || P.closing) return; const el = ev.
         if (P.ctx === 'm' && mo) { mo = { key: 's:' + id, edit: false, term: '', found: [], msg: '', tile: mo.tile, gone: 's:' + id, prev: mo, pvBack: back }; return drawMo(); }
         openMo('s:' + id); mo.pvBack = back; return; } }
 // a person again, once a film opened from their page goes back: their card in the cast row grows again
-function pvAgain(b) { setTimeout(() => { const card = (b.ctx === 'm' ? win : $('tcast')).querySelector(`.pc[data-pp="${b.id}"]`), art = b.ctx === 'm' ? win.querySelector('.big.tile .tart') : $('tgrow');
+function pvAgain(b) { setTimeout(() => { const card = (b.ctx === 'm' ? win : $('tcast')).querySelector(`.pc[data-pp="${b.id}"]`), art = b.ctx === 'm' ? win.querySelector('.big.tile .tart') : soArt();
     if (card && art) { card.scrollIntoView({ block: 'nearest', inline: 'nearest' }); pvOpen(card, art, b.ctx); } }, 60); }
 
 
@@ -3514,7 +3580,122 @@ function tileHome(sel, bars) {
     setTimeout(() => { const x = $('tgrow'); if (x) x.remove(); const e = sel && app.querySelector(sel); if (e) e.style.visibility = ''; }, 460);
     setTimeout(() => app.querySelectorAll(TILES).forEach(c => { c.style.transition = ''; }), 720);
 }
+// ===== Simple cards, opened (v229) =====
+// Tapped, the others fly off past the edges and the bars go; the card flies to the top and grows to its full size (by its
+// real size, never scaled). As it goes its year fades and its left end widens to a poster's width; once it lands the
+// poster dissolves in, the details come in as tags (title at the top, tags at the bottom) and its round buttons pop in
+// down its right end. Under it: the film's card or the series' Up next card, then the cast row along the bottom.
+// Back runs it all backwards.
+const SO_W = () => { const pg = app.querySelector('.page'), r = pg ? pg.getBoundingClientRect() : { left: 0, width: innerWidth }; let p = $('sosafe');
+    if (!p) { p = document.createElement('div'); p.id = 'sosafe'; p.style.cssText = 'position:fixed;left:0;top:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)'; document.body.appendChild(p); }
+    const c = getComputedStyle(p), st = parseFloat(c.paddingTop) || 0, sb = parseFloat(c.paddingBottom) || 0, W = r.width - 8, H = Math.round(Math.min(250, W * .62));
+    return { left: r.left + 4, top: st + 4, W, H, PW: Math.round((H - 6) * 2 / 3), bot: innerHeight - sb - 4 }; };
+let soG = null;
+const soYear = S => ((yearsOf(S) || '').match(/\d{4}/) || [])[0] || S.year || '';
+function soScatter(el, instant) { const r0 = el.getBoundingClientRect(), vy = r0.top + r0.height / 2;
+    app.querySelectorAll('.simple > *').forEach(c => { if (c === el) return; const q = c.getBoundingClientRect(); if (q.bottom < -40 || q.top > innerHeight + 40) return;
+        const dy = q.top + q.height / 2 - vy, k = (innerHeight + 200) / Math.max(60, Math.abs(dy));
+        c.style.transition = instant ? 'none' : 'transform .32s cubic-bezier(.45,0,.55,1)'; c.style.transform = `translateY(${(dy * k - dy + Math.sign(dy || 1) * 40).toFixed(0)}px)`; c.dataset.flew = 1; }); }
+function soBack() { app.querySelectorAll('.simple > [data-flew]').forEach(c => { c.style.transition = 'transform .32s cubic-bezier(.45,0,.55,1)'; c.style.transform = ''; delete c.dataset.flew; });
+    setTimeout(() => app.querySelectorAll('.simple > *').forEach(c => { if (!c.dataset.flew) c.style.transition = ''; }), 360); }
+const soBars = away => { const h = app.querySelector(':scope > .fix-top'), f = app.querySelector('.fix-foot'); if (h) h.classList.toggle('away', away); if (f) f.classList.toggle('away', away); };
+// the flying copy: the card as it is, with the poster waiting (hidden) in its left end
+function soFly(el, T, pw, pst) { const r = el.getBoundingClientRect(), fl = el.cloneNode(true);
+    ['data-mo', 'data-open', 'data-tile'].forEach(a => fl.removeAttribute(a)); fl.querySelectorAll('[data-a]').forEach(x => x.removeAttribute('data-a')); fl.classList.add('sofly'); fl.style.transform = '';
+    const as = fl.querySelector('.art-sec'); as.removeAttribute('data-art-for'); as.querySelectorAll('img').forEach(i => i.remove()); as.classList.add('tart'); as.insertAdjacentHTML('beforeend', `<span class="pst">${pst || ''}</span>`);
+    const aw = el.querySelector('.art-sec').offsetWidth; as.style.width = aw + 'px';
+    Object.assign(fl.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' }); document.body.appendChild(fl); el.style.visibility = 'hidden'; void fl.offsetWidth;
+    as.classList.add('yoff'); fl.querySelector('.bd').classList.add('dim'); fl.querySelector('.cks').classList.add('dim');      // the year and the words fade first
+    Object.assign(fl.style, { left: T.left + 'px', top: T.top + 'px', width: T.width + 'px', height: T.height + 'px' }); as.style.width = pw + 'px';
+    fl._small = [fl.querySelector('.bd').innerHTML, fl.querySelector('.cks').innerHTML, aw]; return fl; }
+// home: the copy, showing the small card again, shrinks back onto it; the year comes back once it has landed
+function soFlyHome(fl, el, done) { const r = el.getBoundingClientRect(), as = fl.querySelector('.art-sec'), bd = fl.querySelector('.bd'), ck = fl.querySelector('.cks');
+    as.classList.remove('pon'); fl.classList.remove('open'); bd.classList.add('dim'); ck.classList.add('dim'); bd.style.cssText = ''; bd.innerHTML = fl._small[0]; ck.innerHTML = fl._small[1];
+    fl.classList.add('back'); Object.assign(fl.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' }); as.style.width = fl._small[2] + 'px';
+    setTimeout(() => { as.classList.remove('yoff'); bd.classList.remove('dim'); ck.classList.remove('dim'); }, 550);
+    setTimeout(() => { fl.remove(); el.style.visibility = ''; done && done(); }, 840); }
+// a long title shrinks (down to 12px) until it and every tag fit
+function soFit(bd) { const t = bd.querySelector('.so-t'), g = bd.querySelector('.so-g'); if (!t || !g) return; const kids = [...g.children];
+    const need = kids.reduce((a, k) => a + k.offsetHeight, 0) + 3 * Math.max(0, kids.length - 1) + 8, room = bd.clientHeight - 20;
+    for (let fs = 22; fs >= 12; fs--) { t.style.fontSize = fs + 'px'; if (t.offsetHeight + need <= room) break; } }
+const soTag = (c, t, id) => `<em class="tg ${c}"${id ? ` id="${id}"` : ''}>${esc(t)}</em>`;
+const xN = n => n > 1 ? ' ×' + n : '';
+// TMDB's score (and a series' age rating and genres), asked once and kept a month
+const soScore = v => v ? 'TMDB ' + (+v).toFixed(1) : '';
+async function soRateM(m) { if (mrRate.get(m.id)) return mrRate.get(m.id); const k = await DRAWDB.get('dt', 'm:' + m.id).catch(() => null); if (k && k.r) { mrRate.set(m.id, k.r); return k.r; }
+    if (!TM.ok()) return null; const id = await mTmdb(m).catch(() => null); if (!id) return null;
+    const r = await tkGet('mr:' + id, 30, async () => { const j = await TM.get('/movie/' + id); return { r: j.vote_average || 0 }; }).catch(() => null); const v = r && (r.v || r).r; if (v) mrRate.set(m.id, v); return v || null; }
+async function soInfoT(S) { if (!TM.ok()) return null; const t = await tvTmdb(S).catch(() => null), id = t && (t.v || t).id; if (!id) return null;
+    const r = await tkGet('tr:' + id, 30, async () => { const j = await TM.get('/tv/' + id + '?append_to_response=content_ratings'), cr = ((j.content_ratings || {}).results || []), us = cr.find(x => x.iso_3166_1 === 'US') || cr[0];
+        return { r: j.vote_average || 0, c: (us && us.rating) || '', g: (j.genres || []).map(x => x.name) }; }).catch(() => null); return r ? (r.v || r) : null; }
+function soTagsM(m) { const out = mOut(m), n = mLog(m).length, rate = mrRate.get(m.id);
+    return [m.y ? soTag('yr', m.y) : '', m.rt ? soTag('ln', m.rt + ' min') : '', soTag('ln', [m.cert || 'Unrated', soScore(rate)].filter(Boolean).join(' · '), 'so-rate'),
+        ...(m.g || []).slice(0, 3).map(g => soTag('gn', g)),
+        soTag('rl', m.rel ? (out ? 'Released ' : 'Releases ') + sDate(m.rel) : out ? 'Released' : 'Release TBA'),
+        m.w ? soTag('wt', (m.wa ? 'Watched ' + sDate(m.wa) : 'Watched') + xN(n)) : soTag('no', out ? 'Not watched' : 'Not out yet'),
+        mOwn(m) ? soTag('ow', 'Owned') : soTag('no', 'Not owned')].join(''); }
+function soTagsT(S, X) { const n = total(S), w = seen(S), lw = lastWatched(S), eps = S.seasons.flatMap(s => s.eps), first = eps.map(e => e.a).filter(a => realAt(a)).sort()[0];
+    const oe = eps.filter(e => e.o).length, ae = eps.filter(e => aired(e)), all = ae.length && ae.every(e => e.o), gs = ((X && X.g && X.g.length ? X.g : (S.tvm && S.tvm.g) || [])).slice(0, 3);
+    const days = lw ? Math.max(0, Math.round((new Date().setHours(0, 0, 0, 0) - new Date(lw).setHours(0, 0, 0, 0)) / 864e5)) : 0, lastDay = eps.filter(e => e.w && realAt(e.wa)).map(e => e.wa).sort().pop();
+    return [soTag('yr', yearsOf(S) || soYear(S) || '—'), soTag('ln', [X && X.c, X && soScore(X.r)].filter(Boolean).join(' · ') || 'Not rated', 'so-rate'), ...gs.map(g => soTag('gn', g)),
+        soTag('rl', first ? 'Premiered ' + sDate(first) : 'Premiere TBA'),
+        n && w === n ? soTag('wt', 'Finished' + (lastDay ? ' ' + sDate(lastDay) : '')) : w ? soTag('wt', 'Last watched ' + (!lw ? 'a while ago' : days <= 0 ? 'today' : days === 1 ? 'yesterday' : days + ' days ago')) : soTag('no', 'Not started'),
+        soTag('pg', S.seasons.length + (S.seasons.length === 1 ? ' season' : ' seasons') + ' · ' + w + '/' + n + ' episodes'),
+        all ? soTag('ow', 'Owned') : oe ? soTag('op', 'Partially owned ' + oe + '/' + n) : soTag('no', 'Not owned')].join(''); }
+const soBody = (t, tags) => `<span class="so-t">${esc(t)}</span><div class="so-g">${tags}</div>`;
+
+// --- a film: its window drawn (out of sight) first, so the card knows where it lands ---
+function mSoGrow(el, key) {
+    if (soG || mGrown) return; const m = MV(key.slice(2)); if (!m) return; const G = SO_W();
+    openMo(key); mo.tile = 's'; mo.gone = key; drawMo(); win.style.visibility = 'hidden';
+    const tg = win.querySelector('.soc'); if (!tg) { win.style.visibility = ''; return; } const T = tg.getBoundingClientRect();
+    soScatter(el); soBars(true);
+    const fl = soFly(el, { left: T.left, top: T.top, width: T.width, height: T.height }, G.PW, mPoster(m));
+    soG = { kind: 'm', key, el, fl }; mGrown = { key, el, simple: 1, moved: [] };
+    setTimeout(() => { if (!soG || soG.fl !== fl) return; win.style.visibility = ''; win.classList.add('grew', 'sgrew'); fl.remove(); setTimeout(() => win.classList.remove('grew', 'sgrew'), 700); }, 770);
+    if (mrRate.get(m.id) === undefined) soRateM(m).then(v => { const t = win.querySelector('#so-rate'); if (v && t && mo && mo.key === key) t.textContent = [m.cert || 'Unrated', soScore(v)].join(' · '); });
+}
+function mSoShrink() { const g = mGrown, S0 = soG; if (!g || !S0 || S0.closing) return; S0.closing = 1;
+    win.classList.remove('grew', 'sgrew'); win.classList.add('sout');
+    setTimeout(() => { const soc = win.querySelector('.soc'), T = soc ? soc.getBoundingClientRect() : null, m = MV(g.key.slice(2));
+        mGrown = null; closeWin(); mo = null; winOff();
+        const el = app.querySelector(`.mcards [data-mo="${g.key}"]`) || g.el; if (!el.isConnected || !T || !m) { soG = null; soBars(false); return render(); }
+        soScatter(el, true); el.style.visibility = 'hidden';
+        const fl = el.cloneNode(true); ['data-mo'].forEach(a => fl.removeAttribute(a)); fl.querySelectorAll('[data-a]').forEach(x => x.removeAttribute('data-a')); fl.classList.add('sofly', 'open'); fl.style.visibility = '';
+        const as = fl.querySelector('.art-sec'); as.querySelectorAll('img').forEach(i => i.remove()); as.classList.add('tart', 'yoff'); as.insertAdjacentHTML('beforeend', '<span class="pst"></span>');
+        fl._small = [fl.querySelector('.bd').innerHTML, fl.querySelector('.cks').innerHTML, el.querySelector('.art-sec').offsetWidth];
+        fl.querySelector('.bd').classList.add('dim'); fl.querySelector('.cks').classList.add('dim'); as.style.width = SO_W().PW + 'px';
+        Object.assign(fl.style, { transition: 'none', left: T.left + 'px', top: T.top + 'px', width: T.width + 'px', height: T.height + 'px' }); as.style.transition = 'none'; document.body.appendChild(fl); void fl.offsetWidth; fl.style.transition = ''; as.style.transition = '';
+        soFlyHome(fl, el, () => { soG = null; });
+        setTimeout(() => { soBack(); soBars(false); }, 480);
+        setTimeout(() => { const y = scrollY; render(); scrollTo(0, y); }, 900); }, 300); }
+
+// --- a series: the copy stays as the opened card; its Up next card and cast row are the coin's own, made white ---
+function tvSoGrow(id, el) {
+    if (big || soG) return; const S = DB.shows.find(x => x.id === id); if (!S) return; const G = SO_W(), CH = 96;
+    const castTop = G.bot - CH, boxTop = G.top + G.H + 4;
+    geo = { tile: 'simple', kind: 's', sq: { left: G.left, top: G.top, w: G.W, h: G.H }, R: 100, box: { left: G.left, top: boxTop, w: G.W, h: castTop - 4 - boxTop }, castTop, moved: [] }; big = id; lockScroll(true);
+    soScatter(el);
+    const fl = soFly(el, { left: G.left, top: G.top, width: G.W, height: G.H }, G.PW, tvPoster(S)); fl.id = 'sogrow';
+    soG = { kind: 't', id, el, fl };
+    setTimeout(() => { if (soG && soG.fl === fl) { soPutT(S, true); zbReveal(); } }, 770);
+    hiShow(S, false).then(src => { if (src && soG && soG.fl === fl) hiPut(fl.querySelector('.art-sec'), src); });
+    soInfoT(S).then(X => { if (X && soG && soG.fl === fl) { soG.X = X; if (fl.classList.contains('open')) soPutT(S); } });
+    drawNextBox(true);
+}
+function soPutT(S, first) { const g = soG; if (!g || g.kind !== 't') return; const fl = g.fl, bd = fl.querySelector('.bd'), ck = fl.querySelector('.cks');
+    bd.innerHTML = soBody(S.name, soTagsT(S, g.X)); ck.innerHTML = ''; soFit(bd);
+    if (first) { void bd.offsetWidth; requestAnimationFrame(() => { bd.classList.remove('dim'); ck.classList.remove('dim'); fl.querySelector('.art-sec').classList.add('pon'); fl.classList.add('open'); }); } }
+function tvSoShrink(id) { const g = soG; if (!g || g.closing) return; g.closing = 1;
+    const zb = [...document.querySelectorAll('.zbtn.on:not(.out)')]; zb.forEach(b => b.classList.add('out'));
+    const fl = g.fl, as = fl.querySelector('.art-sec'); as.classList.remove('pon'); fl.querySelector('.bd').classList.add('dim'); fl.classList.remove('open');
+    const S = DB.shows.find(x => x.id === id), was = g.el.className;
+    big = null; geo = null; drawNextBox(false); soBars(true);
+    setTimeout(() => { const el = app.querySelector(`.simple [data-open="${id}"]`) || g.el; if (el !== g.el) { soScatter(el, true); el.style.visibility = 'hidden'; } fl.id = '';
+        soFlyHome(fl, el, () => { soG = null; lockScroll(false); const y = scrollY; render(); scrollTo(0, y); });
+        setTimeout(() => { soBack(); soBars(false); }, 480); }, 300); }
 function tileAgain(sel) {      // the page redrawn under an open one: its tile hidden again and the others put back out of sight
+    if (geo && geo.kind === 's') { const e = sel && app.querySelector('.simple ' + sel); if (e) { e.style.visibility = 'hidden'; soScatter(e, true); } return; }
     const el = sel && app.querySelector(sel); if (!el || !$('tgrow')) return; el.style.visibility = 'hidden'; tileScatter(el, true); }
 // a film's poster or banner, tapped: its window, drawn out of sight first, says where it lands
 function mTileGrow(el, key) {
@@ -3527,6 +3708,7 @@ function mTileGrow(el, key) {
     mGrown = { key, el, tile: `${kind === 'b' ? '.mban > .bn' : '.ps'}[data-mo="${key}"]`, moved: [] };
 }
 function mShrink() {      // back from the window: the coin shrinks home, the others fly back, the bars return
+    if (mGrown && mGrown.simple) return mSoShrink();
     if (!mShrink.popping) { const zb = win.querySelectorAll('.fzb:not(.out)'); if (zb.length) { mShrink.popping = true; zb.forEach(b => b.classList.add('out')); return setTimeout(() => { mShrink.popping = false; mShrink(); }, 160); } }      // its round buttons spring away first
     const g = mGrown; mGrown = null; const sig = g && mSig(g.key), was = g && MDRAWN.get(g.key);
     closeWin(); mo = null; winOff();      // the page painted again before the coin starts home
@@ -3546,6 +3728,7 @@ function mShrink() {      // back from the window: the coin shrinks home, the ot
 // a coin opened in its window is the very drawing shown among the others, only bigger (as a series' is), so it doesn't change as it grows
 const bigSvg = d => `<svg viewBox="0 0 ${d.SZ} ${d.SZ}">${d.g}</svg>`;
 function drawMo(keepScroll) {
+    let simp = false;
     autoWL();
     const b = win.querySelector('.body'), sc = keepScroll && b ? b.scrollTop : 0;
     const [k, id] = mo.key.split(':'), size = Math.max(200, Math.min(pageW() - 8, (innerHeight || 800) - 64)); win.style.setProperty('--ring', size + 'px');
@@ -3556,6 +3739,11 @@ function drawMo(keepScroll) {
         // the film's view: its coin, its watch card, and a Settings card that opens everything else
         if (mo.person) { const P = mo.person; head = P.n; body = castPerson(m, P); }
         else if (mo.cast) { head = 'Cast & crew · ' + m.t; body = castList(m); }
+        else if (!mo.set && mo.tile === 's') { const G = SO_W(); simp = true; win.style.setProperty('--soh', G.H + 'px'); win.style.setProperty('--sopw', G.PW + 'px');
+            body = `<div class="big tile ts"><div class="soc oc v5${m.w ? ' mw' : ''}"><span class="art-sec tart">${mPoster(m)}</span><div class="bd sob-d">${soBody(m.t, soTagsM(m))}</div>
+                <span class="cks"><span class="sob sl" data-mx="log" role="button" aria-label="Watch log">${ZB_CLOCK}</span>${mOut(m) ? `<span class="sob so-o${m.o ? ' on' : ''}" data-mx="own:${m.o ? 0 : 1}" role="button" aria-label="${m.o ? 'Owned' : 'Not owned'}">${ZB_DISC}</span>` : ''}<span class="sob sg" data-mx="set" role="button" aria-label="Settings">${ZB_GEAR}</span><span class="sob sbk" data-x="back" role="button" aria-label="Back">${ZB_BACK}</span></span></div></div>
+              ${filmCard(m)}
+              <div class="crew" data-cm="${m.id}">${crewCards(m)}</div>`; }
         else if (!mo.set && mo.tile) { const tb = mo.tile === 'b', src = tb ? mBanSrc(m) : '';
             body = `<div class="big tile ${tb ? 'tb' : 'tp'}"><div class="tart${m.w ? ' w' : ''}">${tb ? (src ? `<img src="${src}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : '') + `<span class="bt">${esc(m.t)}</span>` : `<span class="ph">${esc(m.t)}</span>${mPoster(m)}`}</div>
                 ${mLog(m).length ? `<div class="fzb tl ck" data-mx="log" role="button" aria-label="Watch log">${ZB_CLOCK}</div>` : ''}${mOut(m) ? `<div class="fzb tr ow${m.o ? ' on' : ''}" data-mx="own:${m.o ? 0 : 1}" role="button" aria-label="${m.o ? 'Owned' : 'Not owned'}">${ZB_DISC}</div>` : ''}
@@ -3676,6 +3864,7 @@ function drawMo(keepScroll) {
     // a film's own window: its head slides up off the screen as it opens (Back is the tab on the coin); drawn again, it stays gone
     const GL = k === 'g' && DB.mgroups.find(x => x.id === id);      // a playlist's own window goes the same way
     const film = (k === 's' && !mo.pick && !mo.set && !mo.cast && !mo.person) || (GL && (GL.kind === 'list' || GL.kind === 'tlist') && !mo.edit && !mo.det && !mo.sug) || (GL && GL.kind === 'fr' && !mo.edit && grpItems(GL).length <= 10), gone = film && mo.gone === mo.key;
+    win.classList.toggle('simp', simp);
     win.innerHTML = `<div class="sh-head${gone ? ' away' : ''}"><div class="bk" data-x="back">Back</div><h2><span>${esc(head)}</span></h2></div><div class="body${mo.sug && T.ok() ? ' dbody' : ''}">${body}</div>`;
     if (mo.sug) discDraw();
     if (film && !gone) { mo.gone = mo.key; const h = win.querySelector('.sh-head'); requestAnimationFrame(() => requestAnimationFrame(() => h.classList.add('away'))); }
@@ -3688,6 +3877,7 @@ function drawMo(keepScroll) {
         win.querySelectorAll('.big .ep').forEach(el => { const m = f[+el.dataset.e]; if (m && mOut(m)) el.dataset.mw = m.id; }); }
     const nb = win.querySelector('.body'); if (nb && sc) nb.scrollTop = sc;
     const fc = win.querySelector('.fcard'); if (fc) { filmHook(fc); fitFk(fc); requestAnimationFrame(() => fitFk(fc)); }
+    { const sb = win.querySelector('.soc .bd'); if (sb) soFit(sb); }
     { const ta = win.querySelector('.big.tile .tart'), tm = k === 's' && MV(id); if (ta && tm) hiFilm(tm, mo.tile === 'b').then(src => { if (src && win.contains(ta)) hiPut(ta, src); }); }      // the sharp copy
     const tp = win.querySelector('.big.tp'); if (tp) { const B = tp.getBoundingClientRect(), A = tp.querySelector('.tart').getBoundingClientRect(), wl = (A.left - win.getBoundingClientRect().left) / 2, wr = (A.right + win.getBoundingClientRect().right) / 2;      // a poster's round buttons: halfway between the window's edge and the poster
         tp.querySelectorAll('.fzb.tl, .fzb.bl').forEach(b => b.style.left = (wl + win.getBoundingClientRect().left - B.left) + 'px'); tp.querySelectorAll('.fzb.tr, .fzb.br').forEach(b => b.style.left = (wr - B.left) + 'px'); }
@@ -4130,19 +4320,19 @@ document.addEventListener('click', ev => {
     if (d.lsec) { DB.settings.lsec = d.lsec; save(); window.scrollTo(0, 0); return render(); }
     if (d.msec) { DB.settings.msec = d.msec; save(); window.scrollTo(0, 0); return render(); }
     if (d.mstab) { DB.settings.mstab = d.mstab; save(); window.scrollTo(0, 0); return render(); }
-    if (d.mo) return el.classList.contains('mcl') && el.closest('.mfield') ? mGrow(el, d.mo) : el.matches(TILES) && d.mo.startsWith('s:') ? mTileGrow(el, d.mo) : openMo(d.mo);
+    if (d.mo) return el.classList.contains('mcl') && el.closest('.mfield') ? mGrow(el, d.mo) : el.matches(TILES) && d.mo.startsWith('s:') ? mTileGrow(el, d.mo) : el.matches('.mcards > .oc.v5') && d.mo.startsWith('s:') ? mSoGrow(el, d.mo) : openMo(d.mo);
     if (d.tsy) { TSY[DB.settings.kind === 'movies' ? 'm' : 't'] = +d.tsy; return render(); }
     if (d.stab) { DB.settings.stab = d.stab; save(); window.scrollTo(0, 0); return render(); }
     if (d.tab) { if (screen.name === 'main') { if (!['main', 'soon', 'stats', 'list', 'data', 'settings'].includes(d.tab)) return; screen.tab = d.tab; acting = null; window.scrollTo(0, 0); } else { mode = d.tab; zoom = null; } return render(); }
-    if (d.open) { if (acting) { acting = null; return render(); } if (screen.name === 'main' && LIB().view === 'clusters' && el.classList.contains('cl')) return growCluster(d.open); if (screen.name === 'main' && el.matches(TILES)) return tvTileGrow(d.open, el); return go({ name: 'series', id: d.open }); }
+    if (d.open) { if (acting) { acting = null; return render(); } if (screen.name === 'main' && LIB().view === 'clusters' && el.classList.contains('cl')) return growCluster(d.open); if (screen.name === 'main' && el.matches(TILES)) return tvTileGrow(d.open, el); if (screen.name === 'main' && el.matches('.simple > .oc.v5[data-tile]')) return tvSoGrow(d.open, el); return go({ name: 'series', id: d.open }); }
     if (d.mv) { const i = DB.shows.findIndex(x => x.id === acting); if (moveIn(DB.shows, i, +d.mv)) save(); return render(); }
     if (a === 'search') { ev.stopPropagation(); if (DB.settings.kind === 'movies') msearching = true; else searching = true; render(); const n = $('sort-q'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); window.scrollTo(0, 0); return; }
     if (a === 'unsearch') return unSearch();
     if (a === 'sortwin') { const mv = DB.settings.kind === 'movies'; if (mv ? msearching : searching) { $('sort-q').focus(); return; } return mv ? openMSortWin() : openSortWin(); }
     if (a === 'setcard') { const X = DB.shows.find(x => x.id === big); return X && openMore(X); }
-    if (a === 'unbig') { if (big) (geo && geo.tile ? tvTileShrink : growCluster)(big); return; }
+    if (a === 'unbig') { if (big) (geo && geo.kind === 's' ? tvSoShrink : geo && geo.tile ? tvTileShrink : growCluster)(big); return; }
     if (a === 'zown') { const X = DB.shows.find(x => x.id === big); if (!X) return; const eps = X.seasons.flatMap(s => s.eps).filter(e => aired(e)), all = eps.length && eps.every(e => e.o);      // owned: every aired episode, or none
-        eps.forEach(e => { if (all) delete e.o; else e.o = 1; }); X.updated = Date.now(); save(); const b = $('zown'); b.classList.toggle('own', !all); b.setAttribute('aria-label', all ? 'Not owned' : 'Owned'); return; }
+        eps.forEach(e => { if (all) delete e.o; else e.o = 1; }); X.updated = Date.now(); save(); const b = $('zown'); b.classList.toggle('own', !all); b.classList.remove('part'); if (soG && soG.kind === 't') soPutT(X); b.setAttribute('aria-label', all ? 'Not owned' : 'Owned'); return; }
     if (a === 'zlog') { const X = DB.shows.find(x => x.id === big); return X && openShowLog(X, true); }      // straight to the watch log; Back comes back to the coin      // the opened series' Settings card
     if (a === 'add') return DB.settings.kind === 'movies' ? openMovieAdd() : openAdd();
     if (a === 'addfilm') return openMovieAdd();      // the List tab's franchises: a film to add
@@ -4158,6 +4348,8 @@ document.addEventListener('click', ev => {
     if (a === 'art') return openArtWin(S);
     if (a === 'done') { const v = $('sname').value.trim(); if (v) S.name = v; save(); return go({ name: 'series', id: S.id }); }
     if (a === 'zclose') { zoom = null; return render(); }
+    if (a === 'mplay') { const m = MV(d.id); if (!m) return; const was = !!m.w; mPlay(m); const y = scrollY; render(); scrollTo(0, y);      // a film's right end: played today (again)
+        if (!was && m.w) { const r = app.querySelector(`.mcards [data-mo="s:${m.id}"] .rnd`); if (r) r.classList.add('pop'); } return; }
     if (a === 'sw') { const X = DB.shows.find(x => x.id === d.id), nx = X && nextEp(X); if (!nx) return;
         tick(X, nx[0], nx[1], true); return render(); }
     if (a === 'bwatch') { const nx = S && nextEp(S); if (!nx) return; tick(S, nx[0], nx[1], true);
@@ -4712,7 +4904,7 @@ function artStat() {
 let artStatT = 0;
 const artStatLive = () => { if (artStatT) return; artStatT = setTimeout(() => { artStatT = 0; const el = $('artStat'); if (el) el.innerHTML = artStat(); }, 300); };
 // the app's version: bumped with sw.js's CACHE every update, so the two always match
-const APP_V = 228;
+const APP_V = 229;
 function dataPage() {
     return `<div class="dv" style="--dv:#000">Version</div><div class="vcard" id="vcard"><div class="vrow"><span>This app</span><b>v${APP_V}</b></div><div class="vrow"><span>Saved for offline</span><b id="v-off">…</b></div><div class="vrow"><span>Newest online</span><b id="v-new">…</b></div><div class="vst" id="v-st"></div></div>
         <div class="dv" style="--dv:#000">Collection</div><div class="note">Every season, episode and film as a simple node, all in one window, no scrolling.</div>
