@@ -1478,7 +1478,7 @@ function openMSortWin() {
     const L = MLIB(), arrow = '<svg viewBox="0 0 40 40"><polygon points="10.4,29.6 29.6,29.6 20,13" fill="currentColor" stroke="currentColor" stroke-width="5" stroke-linejoin="round"/></svg>';
     win.className = 'win sp on';
     win.innerHTML = `<div class="sh-head"><div class="bk" data-x="back">Back</div><h2>Sort, Filter and View</h2></div><div class="body">
-        <div class="so-sec"><div class="ldv">View</div>${MVIEWS.map(([k, n, c]) => `<div class="so ${L.view === k ? 'on' : ''}" data-v="${k}"><b>${n}</b><span>${esc(c)}</span></div>`).join('')}
+        <div class="so-sec"><div class="ldv">View</div><div class="views">${MVIEWS.map(([k, n]) => `<div class="${L.view === k ? 'on' : ''}" data-v="${k}">${n}</div>`).join('')}</div>
         ${L.view === 'banners' || L.view === 'posters' ? `<div class="views acr">${(L.view === 'banners' ? [1, 2, 3] : [3, 4, 5, 6, 7]).map(n => `<div class="${(L.view === 'banners' ? L.bcols || 1 : L.pcols || 3) === n ? 'on' : ''}" data-c="${n}">${n} across</div>`).join('')}</div>` : ''}</div>
         <div class="so-sec"><div class="ldv">Filter</div>${MFILTERS.map(([k, n, c]) => `<div class="so ${L.filter === k ? 'on' : ''}" data-f="${k}"><b>${n}</b><span>${esc(c)}</span></div>`).join('')}</div>
         <div class="ldv">Sort</div>${MSORTS.map(([k, n, ca, cd]) => `<div class="so ${L.sort === k ? 'on' : ''} ${L.sort === k && L.desc ? 'desc' : ''}" data-s="${k}"><b>${n}</b><span>${esc(L.sort === k && L.desc ? cd : ca)}</span><i>${arrow}</i></div>`).join('')}</div>`;
@@ -4900,7 +4900,7 @@ function artStat() {
 let artStatT = 0;
 const artStatLive = () => { if (artStatT) return; artStatT = setTimeout(() => { artStatT = 0; const el = $('artStat'); if (el) el.innerHTML = artStat(); }, 300); };
 // the app's version: bumped with sw.js's CACHE every update, so the two always match
-const APP_V = 232;
+const APP_V = 233;
 function dataPage() {
     return `<div class="dv" style="--dv:#000">Version</div><div class="vcard" id="vcard"><div class="vrow"><span>This app</span><b>v${APP_V}</b></div><div class="vrow"><span>Saved for offline</span><b id="v-off">…</b></div><div class="vrow"><span>Newest online</span><b id="v-new">…</b></div><div class="vst" id="v-st"></div></div>
         <div class="dv" style="--dv:#000">Collection</div><div class="note">Every season, episode and film as a simple node, all in one window, no scrolling.</div>
