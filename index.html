@@ -1872,9 +1872,9 @@ function openAddLog() { if (alEl) alEl.remove(); alEl = document.createElement('
         alEl.querySelectorAll('.lwd.open').forEach(x => { x.classList.remove('open'); x.style.height = ''; x.innerHTML = ''; x.previousElementSibling.classList.remove('open'); });
         if (open) return; const L = days[+c.dataset.al].films; if (!L.length) return;
         const wn = L.filter(m => m.w).length;
-        dd.innerHTML = `<div class="lwin"><div class="lwlog" style="max-height:340px">${L.map(m => `<div><span class="lgn" style="width:auto;padding:0 6px;border-radius:11px">${esc(new Date(m.added).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }))}</span><span class="lgd">${esc(m.t)}<small> · ${m.y || '—'}${m.w ? ' · watched' : ''}</small></span></div>`).join('')}</div>
-            <div class="lwacts"><button type="button" class="del" data-alrm="${c.dataset.al}">Remove all ${L.length} from library</button></div>
-            <div class="note" style="margin:0">${wn ? wn + ' of them watched: their plays go too, here only.' : 'None of them watched.'} Nothing is changed on Trakt.</div></div>`;
+        dd.innerHTML = `<div class="lwin"><div class="lwacts"><button type="button" class="del" data-alrm="${c.dataset.al}">Remove all ${L.length} from library</button></div>
+            <div class="note" style="margin:0">${wn ? wn + ' of them watched: their plays go too, here only.' : 'None of them watched.'} Nothing is changed on Trakt.</div>
+            <div class="lwlog" style="max-height:340px">${L.map(m => `<div><span class="lgn" style="width:auto;padding:0 6px;border-radius:11px">${esc(new Date(m.added).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }))}</span><span class="lgd">${esc(m.t)}<small> · ${m.y || '—'}${m.w ? ' · watched' : ''}</small></span></div>`).join('')}</div></div>`;
         dd.classList.add('open'); c.classList.add('open'); dd.style.height = (dd.firstElementChild.offsetHeight + 3) + 'px'; };
 }
 // ===== a series' Add to… window (v244): the film picker's cards, for the franchises a series can be in =====
@@ -5148,7 +5148,7 @@ function artStat() {
 let artStatT = 0;
 const artStatLive = () => { if (artStatT) return; artStatT = setTimeout(() => { artStatT = 0; const el = $('artStat'); if (el) el.innerHTML = artStat(); }, 300); };
 // the app's version: bumped with sw.js's CACHE every update, so the two always match
-const APP_V = 253;
+const APP_V = 254;
 function dataPage() {
     return `<div class="dv" style="--dv:#000">Version</div><div class="vcard" id="vcard"><div class="vrow"><span>This app</span><b>v${APP_V}</b></div><div class="vrow"><span>Saved for offline</span><b id="v-off">…</b></div><div class="vrow"><span>Newest online</span><b id="v-new">…</b></div><div class="vst" id="v-st"></div></div>
         <div class="dv" style="--dv:#000">Collection</div><div class="note">Every season, episode and film as a simple node, all in one window, no scrolling.</div>
