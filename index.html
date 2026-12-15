@@ -3840,6 +3840,7 @@ function soFlyHome(fl, el, done) { const r = el.getBoundingClientRect(), as = fl
     setTimeout(() => { fl.remove(); el.style.visibility = ''; done && done(); }, 840); }
 // a long title shrinks (down to 12px) until it and every tag fit
 function soFit(bd) { const t = bd.querySelector('.so-t'), g = bd.querySelector('.so-g'); if (!t || !g) return; const kids = [...g.children];
+    kids.forEach(k => { k.style.fontSize = ''; let fs = parseFloat(getComputedStyle(k).fontSize); while (k.scrollWidth > k.clientWidth + 1 && fs > 6) { fs -= .5; k.style.fontSize = fs + 'px'; } });      // a long tag gets smaller to fit whole, not cut off
     const need = kids.reduce((a, k) => a + k.offsetHeight, 0) + 3 * Math.max(0, kids.length - 1) + 8, room = bd.clientHeight - 20;
     for (let fs = 22; fs >= 12; fs--) { t.style.fontSize = fs + 'px'; if (t.offsetHeight + need <= room) break; } }
 const soTag = (c, t, id) => `<em class="tg ${c}"${id ? ` id="${id}"` : ''}>${esc(t)}</em>`;
@@ -5133,7 +5134,7 @@ function artStat() {
 let artStatT = 0;
 const artStatLive = () => { if (artStatT) return; artStatT = setTimeout(() => { artStatT = 0; const el = $('artStat'); if (el) el.innerHTML = artStat(); }, 300); };
 // the app's version: bumped with sw.js's CACHE every update, so the two always match
-const APP_V = 245;
+const APP_V = 246;
 function dataPage() {
     return `<div class="dv" style="--dv:#000">Version</div><div class="vcard" id="vcard"><div class="vrow"><span>This app</span><b>v${APP_V}</b></div><div class="vrow"><span>Saved for offline</span><b id="v-off">…</b></div><div class="vrow"><span>Newest online</span><b id="v-new">…</b></div><div class="vst" id="v-st"></div></div>
         <div class="dv" style="--dv:#000">Collection</div><div class="note">Every season, episode and film as a simple node, all in one window, no scrolling.</div>
