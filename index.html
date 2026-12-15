@@ -508,8 +508,8 @@
         background: linear-gradient(to top, var(--cloth) calc(3px + (100% - 6px) * var(--f, 0)), var(--unread) 0); background-origin: border-box; }
     .v5 .rnd { width: 24px; height: 24px; padding: 0; box-sizing: border-box; display: grid; place-items: center; border: 3px solid #000; border-radius: 50%; background: var(--panel); color: var(--ink); cursor: pointer; }
     .v5 .rnd.fresh { color: #2f8a45; } .v5 .rnd.pop { animation: soPop .45s cubic-bezier(.34,1.56,.64,1); }
-    .v5 .rnd.nw { border-color: #9a9a9a; background: #f4f4f4; color: #8f8f8f; } .v5 .rnd.nw .ck { stroke-width: 3.2; }
-    .v5 .ck { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 3.6; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+    .v5 .rnd.nw { border-color: #9a9a9a; background: #f4f4f4; color: #8f8f8f; } .v5 .rnd.nw .ck { stroke-width: 3.8; }
+    .v5 .ck { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 4.2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
     .v5 .cks.gold { background: var(--cloth); cursor: default; }
     .v5 .cks.gold .rnd { background: #000; border: 2px solid #fff; color: #f0cf6e; cursor: default; }
     .v5 .cks.gold .ck2 { width: 17px; height: 17px; stroke-width: 1.8; color: #fff; }
@@ -543,11 +543,11 @@
     /* Simple's sizes: small and large (medium is the card above); the left end stays poster shaped, the right end square */
     :is(.simple.z-s .oc.v5, .oc.v5.z-s) { height: 52px; } :is(.simple.z-s .oc.v5, .oc.v5.z-s) :is(.art-sec, .cks) { width: 31px; }
     :is(.simple.z-s .oc.v5, .oc.v5.z-s) .bd { padding: 3px 8px; } :is(.simple.z-s .oc.v5, .oc.v5.z-s) :is(.k, .mt) { font-size: .5rem; } :is(.simple.z-s .oc.v5, .oc.v5.z-s) .et { font-size: .78rem; }
-    :is(.simple.z-s .oc.v5, .oc.v5.z-s) .rnd { width: 22px; height: 22px; border-width: 2px; } :is(.simple.z-s .oc.v5, .oc.v5.z-s) .ck { width: 10px; height: 10px; }
+    :is(.simple.z-s .oc.v5, .oc.v5.z-s) .rnd { width: 22px; height: 22px; border-width: 2px; } :is(.simple.z-s .oc.v5, .oc.v5.z-s) .ck { width: 12px; height: 12px; }
     :is(.simple.z-s .oc.v5, .oc.v5.z-s) .art-sec b.se { font-size: .6rem; } :is(.simple.z-s .oc.v5, .oc.v5.z-s) .cks.un .un-n { font-size: .9rem; } :is(.simple.z-s .oc.v5, .oc.v5.z-s) .cks.un .un-u { font-size: .42rem; }
     :is(.simple.z-l .oc.v5, .oc.v5.z-l) { height: 88px; } :is(.simple.z-l .oc.v5, .oc.v5.z-l) :is(.art-sec, .cks) { width: 55px; }
     :is(.simple.z-l .oc.v5, .oc.v5.z-l) .bd { padding: 9px 12px; } :is(.simple.z-l .oc.v5, .oc.v5.z-l) :is(.k, .mt) { font-size: .7rem; } :is(.simple.z-l .oc.v5, .oc.v5.z-l) .et { font-size: 1.15rem; }
-    :is(.simple.z-l .oc.v5, .oc.v5.z-l) .rnd { width: 36px; height: 36px; } :is(.simple.z-l .oc.v5, .oc.v5.z-l) .ck { width: 16px; height: 16px; }
+    :is(.simple.z-l .oc.v5, .oc.v5.z-l) .rnd { width: 36px; height: 36px; } :is(.simple.z-l .oc.v5, .oc.v5.z-l) .ck { width: 19px; height: 19px; }
     :is(.simple.z-l .oc.v5, .oc.v5.z-l) .art-sec b.se { font-size: .95rem; } :is(.simple.z-l .oc.v5, .oc.v5.z-l) .cks.un .un-n { font-size: 1.55rem; } :is(.simple.z-l .oc.v5, .oc.v5.z-l) .cks.un .un-u { font-size: .62rem; }
 
     /* ----- Simple cards, opened (v229): the card itself flies up and grows; its left end widens to the poster -----
@@ -5067,7 +5067,7 @@ function artStat() {
 let artStatT = 0;
 const artStatLive = () => { if (artStatT) return; artStatT = setTimeout(() => { artStatT = 0; const el = $('artStat'); if (el) el.innerHTML = artStat(); }, 300); };
 // the app's version: bumped with sw.js's CACHE every update, so the two always match
-const APP_V = 241;
+const APP_V = 242;
 function dataPage() {
     return `<div class="dv" style="--dv:#000">Version</div><div class="vcard" id="vcard"><div class="vrow"><span>This app</span><b>v${APP_V}</b></div><div class="vrow"><span>Saved for offline</span><b id="v-off">…</b></div><div class="vrow"><span>Newest online</span><b id="v-new">…</b></div><div class="vst" id="v-st"></div></div>
         <div class="dv" style="--dv:#000">Collection</div><div class="note">Every season, episode and film as a simple node, all in one window, no scrolling.</div>
