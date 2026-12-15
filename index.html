@@ -342,6 +342,27 @@
     .logwin .lgdim { display: none; position: fixed; inset: 0; z-index: 7; background: rgba(0,0,0,.82); }
 
 
+
+    /* v255: opened from Posters or Banners, the round buttons sit in a row in a black card under the picture; the small picture's pins fade as it grows */
+    #zbar { position: fixed; z-index: 14; display: none; box-sizing: border-box; background: #000; border: 3px solid #000; border-radius: 14px; }
+    #zbar.on { display: block; animation: zbarIn .28s ease-out both; } #zbar.on.out { opacity: 0; transition: opacity .15s; }
+    @keyframes zbarIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+    .zrow { display: flex; justify-content: space-around; align-items: center; height: 56px; box-sizing: border-box; margin: 8px 0; padding: 0 3px; background: #000; border: 3px solid #000; border-radius: 14px; }
+    .zr { width: 40px; height: 40px; box-sizing: border-box; border-radius: 50%; border: 3px solid #000; display: grid; place-items: center; cursor: pointer; -webkit-user-select: none; user-select: none; }
+    .zr svg { width: 56%; height: 56%; fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+    .zr.ck { background: var(--color-5); } .zr.ow { background: #6b7280; } .zr.ow.on { background: var(--gold); } .zr.pl { background: var(--color-2); } .zr.gr { background: var(--color-6); } .zr.bk { background: var(--color-1); }
+    .zr.off { opacity: .35; pointer-events: none; }
+    .win.grew .zr { animation: zrIn .4s cubic-bezier(.34,1.65,.6,1) both; } .win.grew .zr:nth-child(2) { animation-delay: .05s; } .win.grew .zr:nth-child(3) { animation-delay: .1s; } .win.grew .zr:nth-child(4) { animation-delay: .15s; } .win.grew .zr:nth-child(5) { animation-delay: .2s; }
+    @keyframes zrIn { from { transform: scale(0); opacity: 0; } to { transform: none; opacity: 1; } }
+    .zr.out { transform: scale(0); opacity: 0; pointer-events: none; transition: transform .15s cubic-bezier(.5,-.45,.9,.5), opacity .05s .1s; }
+    .win.tilew .body { display: flex; flex-direction: column; min-height: 100%; box-sizing: border-box; padding-bottom: calc(4px + env(safe-area-inset-bottom)); }
+    .win.tilew .body > :is(.zrow, .fcard) { align-self: stretch; margin-left: 0; margin-right: 0; min-width: 0; }
+    .win.tilew .body > .fcard { flex: 1 1 auto; } .win.tilew .body > .crew { flex: none; align-self: stretch; min-width: 0; margin: 8px -4px 0; padding: 0 4px; scroll-padding: 0 4px; gap: 4px; }
+    /* the cast row is one height everywhere it opens under a card (series or film), cards or not */
+    :is(#tcast.lite, .win.tilew .body, .win.simp .body) > .crew, #tcast.lite .crew { height: 102px; box-sizing: border-box; align-items: flex-start; } :is(#tcast.lite, .win.tilew, .win.simp) .crew .note { padding: 0 6px; align-self: center; margin-bottom: 6px; }
+    #tgrow :is(.tmk, .tod, .tbar) { animation: pinOut .25s ease-out forwards; }
+    .pinin :is(.tmk, .tod, .tbar) { animation: pinIn .3s ease-out both; }
+    @keyframes pinOut { to { opacity: 0; } } @keyframes pinIn { from { opacity: 0; } to { opacity: 1; } }
     /* v244: the same marks on posters and banners as on the Simple cards */
     .tmk { position: absolute; top: 4px; right: 4px; z-index: 4; pointer-events: none; }
     .tmr { width: 24px; height: 24px; box-sizing: border-box; border-radius: 50%; border: 3px solid #000; background: #fff; color: #1e1e1e; display: grid; place-items: center; }
@@ -908,7 +929,7 @@
 </head>
 <body>
 <div id="app"></div>
-<div id="nextbox"></div><div id="setcard" class="setc" data-a="setcard" role="button"></div><svg id="zback" viewBox="0 0 400 400"></svg><div id="zlog" class="zbtn" data-a="zlog" role="button" aria-label="Watch log"></div><div id="zset" class="zbtn" data-a="setcard" role="button" aria-label="Settings"></div><div id="zown" class="zbtn" data-a="zown" role="button" aria-label="Owned"></div><div id="zpl" class="zbtn" data-a="zpl" role="button" aria-label="Franchises"></div><div id="zbk" class="zbtn" data-a="unbig" role="button" aria-label="Back"></div><div id="tcast"></div>
+<div id="nextbox"></div><div id="zbar"></div><div id="setcard" class="setc" data-a="setcard" role="button"></div><svg id="zback" viewBox="0 0 400 400"></svg><div id="zlog" class="zbtn" data-a="zlog" role="button" aria-label="Watch log"></div><div id="zset" class="zbtn" data-a="setcard" role="button" aria-label="Settings"></div><div id="zown" class="zbtn" data-a="zown" role="button" aria-label="Owned"></div><div id="zpl" class="zbtn" data-a="zpl" role="button" aria-label="Franchises"></div><div id="zbk" class="zbtn" data-a="unbig" role="button" aria-label="Back"></div><div id="tcast"></div>
 <div id="zoom"></div>
 <div class="win" id="win"></div>
 <div class="toast" id="toast"></div>
@@ -1795,15 +1816,15 @@ const nbLines = el => el.querySelectorAll('.nb-d').forEach(d => { const sp = d.f
     if (sp.scrollHeight > d.clientHeight + 1) d.style.setProperty('--lines', Math.max(2, Math.floor(d.clientHeight / (fs * 1.4)))); });
 function nbBar(I) { return I.bar ? I.bar : I.end ? `<div class="nb-wait ${I.end.gold ? 'gold' : ''}">${I.end.w}</div>` : `<div class="nb-tr"><div class="nb-fill"></div><div class="nb-lab">Slide to mark as watched</div><div class="nb-knob">${NB_CK}<div class="nb-ring"></div></div></div>`; }
 // the opened series' round buttons and Back tab: in once the coin has finished growing and settled
-function zbReveal() { clearTimeout(zbReveal.t); if (!big) return; ['zlog', 'zset', 'zown', 'zbk', 'zpl'].forEach(id => { const e = $(id); if (e && e.dataset.ok) e.classList.add('on'); }); const k = $('zback'); if (k && !(geo && geo.tile)) k.setAttribute('class', 'on'); }
+function zbReveal() { clearTimeout(zbReveal.t); if (!big) return; const zr = $('zbar'); if (zr && geo && geo.tile && geo.kind !== 's') zr.className = 'on'; ['zlog', 'zset', 'zown', 'zbk', 'zpl'].forEach(id => { const e = $(id); if (e && e.dataset.ok) e.classList.add('on'); }); const k = $('zback'); if (k && !(geo && geo.tile)) k.setAttribute('class', 'on'); }
 function drawNextBox(fresh, quiet) {
     const box = $('nextbox'), S = big && geo && screen.name === 'main' && DB.shows.find(x => x.id === big);
     const foot = app.querySelector('.fix-foot'); if (foot) foot.classList.toggle('away', !!S);
     const head = app.querySelector(':scope > .fix-top'); if (head) head.classList.toggle('away', !!S);      // the headers go up together
     const sc = $('setcard');
     const zl = $('zlog'), zs = $('zset'), zo = $('zown'), zb = $('zbk'), zp = $('zpl');
-    const zk = $('zback');
-    if (!S) { zl.className = zs.className = zo.className = zb.className = zp.className = 'zbtn'; $('tcast').classList.remove('lite'); zo.dataset.ok = zb.dataset.ok = ''; tvCastRow(null); zk.setAttribute('class', ''); sc.className = 'setc'; box.className = ''; box.innerHTML = ''; box.dataset.k = ''; if (sOpen) { const o = $('sgrow'); if (o) o.remove(); sOpen = null; app.querySelectorAll('.cl').forEach(c => c.style.visibility = ''); } return; }
+    const zk = $('zback'), zr = $('zbar');
+    if (!S) { zr.className = ''; zl.className = zs.className = zo.className = zb.className = zp.className = 'zbtn'; $('tcast').classList.remove('lite'); zo.dataset.ok = zb.dataset.ok = ''; tvCastRow(null); zk.setAttribute('class', ''); sc.className = 'setc'; box.className = ''; box.innerHTML = ''; box.dataset.k = ''; if (sOpen) { const o = $('sgrow'); if (o) o.remove(); sOpen = null; app.querySelectorAll('.cl').forEach(c => c.style.visibility = ''); } return; }
     if (box.dataset.busy) return;
     const b = geo.box, bw = Math.max(2, 9 * geo.R / 200);     // the rings are 9 wide at the 400 the series is drawn at
     Object.assign(box.style, { left: '8px', top: b.top + 'px', width: (pageW() - 16) + 'px', height: b.h + 'px', borderWidth: bw.toFixed(1) + 'px' });      // the page's full width, a margin each side
@@ -1817,10 +1838,10 @@ function drawNextBox(fresh, quiet) {
         Object.assign(box.style, { left: tl.left + 'px', width: tl.w + 'px', borderWidth: '3px' });
         tvCastRow(S, geo.castTop, fresh); $('tcast').classList.add('lite');
         zo.innerHTML = ZB_DISC; zb.innerHTML = ZB_BACK; const eps = S.seasons.flatMap(s => s.eps).filter(e => aired(e)); zo.dataset.own = eps.length && eps.every(e => e.o) ? 1 : ''; zo.dataset.part = !zo.dataset.own && S.seasons.some(s => s.eps.some(e => e.o)) ? 1 : ''; }
-    else if (tl) { const a = geo.kind === 'b' ? 34 : tl.w * .0858, TD = 48, put = (el, x, y) => Object.assign(el.style, { width: TD + 'px', height: TD + 'px', left: (x - TD / 2) + 'px', top: (y - TD / 2) + 'px', borderWidth: '3px' });      // opened from Posters or Banners: a button in each corner
-        const pw = geo.kind === 'b' ? tl.w : tl.h * 2 / 3, pl = tl.left + (tl.w - pw) / 2, xl = geo.kind === 'b' ? tl.left + a : pl / 2, xr = geo.kind === 'b' ? tl.left + tl.w - a : (pl + pw + innerWidth) / 2;      // a poster's: halfway out to the screen's edge
-        put(zl, xl, tl.top + a); put(zo, xr, tl.top + a); put(zb, xl, tl.top + tl.h - a); put(zs, xr, tl.top + tl.h - a);
-        tvCastRow(S, b.top + b.h + 10, fresh);
+    else if (tl) { const g = geo.bar, TD = 40, n = 5, step = (g.w - 6) / n;      // opened from Posters or Banners (v255): the five in a row, in a full-width black card under the picture
+        Object.assign(zr.style, { left: g.left + 'px', top: g.top + 'px', width: g.w + 'px', height: g.h + 'px' }); zr.className = fresh ? '' : 'on';
+        [zl, zo, zp, zs, zb].forEach((el, i) => { Object.assign(el.style, { width: TD + 'px', height: TD + 'px', left: (g.left + 3 + step * (i + .5) - TD / 2) + 'px', top: (g.top + g.h / 2 - TD / 2) + 'px', borderWidth: '3px' }); el.style.setProperty('--zd', (i * .05) + 's'); el.style.setProperty('--zo', ((4 - i) * .03) + 's'); });
+        tvCastRow(S, b.top + b.h + 10, fresh); $('tcast').classList.add('lite');
         zo.innerHTML = ZB_DISC; zb.innerHTML = ZB_BACK; const eps = S.seasons.flatMap(s => s.eps).filter(e => aired(e)); zo.dataset.own = eps.length && eps.every(e => e.o) ? 1 : ''; }
     else { place(zl, -1, -1); place(zs, 1, 1); tvCastRow(null); }
     zs.innerHTML = ZB_GEAR; zl.innerHTML = ZB_CLOCK; zp.innerHTML = ZB_LIST;
@@ -1829,9 +1850,9 @@ function drawNextBox(fresh, quiet) {
     if (!zk.dataset.k) { const r = mRings(true); zk.innerHTML = cornerTab(r.C, r.RO, r.RW, r.SZ / 382, BACK_TRI, true, 'class="fback" data-a="unbig" role="button" aria-label="Back"') + `<circle cx="${r.C}" cy="${r.C}" r="${r.RO + r.RW / 2 + .5}" fill="var(--bg-1)"/>`; zk.dataset.k = 1; }
     if (fresh || tl) zk.setAttribute('class', ''); else if (!zk.classList.contains('on')) zk.setAttribute('class', 'on');
     const hasLog = S.seasons.some(s => s.eps.some(e => e.w));      // the watch log only when something's been played
-    const so = !!(tl && geo.kind === 's'); [zl, zs, zo, zb, zp].forEach(el => el.classList.toggle('zso', so)); box.classList.toggle('lite', so); if (!so) $('tcast').classList.remove('lite');
+    const so = !!(tl && geo.kind === 's'); [zl, zs, zo, zb, zp].forEach(el => el.classList.toggle('zso', so)); box.classList.toggle('lite', so); if (!tl) $('tcast').classList.remove('lite');
     zo.classList.toggle('part', !!(so && zo.dataset.part));
-    for (const [el, show] of [[zl, hasLog || so], [zs, true], [zo, !!tl], [zb, !!tl], [zp, so]]) { el.dataset.ok = show ? 1 : ''; if (!show) { el.className = 'zbtn'; continue; }
+    for (const [el, show] of [[zl, hasLog || !!tl], [zs, true], [zo, !!tl], [zb, !!tl], [zp, !!tl]]) { el.dataset.ok = show ? 1 : ''; if (!show) { el.className = 'zbtn'; continue; }
         if (fresh) el.classList.remove('on', 'delay'); else el.classList.add('on'); }
     [[zl, 'ck'], [zs, 'gr'], [zo, 'ow'], [zb, 'bk'], [zp, 'pl']].forEach(([el, c]) => { el.classList.toggle('tc', !!tl); el.classList.toggle(c, !!tl); }); zo.classList.toggle('own', !!(tl && zo.dataset.own));
     if (fresh) { clearTimeout(zbReveal.t); zbReveal.t = setTimeout(zbReveal, 1800); }      // shown once the coin has landed (zbReveal from growCluster); this only if that never comes
@@ -2152,11 +2173,12 @@ const soArt = () => { const s = $('sogrow'); if (s) return s.querySelector('.art
 function tvTileGrow(id, el) {
     if (big) return; const kind = el.classList.contains('bn') ? 'b' : 'p', pg = app.querySelector('.page').getBoundingClientRect(), mid = pg.left + pg.width / 2, W = pg.width - 8;
     const ft = app.querySelector(':scope > .fix-top'), top = (ft ? parseFloat(getComputedStyle(ft).paddingTop) || 0 : 0) + 10, bot = innerHeight - 10, GAPB = 14;
-    const CR = 132,      // the cast & crew row under the Up next card
-        R = Math.max(80, Math.min(W / 2, (bot - top - NB_H - SET_H - GAPB - 24 - CR) / 2)), th = kind === 'b' ? W * 9 / 16 : 2 * R,
-        BOX = Math.min(NB_H + 120, Math.max(NB_H, bot - top - th - GAPB - SET_H - 24 - CR)), gTop = top + Math.max(0, (bot - top - (th + GAPB + BOX + SET_H + CR)) / 2);
+    const CR = 102,      // the cast row under the Up next card: the same height as an opened film's (v255)
+        BARH = 56, GAPT = 8 + BARH + 8,      // v255: a black card of the round buttons, in a row, between the picture and the episode card
+        R = Math.max(80, Math.min(W / 2, (bot - top - NB_H - SET_H - GAPT - 24 - CR) / 2)), th = kind === 'b' ? W * 9 / 16 : 2 * R,
+        gTop = top, BOX = Math.max(NB_H, bot - top - th - GAPT - CR - 10);      // v255: the episode card takes all the room down to the cast row, which sits at the bottom
     const sq = kind === 'b' ? { left: mid - W / 2, top: gTop, w: W, h: th } : { left: mid - R, top: gTop, w: 2 * R, h: 2 * R };
-    geo = { tile: LIB().view, kind, sq, R, box: { left: mid - R, top: gTop + th + GAPB, w: 2 * R, h: BOX }, moved: [] }; big = id; lockScroll(true);
+    geo = { tile: LIB().view, kind, sq, R, bar: { left: mid - W / 2, top: gTop + th + 8, w: W, h: BARH }, box: { left: mid - R, top: gTop + th + GAPT, w: 2 * R, h: BOX }, moved: [] }; big = id; lockScroll(true);
     tileScatter(el); tileFly(el, kind === 'b' ? { left: sq.left, top: gTop, width: W, r: 18 } : { left: mid - R * 2 / 3, top: gTop, width: R * 4 / 3, r: 16 }, () => { if (big === id) setTimeout(zbReveal, 60); });
     { const S = DB.shows.find(x => x.id === id); if (S) hiShow(S, kind === 'b').then(src => { const w = $('tgrow'); if (src && w && big === id) hiPut(w.firstChild, src); }); }      // the sharp copy
     drawNextBox(true);
@@ -2164,7 +2186,7 @@ function tvTileGrow(id, el) {
 function tvTileShrink(id) {      // its round buttons spring away first, then it goes home
     if (geo && geo.kind === 's') return tvSoShrink(id);
     const zb = [...document.querySelectorAll('.zbtn.on:not(.out)')];
-    if (zb.length && !tvTileShrink.popping) { tvTileShrink.popping = true; zb.forEach(b => b.classList.remove('delay')); void document.body.offsetWidth; zb.forEach(b => b.classList.add('out'));
+    if (zb.length && !tvTileShrink.popping) { tvTileShrink.popping = true; const zr = $('zbar'); if (zr) zr.classList.add('out'); zb.forEach(b => b.classList.remove('delay')); void document.body.offsetWidth; zb.forEach(b => b.classList.add('out'));
         return setTimeout(() => { tvTileShrink.popping = false; if (big === id) tvTileShrink(id); }, 160); }
     const S = DB.shows.find(x => x.id === id), el = app.querySelector(`[data-open="${id}"]`), ch = S && el && (total(S) && seen(S) === total(S)) !== el.classList.contains('w');
     const keepBars = () => { const h = app.querySelector(':scope > .fix-top'), f = app.querySelector('.fix-foot'); if (h) h.classList.add('away'); if (f) f.classList.add('away'); };
@@ -3815,7 +3837,7 @@ function tileHome(sel, bars) {
     if (w) { const h = JSON.parse(w.dataset.home || '[0,0,0,3,10]'), C0 = el ? el.getBoundingClientRect() : { left: h[0], top: h[1], width: h[2] }; tileMove(w, C0.left, C0.top, C0.width, h[3], h[4], .45, T_SPRING_R); }
     setTimeout(() => bars && bars(), 370);
     setTimeout(() => app.querySelectorAll('[data-flew]').forEach(c => { c.style.transition = 'transform .26s ' + T_BACK; c.style.transform = ''; delete c.dataset.flew; }), 430);
-    setTimeout(() => { const x = $('tgrow'); if (x) x.remove(); const e = sel && app.querySelector(sel); if (e) e.style.visibility = ''; }, 460);
+    setTimeout(() => { const x = $('tgrow'); if (x) x.remove(); const e = sel && app.querySelector(sel); if (e) { e.style.visibility = ''; e.classList.add('pinin'); setTimeout(() => e.classList.remove('pinin'), 450); } }, 460);
     setTimeout(() => app.querySelectorAll(TILES).forEach(c => { c.style.transition = ''; }), 720);
 }
 // ===== Simple cards, opened (v229) =====
@@ -3948,7 +3970,7 @@ function mTileGrow(el, key) {
 }
 function mShrink() {      // back from the window: the coin shrinks home, the others fly back, the bars return
     if (mGrown && mGrown.simple) return mSoShrink();
-    if (!mShrink.popping) { const zb = win.querySelectorAll('.fzb:not(.out)'); if (zb.length) { mShrink.popping = true; zb.forEach(b => b.classList.add('out')); return setTimeout(() => { mShrink.popping = false; mShrink(); }, 160); } }      // its round buttons spring away first
+    if (!mShrink.popping) { const zb = win.querySelectorAll('.fzb:not(.out), .zr:not(.out)'); if (zb.length) { mShrink.popping = true; zb.forEach(b => b.classList.add('out')); return setTimeout(() => { mShrink.popping = false; mShrink(); }, 160); } }      // its round buttons spring away first
     const g = mGrown; mGrown = null; const sig = g && mSig(g.key), was = g && MDRAWN.get(g.key);
     closeWin(); mo = null; winOff();      // the page painted again before the coin starts home
     if (g && g.tile) { const head = app.querySelector(':scope > .fix-top'), foot = app.querySelector('.fix-foot'), m = MV(g.key.slice(2)), ch = !m || !!m.w !== g.el.classList.contains('w');
@@ -3985,10 +4007,10 @@ function drawMo(keepScroll) {
               <div class="crew" data-cm="${m.id}">${crewCards(m)}</div>`; }
         else if (!mo.set && mo.tile) { const tb = mo.tile === 'b', src = tb ? mBanSrc(m) : '';
             body = `<div class="big tile ${tb ? 'tb' : 'tp'}"><div class="tart${m.w ? ' w' : ''}">${tb ? (src ? `<img src="${src}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : '') + `<span class="bt">${esc(m.t)}</span>` : `<span class="ph">${esc(m.t)}</span>${mPoster(m)}`}</div>
-                ${mLog(m).length ? `<div class="fzb tl ck" data-mx="log" role="button" aria-label="Watch log">${ZB_CLOCK}</div>` : ''}${mOut(m) ? `<div class="fzb tr ow${m.o ? ' on' : ''}" data-mx="own:${m.o ? 0 : 1}" role="button" aria-label="${m.o ? 'Owned' : 'Not owned'}">${ZB_DISC}</div>` : ''}
-                <div class="fzb bl bk" data-x="back" role="button" aria-label="Back">${ZB_BACK}</div><div class="fzb br gr" data-mx="set" role="button" aria-label="Settings">${ZB_GEAR}</div></div>
+              </div>
+              <div class="zrow"><span class="zr ck" data-mx="log" role="button" aria-label="Watch log">${ZB_CLOCK}</span><span class="zr ow${m.o ? ' on' : ''}${mOut(m) ? '' : ' off'}" data-mx="own:${m.o ? 0 : 1}" role="button" aria-label="${m.o ? 'Owned' : 'Not owned'}">${ZB_DISC}</span><span class="zr pl" data-mx="pick" role="button" aria-label="Franchises and playlists">${ZB_LIST}</span><span class="zr gr" data-mx="set" role="button" aria-label="Settings">${ZB_GEAR}</span><span class="zr bk" data-x="back" role="button" aria-label="Back">${ZB_BACK}</span></div>
               ${filmCard(m)}
-              <div class="cdv">Cast &amp; crew</div><div class="crew" data-cm="${m.id}">${crewCards(m)}</div>`;
+              <div class="crew" data-cm="${m.id}">${crewCards(m)}</div>`;
             const W = pageW() - 8, art = tb ? W * 9 / 16 : 0, room = (innerHeight || 800) - 6 - 14 - 22 - 108 - 22;      // under the art: the film card, then the cast row at its full size
             const ring = tb ? W : Math.max(160, Math.min(W, room - 236)); win.style.setProperty('--ring', ring + 'px'); win.style.setProperty('--fch', Math.max(196, Math.min(250, room - (tb ? art : ring))) + 'px'); }
         else if (!mo.set) body = `<div class="big">${bigSvg(drawFilm(m, true, 0, true))}${mLog(m).length ? `<div class="fzb tl" data-mx="log" role="button" aria-label="Watch log">${ZB_CLOCK}</div>` : ''}<div class="fzb br" data-mx="set" role="button" aria-label="Settings">${ZB_GEAR}</div></div>
@@ -4104,7 +4126,7 @@ function drawMo(keepScroll) {
     // a film's own window: its head slides up off the screen as it opens (Back is the tab on the coin); drawn again, it stays gone
     const GL = k === 'g' && DB.mgroups.find(x => x.id === id);      // a playlist's own window goes the same way
     const film = (k === 's' && !mo.pick && !mo.set && !mo.cast && !mo.person) || (GL && (GL.kind === 'list' || GL.kind === 'tlist') && !mo.edit && !mo.det && !mo.sug) || (GL && GL.kind === 'fr' && !mo.edit && grpItems(GL).length <= 10), gone = film && mo.gone === mo.key;
-    win.classList.toggle('simp', simp);
+    win.classList.toggle('simp', simp); win.classList.toggle('tilew', !!(k === 's' && mo.tile && !mo.pick && !mo.set && !mo.cast && !mo.person));
     win.innerHTML = `<div class="sh-head${gone ? ' away' : ''}"><div class="bk" data-x="back">Back</div><h2><span>${esc(head)}</span></h2></div><div class="body${mo.sug && T.ok() ? ' dbody' : ''}">${body}</div>`;
     if (mo.sug) discDraw();
     if (film && !gone) { mo.gone = mo.key; const h = win.querySelector('.sh-head'); requestAnimationFrame(() => requestAnimationFrame(() => h.classList.add('away'))); }
@@ -5148,7 +5170,7 @@ function artStat() {
 let artStatT = 0;
 const artStatLive = () => { if (artStatT) return; artStatT = setTimeout(() => { artStatT = 0; const el = $('artStat'); if (el) el.innerHTML = artStat(); }, 300); };
 // the app's version: bumped with sw.js's CACHE every update, so the two always match
-const APP_V = 254;
+const APP_V = 255;
 function dataPage() {
     return `<div class="dv" style="--dv:#000">Version</div><div class="vcard" id="vcard"><div class="vrow"><span>This app</span><b>v${APP_V}</b></div><div class="vrow"><span>Saved for offline</span><b id="v-off">…</b></div><div class="vrow"><span>Newest online</span><b id="v-new">…</b></div><div class="vst" id="v-st"></div></div>
         <div class="dv" style="--dv:#000">Collection</div><div class="note">Every season, episode and film as a simple node, all in one window, no scrolling.</div>
