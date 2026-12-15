@@ -2487,6 +2487,11 @@ const moveIn = (arr, i, d) => { const j = i + d; if (i < 0 || j < 0 || j >= arr.
 // films: { id, trakt, slug, t, y, rel (release day, YYYY-MM-DD), rt (minutes), w, wa (when watched), plays, added }
 // groups: { id, kind: 'fr' (franchise, kept in release order) | 'list' (playlist, your order), name, color, films: [film ids], tl (Trakt list id) }
 DB.movies = DB.movies || []; DB.mgroups = DB.mgroups || [];
+// v251: undo what the franchise finder (v243 to v249) left behind. Franchises it touched are set aside (kept in DB.mgroupsHold,
+// not deleted, so any of your own can be brought back) and its marks come off every film.
+{ let ch = DB.movies.some(m => 'frChk' in m); DB.movies.forEach(m => { delete m.frChk; });
+    if (DB.mgroups.some(G => G.src || G.out)) { DB.mgroupsHold = (DB.mgroupsHold || []).concat(DB.mgroups.filter(G => G.src || G.out)); DB.mgroups = DB.mgroups.filter(G => !(G.src || G.out)); ch = true; }
+    if (ch) setTimeout(saveNow, 0); }
 // plays already saved with Trakt's 1970 stand-in date become "date unknown"
 DB.movies.forEach(m => { if (m.wa && !realAt(m.wa)) { delete m.wa; if (m.w) m.wu = 1; } });
 DB.shows.forEach(S => { if (S.lw && !realAt(S.lw)) delete S.lw; S.seasons.forEach(s => s.eps.forEach(e => { if (e.wa && !realAt(e.wa)) delete e.wa; })); });
@@ -5067,7 +5072,7 @@ function artStat() {
 let artStatT = 0;
 const artStatLive = () => { if (artStatT) return; artStatT = setTimeout(() => { artStatT = 0; const el = $('artStat'); if (el) el.innerHTML = artStat(); }, 300); };
 // the app's version: bumped with sw.js's CACHE every update, so the two always match
-const APP_V = 250;
+const APP_V = 251;
 function dataPage() {
     return `<div class="dv" style="--dv:#000">Version</div><div class="vcard" id="vcard"><div class="vrow"><span>This app</span><b>v${APP_V}</b></div><div class="vrow"><span>Saved for offline</span><b id="v-off">…</b></div><div class="vrow"><span>Newest online</span><b id="v-new">…</b></div><div class="vst" id="v-st"></div></div>
         <div class="dv" style="--dv:#000">Collection</div><div class="note">Every season, episode and film as a simple node, all in one window, no scrolling.</div>
