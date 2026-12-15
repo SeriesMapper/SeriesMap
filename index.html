@@ -394,8 +394,8 @@
     .pkd svg { width: 13px; height: 13px; fill: none; stroke: #111; stroke-width: 3.6; stroke-linecap: round; stroke-linejoin: round; } .pkc .pk-ck, .pkc.in .pk-pl { display: none; } .pkc.in .pk-ck { display: block; }
     /* ----- the watch log (v235) ----- */
     .lw { --panel: #fff; --ink: #1e1e1e; --muted: #6b7280; }
-    .lw .body { padding: 4px 4px calc(30px + env(safe-area-inset-bottom)); }
-    .lwhd { display: flex; gap: 3px; height: 88px; border: 3px solid #000; border-radius: 10px; background: #000; overflow: hidden; margin-bottom: 4px; }
+    .win.sp.lw .body { padding: 8px 4px calc(30px + env(safe-area-inset-bottom)); }      /* v274: room above the top card */
+    .lwhd { display: flex; gap: 3px; height: 88px; border: 3px solid #000; border-radius: 10px; background: #000; overflow: hidden; margin-bottom: 8px; flex: none; }
     .lwhd .lwp { position: relative; width: 55px; flex: none; background: #111; overflow: hidden; } .lwhd .lwp img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
     .lwhd .lwb b { font: 700 20px Georgia, serif; }
     .lwlist { display: flex; flex-direction: column; gap: 4px; }
@@ -2737,7 +2737,7 @@ function lwDraw() { if (!logEl || !lwX) return; const b0 = logEl.querySelector('
     if (lwX.own) h = lwX.m ? lwOwnRow('m') : lwOwnRow('g:a') + `<div class="lwgap"></div>` + lwX.S.seasons.map((s, k) => s.eps.length ? lwOwnRow('g:' + k) + (lwX.so.has(k) ? `<div class="lwod"><div class="lwin">${s.eps.map((e, ee) => lwOwnRow(`e:${k}:${ee}`)).join('')}</div></div>` : '') : '').join('');
     else if (lwX.m) { const L = mLog(lwX.m); h = lwPlays().map(x => lwOne('p:' + L.indexOf(x))).join('') + lwOne('new'); }
     else { const S = lwX.S; h = lwOne('g:a') + S.seasons.map((s, k) => s.eps.length ? `<div class="lwgap"></div>` + lwOne('g:' + k) + s.eps.map((e, ee) => lwOne(`e:${k}:${ee}`)).join('') : '').join(''); }
-    logEl.innerHTML = `<div class="sh-head"><div class="bk" data-lx="back">Back</div><h2>${lwX.own ? 'Owned' : 'Watch log'}</h2></div><div class="lgdim" data-lx="dim"></div><div class="body">${lwHead()}<div class="lwlist">${h}</div></div>`;
+    logEl.innerHTML = `<div class="sh-head"><div class="bk" data-lx="back">Back</div><h2>${lwX.own ? 'Ownership log' : 'Watch log'}</h2></div><div class="lgdim" data-lx="dim"></div><div class="body">${lwHead()}<div class="lwlist">${h}</div></div>`;
     const b = logEl.querySelector('.body'); b.scrollTop = top; b.addEventListener('scroll', lwClamp, { passive: true }); lwSync(); }
 // ---- the dropdown: one open at a time, opening and closing at once; the rest dims behind it ----
 const lwOpenDD = () => logEl && logEl.querySelector('.lwd.open');
@@ -5207,7 +5207,7 @@ function artStat() {
 let artStatT = 0;
 const artStatLive = () => { if (artStatT) return; artStatT = setTimeout(() => { artStatT = 0; const el = $('artStat'); if (el) el.innerHTML = artStat(); }, 300); };
 // the app's version: bumped with sw.js's CACHE every update, so the two always match
-const APP_V = 273;
+const APP_V = 274;
 function dataPage() {
     return `<div class="dv" style="--dv:#000">Version</div><div class="vcard" id="vcard"><div class="vrow"><span>This app</span><b>v${APP_V}</b></div><div class="vrow"><span>Saved for offline</span><b id="v-off">…</b></div><div class="vrow"><span>Newest online</span><b id="v-new">…</b></div><div class="vst" id="v-st"></div></div>
         <div class="dv" style="--dv:#000">Collection</div><div class="note">Every season, episode and film as a simple node, all in one window, no scrolling.</div>
