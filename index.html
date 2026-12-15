@@ -346,10 +346,10 @@
     .tmk { position: absolute; top: 4px; right: 4px; z-index: 4; pointer-events: none; }
     .tmr { width: 24px; height: 24px; box-sizing: border-box; border-radius: 50%; border: 3px solid #000; background: #fff; color: #1e1e1e; display: grid; place-items: center; }
     .tmr svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 4.2; stroke-linecap: round; stroke-linejoin: round; }
-    .tmr.dn { background: var(--gold); color: #111; } .tmr.cu { background: #000; border: 2px solid #fff; color: #f0cf6e; } .tmr.nw { border-color: #9a9a9a; background: #f4f4f4; color: #8f8f8f; } .tmr.nw svg { stroke-width: 3.8; }
+    .tmr.tm-dn { background: var(--gold); color: #111; } .tmr.tm-cu { background: #000; border: 2px solid #fff; color: #f0cf6e; } .tmr.tm-nw { border-color: #9a9a9a; background: #f4f4f4; color: #8f8f8f; } .tmr.tm-nw svg { stroke-width: 3.8; }
     .tod { position: absolute; top: 6px; left: 6px; z-index: 4; width: 14px; height: 14px; box-sizing: border-box; border-radius: 50%; border: 2px solid #000; background: var(--gold); pointer-events: none; } .tod.p { background: conic-gradient(var(--gold) 50%, #fff 0); }
     .tbar { position: absolute; left: 4px; right: 4px; bottom: 4px; height: 7px; z-index: 4; border-radius: 4px; background: rgba(0,0,0,.6); box-shadow: 0 0 0 1.5px #000; overflow: hidden; pointer-events: none; } .tbar i { display: block; height: 100%; border-radius: 4px; background: #f0cf6e; }
-    .mban .bn .tbar { height: 8px; }
+    .mban .bn .tbar { height: 8px; } .mban .bn:has(.tbar) .bt { bottom: calc(2.7cqw + 14px); }      /* the title lifted clear of the progress bar */
     .odot { display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 50%; background: var(--gold); border: 1.5px solid #000; vertical-align: 0; box-sizing: content-box; }
     .zbtn.tc.pl { background: var(--color-2); }
     /* the Add-to picker (v239): the watch log's small cards */
@@ -3296,7 +3296,7 @@ const mNeedsArt = m => m.tmdb && TM.ok() && (m.pp === undefined || m.bd === unde
 const mBanSrc = m => m.bd ? 'https://image.tmdb.org/t/p/w780' + m.bd : m.bd === '' || !m.tmdb || !TM.ok() ? (m.trakt ? `https://media.trakt.tv/movies/${m.trakt}/thumb/fanart.webp` : '') : null;
 // a poster's or banner's marks (v244): the same round as the Simple card's right end (top right), the owned dot (top left)
 // and, for a series under way, a progress bar along the bottom, 4px in from the edges, with round ends
-const tileMarks = (st, f, own) => `<span class="tmk"><span class="tmr ${st}">${st === 'nw' ? CHK_NW : st === 'dn' ? CHK : CHK}</span></span>${own ? `<span class="tod${own === 'p' ? ' p' : ''}"></span>` : ''}${f !== null && f > 0 && f < 1 ? `<span class="tbar"><i style="width:${(f * 100).toFixed(1)}%"></i></span>` : ''}`;
+const tileMarks = (st, f, own) => `<span class="tmk"><span class="tmr tm-${st}">${st === 'nw' ? CHK_NW : st === 'dn' ? CHK : CHK}</span></span>${own ? `<span class="tod${own === 'p' ? ' p' : ''}"></span>` : ''}${f !== null && f > 0 && f < 1 ? `<span class="tbar"><i style="width:${(f * 100).toFixed(1)}%"></i></span>` : ''}`;
 const tvMarks = S => { const n = total(S), w = seen(S), st = stateOf(S), ae = S.seasons.flatMap(s => s.eps).filter(e => aired(e)), o = ae.filter(e => e.o).length;
     return tileMarks(st === 'fresh' ? 'nw' : st === 'done' ? 'dn' : st === 'caught' ? 'cu' : 'pr', n ? w / n : 0, ae.length && o === ae.length ? 1 : o ? 'p' : 0); };
 const mvMarks = m => tileMarks(m.w ? 'dn' : 'nw', null, mOwn(m) ? 1 : 0);
@@ -5133,7 +5133,7 @@ function artStat() {
 let artStatT = 0;
 const artStatLive = () => { if (artStatT) return; artStatT = setTimeout(() => { artStatT = 0; const el = $('artStat'); if (el) el.innerHTML = artStat(); }, 300); };
 // the app's version: bumped with sw.js's CACHE every update, so the two always match
-const APP_V = 244;
+const APP_V = 245;
 function dataPage() {
     return `<div class="dv" style="--dv:#000">Version</div><div class="vcard" id="vcard"><div class="vrow"><span>This app</span><b>v${APP_V}</b></div><div class="vrow"><span>Saved for offline</span><b id="v-off">…</b></div><div class="vrow"><span>Newest online</span><b id="v-new">…</b></div><div class="vst" id="v-st"></div></div>
         <div class="dv" style="--dv:#000">Collection</div><div class="note">Every season, episode and film as a simple node, all in one window, no scrolling.</div>
