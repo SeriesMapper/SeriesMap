@@ -352,7 +352,7 @@
     .zr svg { width: 56%; height: 56%; fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
     .zr.ck { background: var(--color-5); } .zr.ow { background: #6b7280; } .zr.ow.on { background: var(--gold); } .zr.pl { background: var(--color-2); } .zr.gr { background: var(--color-6); } .zr.bk { background: var(--color-1); }
     .zr.off { opacity: .35; pointer-events: none; }
-    .win.grew .zr { animation: zrIn .4s cubic-bezier(.34,1.65,.6,1) both; } .win.grew .zr:nth-child(2) { animation-delay: .05s; } .win.grew .zr:nth-child(3) { animation-delay: .1s; } .win.grew .zr:nth-child(4) { animation-delay: .15s; } .win.grew .zr:nth-child(5) { animation-delay: .2s; }
+    .win.grew .zrow { animation: zbarIn .28s .08s ease-out both; } .win.grew .zr { animation: zrIn .4s .12s cubic-bezier(.34,1.65,.6,1) both; } .win.grew .zr:nth-child(2) { animation-delay: .05s; } .win.grew .zr:nth-child(3) { animation-delay: .1s; } .win.grew .zr:nth-child(4) { animation-delay: .15s; } .win.grew .zr:nth-child(5) { animation-delay: .2s; }
     @keyframes zrIn { from { transform: scale(0); opacity: 0; } to { transform: none; opacity: 1; } }
     .zr.out { transform: scale(0); opacity: 0; pointer-events: none; transition: transform .15s cubic-bezier(.5,-.45,.9,.5), opacity .05s .1s; }
     .win.tilew .body { display: flex; flex-direction: column; min-height: 100%; box-sizing: border-box; padding-bottom: calc(4px + env(safe-area-inset-bottom)); }
@@ -1844,7 +1844,7 @@ function drawNextBox(fresh, quiet) {
         tvCastRow(S, geo.castTop, fresh); $('tcast').classList.add('lite');
         zo.innerHTML = ZB_DISC; zb.innerHTML = ZB_BACK; const eps = S.seasons.flatMap(s => s.eps).filter(e => aired(e)); zo.dataset.own = eps.length && eps.every(e => e.o) ? 1 : ''; zo.dataset.part = !zo.dataset.own && S.seasons.some(s => s.eps.some(e => e.o)) ? 1 : ''; }
     else if (tl) { const g = geo.bar, TD = 40, n = 5, step = (g.w - 6) / n;      // opened from Posters or Banners (v255): the five in a row, in a full-width black card under the picture
-        Object.assign(zr.style, { left: g.left + 'px', top: g.top + 'px', width: g.w + 'px', height: g.h + 'px' }); zr.className = fresh ? '' : 'on';
+        Object.assign(zr.style, { left: g.left + 'px', top: g.top + 'px', width: g.w + 'px', height: g.h + 'px' }); if (fresh) zr.className = '';      // zbReveal brings it in
         [zl, zo, zp, zs, zb].forEach((el, i) => { Object.assign(el.style, { width: TD + 'px', height: TD + 'px', left: (g.left + 3 + step * (i + .5) - TD / 2) + 'px', top: (g.top + g.h / 2 - TD / 2) + 'px', borderWidth: '3px' }); el.style.setProperty('--zd', (i * .05) + 's'); el.style.setProperty('--zo', ((4 - i) * .03) + 's'); });
         tvCastRow(S, b.top + b.h + 10, fresh); $('tcast').classList.add('lite');
         zo.innerHTML = ZB_DISC; zb.innerHTML = ZB_BACK; const eps = S.seasons.flatMap(s => s.eps).filter(e => aired(e)); zo.dataset.own = eps.length && eps.every(e => e.o) ? 1 : ''; }
@@ -3339,7 +3339,7 @@ const mBanSrc = m => m.bd ? 'https://image.tmdb.org/t/p/w780' + m.bd : m.bd === 
 // and, for a series under way, a progress bar along the bottom, 4px in from the edges, with round ends
 const tileMarks = (st, f, own) => `<span class="tmk"><span class="tmr tm-${st}">${st === 'nw' ? CHK_NW : st === 'dn' ? CHK : CHK}</span></span><span class="tod ${own === 'p' ? 'o-p' : own ? 'o-a' : 'o-n'}"></span>${f !== null ? `<span class="tbar"><i style="width:${(f * 100).toFixed(1)}%"></i></span>` : ''}`;
 const tvMarks = S => { const n = total(S), w = seen(S), st = stateOf(S), ae = S.seasons.flatMap(s => s.eps).filter(e => aired(e)), o = ae.filter(e => e.o).length;
-    return tileMarks(st === 'fresh' ? 'nw' : st === 'done' ? 'dn' : st === 'caught' ? 'cu' : 'pr', n ? w / n : 0, ae.length && o === ae.length ? 1 : o ? 'p' : 0); };
+    return tileMarks(st === 'fresh' ? 'nw' : st === 'done' ? 'dn' : st === 'caught' ? 'cu' : 'pr', st === 'done' ? null : n ? w / n : 0, ae.length && o === ae.length ? 1 : o ? 'p' : 0); };
 const mvMarks = m => tileMarks(m.w ? 'dn' : 'nw', null, mOwn(m) ? 1 : 0);
 const mTag = m => (m.w ? ' w' : '') + (mOwn(m) ? ' o' : '') + (mOut(m) ? '' : ' u');
 function mViewHTML(films, v) {
@@ -5175,7 +5175,7 @@ function artStat() {
 let artStatT = 0;
 const artStatLive = () => { if (artStatT) return; artStatT = setTimeout(() => { artStatT = 0; const el = $('artStat'); if (el) el.innerHTML = artStat(); }, 300); };
 // the app's version: bumped with sw.js's CACHE every update, so the two always match
-const APP_V = 261;
+const APP_V = 262;
 function dataPage() {
     return `<div class="dv" style="--dv:#000">Version</div><div class="vcard" id="vcard"><div class="vrow"><span>This app</span><b>v${APP_V}</b></div><div class="vrow"><span>Saved for offline</span><b id="v-off">…</b></div><div class="vrow"><span>Newest online</span><b id="v-new">…</b></div><div class="vst" id="v-st"></div></div>
         <div class="dv" style="--dv:#000">Collection</div><div class="note">Every season, episode and film as a simple node, all in one window, no scrolling.</div>
