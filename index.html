@@ -414,6 +414,9 @@
     .lwrc.yes { background: var(--gold); color: #111; } .lwrc.unk { color: #6a5c8a; } .lwrc.part { background: conic-gradient(var(--done) var(--p), #fff 0); }
     .lwrn { right: 0; top: 0; background: #fff; color: #111; font: 800 10px/1 Arial, Helvetica, sans-serif; font-variant-numeric: lining-nums tabular-nums; padding: 1px 0 0 7px; }
     .lwrn.d2 { font-size: 9px; letter-spacing: -.6px; padding-left: 5px; }
+    .lwo .lwoc { width: 30px; height: 30px; flex: none; align-self: center; margin: 0 10px 0 4px; box-sizing: border-box; border-radius: 50%; border: 3px solid #000; outline: 2px solid #fff; display: grid; place-items: center; color: #000; }      /* v268: the owned round, as on the tiles: grey none, green some, gold all */
+    .lwo .lwoc.o-n { background: #9a9a9a; } .lwo .lwoc.o-p { background: var(--done); } .lwo .lwoc.o-a { background: var(--gold); } .lwo .lwoc svg { width: 70%; height: 70%; }
+    .lwo.off { opacity: .45; cursor: default; }
     .lwc.open { border-radius: 10px 10px 0 0; }
     /* its dropdown, as Stack Tracker's: always under its card, no height till opened (at once), sides and bottom joining it */
     .lwd { flex: none; width: 100%; height: 0; margin: -4px 0 0; overflow: hidden; border: 0 solid #000; border-width: 0 3px; border-radius: 0 0 10px 10px; background: #e3e3e3; box-sizing: border-box; }
@@ -992,6 +995,8 @@ const seen = S => S.seasons.reduce((a, s) => a + s.eps.filter(e => e.w).length, 
 const realAt = t => t && Date.parse(t) > Date.UTC(1971, 0, 1) ? t : null;
 // the page's width (an installed app can start with none yet), and a map as big as fits it and the screen's height
 const pageW = () => document.documentElement.clientWidth || innerWidth || 360;
+const coinD = () => { const ft = app.querySelector(':scope > .fix-top'), top = (ft ? parseFloat(getComputedStyle(ft).paddingTop) || 0 : 0) + 10;      // v267: an opened coin is one size everywhere, shows and films alike
+    return Math.max(160, Math.min(pageW() - 8, (innerHeight || 800) - 10 - top - NB_H - 72 - 24 - 102)); };
 const mapFit = () => Math.max(240, Math.min(pageW() - 8, (innerHeight || 800) - 130));
 const aired = e => e.a === undefined || (!!e.a && Date.parse(e.a) <= Date.now());
 // up next: the episode after the latest one watched, so skipping one earlier doesn't pull it back (nothing watched: the first out)
@@ -1821,7 +1826,7 @@ const nbLines = el => el.querySelectorAll('.nb-d').forEach(d => { const sp = d.f
     if (sp.scrollHeight > d.clientHeight + 1) d.style.setProperty('--lines', Math.max(2, Math.floor(d.clientHeight / (fs * 1.4)))); });
 function nbBar(I) { return I.bar ? I.bar : I.end ? `<div class="nb-wait ${I.end.gold ? 'gold' : ''}">${I.end.w}</div>` : `<div class="nb-tr"><div class="nb-fill"></div><div class="nb-lab">Slide to mark as watched</div><div class="nb-knob">${NB_CK}<div class="nb-ring"></div></div></div>`; }
 // the opened series' round buttons and Back tab: in once the coin has finished growing and settled
-function zbReveal() { clearTimeout(zbReveal.t); if (!big) return; zbReveal.at = big; const zr = $('zbar'); if (zr && geo && geo.tile && geo.kind !== 's') zr.className = 'on'; ['zlog', 'zset', 'zown', 'zbk', 'zpl'].forEach(id => { const e = $(id); if (e && e.dataset.ok) e.classList.add('on'); }); const k = $('zback'); if (k && !(geo && geo.tile)) k.setAttribute('class', 'on'); }
+function zbReveal() { clearTimeout(zbReveal.t); if (!big) return; zbReveal.at = big; const zr = $('zbar'); if (zr && geo && geo.bar && geo.kind !== 's') zr.className = 'on'; ['zlog', 'zset', 'zown', 'zbk', 'zpl'].forEach(id => { const e = $(id); if (e && e.dataset.ok) e.classList.add('on'); }); const k = $('zback'); if (k && !(geo && (geo.tile || geo.bar))) k.setAttribute('class', 'on'); }
 function drawNextBox(fresh, quiet) {
     const box = $('nextbox'), S = big && geo && screen.name === 'main' && DB.shows.find(x => x.id === big);
     const foot = app.querySelector('.fix-foot'); if (foot) foot.classList.toggle('away', !!S);
@@ -1843,23 +1848,24 @@ function drawNextBox(fresh, quiet) {
         Object.assign(box.style, { left: tl.left + 'px', width: tl.w + 'px', borderWidth: '3px' });
         tvCastRow(S, geo.castTop, fresh); $('tcast').classList.add('lite');
         zo.innerHTML = ZB_DISC; zb.innerHTML = ZB_BACK; const eps = S.seasons.flatMap(s => s.eps).filter(e => aired(e)); zo.dataset.own = eps.length && eps.every(e => e.o) ? 1 : ''; zo.dataset.part = !zo.dataset.own && S.seasons.some(s => s.eps.some(e => e.o)) ? 1 : ''; }
-    else if (tl) { const g = geo.bar, TD = 40, n = 5, step = (g.w - 6) / n;      // opened from Posters or Banners (v255): the five in a row, in a full-width black card under the picture
+    else if (geo.bar) { const g = geo.bar, TD = 40, n = 5, step = (g.w - 6) / n;      // opened from Posters or Banners (v255): the five in a row, in a full-width black card under the picture
         Object.assign(zr.style, { left: g.left + 'px', top: g.top + 'px', width: g.w + 'px', height: g.h + 'px' }); if (fresh) zr.className = '';      // zbReveal brings it in
         [zl, zo, zp, zs, zb].forEach((el, i) => { Object.assign(el.style, { width: TD + 'px', height: TD + 'px', left: (g.left + 3 + step * (i + .5) - TD / 2) + 'px', top: (g.top + g.h / 2 - TD / 2) + 'px', borderWidth: '3px' }); el.style.setProperty('--zd', (i * .05) + 's'); el.style.setProperty('--zo', ((4 - i) * .03) + 's'); });
         tvCastRow(S, b.top + b.h + 10, fresh); $('tcast').classList.add('lite');
         zo.innerHTML = ZB_DISC; zb.innerHTML = ZB_BACK; const eps = S.seasons.flatMap(s => s.eps).filter(e => aired(e)); zo.dataset.own = eps.length && eps.every(e => e.o) ? 1 : ''; }
     else { place(zl, -1, -1); place(zs, 1, 1); tvCastRow(null); }
+    const rowed = !!geo.bar && !(tl && geo.kind === 's');      // the five in a row in the black card
     zs.innerHTML = ZB_GEAR; zl.innerHTML = ZB_CLOCK; zp.innerHTML = ZB_LIST;
     // the Back tab, drawn as a film's is, in the coin's own 400 units, sitting under the coin
     Object.assign(zk.style, { left: (cx - cR) + 'px', top: (cy - cR) + 'px', width: 2 * cR + 'px', height: 2 * cR + 'px' });
     if (!zk.dataset.k) { const r = mRings(true); zk.innerHTML = cornerTab(r.C, r.RO, r.RW, r.SZ / 382, BACK_TRI, true, 'class="fback" data-a="unbig" role="button" aria-label="Back"') + `<circle cx="${r.C}" cy="${r.C}" r="${r.RO + r.RW / 2 + .5}" fill="var(--bg-1)"/>`; zk.dataset.k = 1; }
-    if (fresh || tl) zk.setAttribute('class', ''); else if (!zk.classList.contains('on')) zk.setAttribute('class', 'on');
+    if (fresh || tl || geo.bar) zk.setAttribute('class', ''); else if (!zk.classList.contains('on')) zk.setAttribute('class', 'on');      // a coin's Back is in its row now
     const hasLog = S.seasons.some(s => s.eps.some(e => e.w));      // the watch log only when something's been played
-    const so = !!(tl && geo.kind === 's'); [zl, zs, zo, zb, zp].forEach(el => el.classList.toggle('zso', so)); box.classList.toggle('lite', so); if (!tl) $('tcast').classList.remove('lite');
+    const so = !!(tl && geo.kind === 's'); [zl, zs, zo, zb, zp].forEach(el => el.classList.toggle('zso', so)); box.classList.toggle('lite', so); if (!tl && !geo.bar) $('tcast').classList.remove('lite');
     zo.classList.toggle('part', !!(so && zo.dataset.part));
-    for (const [el, show] of [[zl, hasLog || !!tl], [zs, true], [zo, !!tl], [zb, !!tl], [zp, !!tl]]) { el.dataset.ok = show ? 1 : ''; if (!show) { el.className = 'zbtn'; continue; }
-        if (fresh) el.classList.remove('on', 'delay'); else if (!(tl && !so) || zbReveal.at === big) el.classList.add('on'); }      // a poster's or banner's buttons wait for zbReveal (a redraw on the way in doesn't bring them early)
-    [[zl, 'ck'], [zs, 'gr'], [zo, 'ow'], [zb, 'bk'], [zp, 'pl']].forEach(([el, c]) => { el.classList.toggle('tc', !!tl); el.classList.toggle(c, !!tl); }); zo.classList.toggle('own', !!(tl && zo.dataset.own));
+    for (const [el, show] of [[zl, hasLog || !!tl || rowed], [zs, true], [zo, !!tl || rowed], [zb, !!tl || rowed], [zp, !!tl || rowed]]) { el.dataset.ok = show ? 1 : ''; if (!show) { el.className = 'zbtn'; continue; }
+        if (fresh) el.classList.remove('on', 'delay'); else if (!rowed || zbReveal.at === big) el.classList.add('on'); }      // a poster's or banner's buttons wait for zbReveal (a redraw on the way in doesn't bring them early)
+    [[zl, 'ck'], [zs, 'gr'], [zo, 'ow'], [zb, 'bk'], [zp, 'pl']].forEach(([el, c]) => { el.classList.toggle('tc', !!tl || rowed); el.classList.toggle(c, !!tl || rowed); }); zo.classList.toggle('own', !!((tl || rowed) && zo.dataset.own));
     if (fresh) { clearTimeout(zbReveal.t); zbReveal.t = setTimeout(zbReveal, 1800); }      // shown once the coin has landed (zbReveal from growCluster); this only if that never comes
     if (nbSel && nbSel.id !== S.id) nbSel = null;
     const sel = nbGetSel(S), I = nbInfo(S, sel); if (quiet && box.dataset.k === I.key + (I.end ? I.end.w : '')) return;
@@ -2215,11 +2221,11 @@ function growCluster(id) {
         // the window between the bars: the series as big as fits with the up-next box under it, centred top to bottom
         const ft = app.querySelector(':scope > .fix-top'), top = (ft ? parseFloat(getComputedStyle(ft).paddingTop) || 0 : 0) + 10,      // the headers slide away too: only the safe area stays
             bot = innerHeight - 10, GAPB = 14;      // the footer slides away while it's open
-        const R = Math.max(80, Math.min(width / 2, (bot - top - NB_H - SET_H - GAPB - 24) / 2)), BOX = Math.min(NB_H + 120, Math.max(NB_H, bot - top - 2 * R - GAPB - SET_H - 24)),      // the up-next box takes the room left
-            gTop = top + (bot - top - (2 * R + GAPB + BOX + SET_H)) / 2;
+        const BARH = 56, GAPT = 8 + BARH + 8, CR = 102,      // v266: the five in a row in a black card under the coin, the cast row at the bottom
+            R = coinD() / 2, gTop = top, BOX = Math.max(NB_H, bot - top - 2 * R - GAPT - CR - 10);      // the up-next card takes all the room between
         const o = [base[bi][0], base[bi][1]], corner = Math.max(...[[0, -f.top], [width, -f.top], [0, innerHeight - f.top], [width, innerHeight - f.top]].map(c => Math.hypot(c[0] - o[0], c[1] - o[1])));
         let dmin = 1e9; base.forEach((p, i) => { if (i !== bi) dmin = Math.min(dmin, Math.hypot(p[0] - o[0], p[1] - o[1])); });
-        geo = { at: [width / 2, gTop + R - f.top], R, o, k: Math.max(1.5, (corner + r + 20) / Math.max(dmin, 1)), box: { left: f.left + width / 2 - R, top: gTop + 2 * R + GAPB, w: 2 * R, h: BOX }, moved: [] };
+        geo = { at: [width / 2, gTop + R - f.top], R, o, k: Math.max(1.5, (corner + r + 20) / Math.max(dmin, 1)), bar: { left: f.left + 4, top: gTop + 2 * R + 8, w: width - 8, h: BARH }, box: { left: f.left + width / 2 - R, top: gTop + 2 * R + GAPT, w: 2 * R, h: BOX }, moved: [] };
         big = id; lockScroll(true);
         // only the ones on screen fly; the rest are out of sight already (and the page can't scroll), so they stay put
         list.forEach((S, i) => { if (i === bi || !seen(base[i][0], base[i][1], r)) return; const c = field.querySelector(`.cl[data-open="${S.id}"]`); if (!c) return;
@@ -2660,8 +2666,21 @@ function openLog(m) { lwWin(); lwX = { m }; lwDraw();
 function openShowLog(S, home) { lwWin(); lwX = { S, home }; lwDraw();
     const n = nextEp(S), b = logEl.querySelector('.body'), c = n && logEl.querySelector(`.lwc[data-c="e:${n[0]}:${n[1]}"]`);      // opens at the next episode
     if (b && c) b.scrollTop = Math.max(0, c.offsetTop - b.offsetTop - 140); }
+function openOwn(x) { lwWin(); lwX = Object.assign({ own: 1 }, x); lwDraw(); }      // v268: Owned, a window like the watch log: tick off what you own
+const lwOc = st => `<span class="lwoc o-${st}">${st === 'a' ? CHK : ''}</span>`;
+function lwOwnRow(key) { const p = key.split(':');
+    if (lwX.m) { const m = lwX.m, ok = mOut(m); return `<div class="lwc lwo${ok ? '' : ' off'}" data-o="m"><span class="lwl">${m.y || '—'}</span><span class="lwb"><small>Film</small><b>${esc(m.t)}</b><small class="${mOwn(m) ? 'yes' : 'no'}">${!ok ? 'Not out yet' : mOwn(m) ? 'Owned' : 'Not owned'}</small></span>${lwOc(mOwn(m) ? 'a' : 'n')}</div>`; }
+    const S = lwX.S;
+    if (p[0] === 'e') { const k = +p[1], ee = +p[2], e = S.seasons[k].eps[ee], out = aired(e);
+        return `<div class="lwc lwo${out ? '' : ' off'}" data-o="${key}"><span class="lwl">E${e.n || ee + 1}</span><span class="lwb"><small>${lwSE(S.seasons[k].n || k + 1, e.n || ee + 1)}</small><b>${esc(e.t || 'Episode ' + (e.n || ee + 1))}</b><small class="${e.o ? 'yes' : 'no'}">${!out ? 'Airs ' + airDay(e.a) : e.o ? 'Owned' : 'Not owned'}</small></span>${lwOc(e.o && out ? 'a' : 'n')}</div>`; }
+    const eps = lwGrp(p[1]), out = eps.filter(aired), o = out.filter(e => e.o).length, st = !o ? 'n' : o === out.length ? 'a' : 'p';
+    return `<div class="lwc lwo${out.length ? '' : ' off'}" data-o="${key}"><span class="lwl g">${p[1] === 'a' ? 'ALL' : 'S' + (S.seasons[+p[1]].n || +p[1] + 1)}</span><span class="lwb"><small>${p[1] === 'a' ? 'Whole series' : 'Season ' + (S.seasons[+p[1]].n || +p[1] + 1)}</small><b>${!out.length ? 'Not out yet' : o === out.length ? 'All owned' : o ? o + ' of ' + out.length + ' owned' : 'None owned'}</b><small class="${st === 'a' ? 'yes' : 'no'}">${out.length} out of ${eps.length} aired</small></span>${lwOc(st)}</div>`; }
+function lwOwnTap(key) { const p = key.split(':');
+    if (lwX.m) { const m = lwX.m; if (!mOut(m)) return; if (m.o) delete m.o; else m.o = 1; return save(); }
+    const S = lwX.S, eps = (p[0] === 'e' ? [S.seasons[+p[1]].eps[+p[2]]] : lwGrp(p[1])).filter(aired); if (!eps.length) return;
+    const all = eps.every(e => e.o); eps.forEach(e => { if (all) delete e.o; else e.o = 1; }); S.updated = Date.now(); save(); }
 const drawLog = () => lwDraw(), drawShowLog = () => lwDraw();      // (what else calls them)
-function lwBack() { const x = lwX; logEl.remove(); logEl = null; lwX = null; if (x.m) return drawMo(true); if (x.home) return drawNextBox(false, true); return openMore(x.S); }
+function lwBack() { const x = lwX; logEl.remove(); logEl = null; lwX = null; if (x.own && !x.m) { const X = x.S; if (soG && soG.kind === 't') soPutT(X); } if (x.m) return drawMo(true); if (x.home) return drawNextBox(false, true); return openMore(x.S); }
 // ---- what each card says ----
 function lwCard(key) { const p = key.split(':');
     if (p[0] === 'e') { const S = lwX.S, k = +p[1], ee = +p[2], e = S.seasons[k].eps[ee], out = aired(e), L = epLog(e), m = out ? lwMode(L) : 'soon', last = L.find(x => x.at);
@@ -2707,9 +2726,10 @@ function lwHead() { const x = lwX;
     return `<div class="lwhd"><span class="lwp">${tvPoster(S)}</span><span class="lwb"><small>${w} of ${eps.length} watched</small><b>${esc(S.name)}</b><small>${o && o === out.length ? 'All owned' : o ? o + ' of ' + out.length + ' owned' : 'None owned'}</small></span></div>`; }
 const lwOne = key => `<div class="lwc" data-c="${key}">${lwCard(key)}</div><div class="lwd" data-d="${key}"></div>`;
 function lwDraw() { if (!logEl || !lwX) return; const b0 = logEl.querySelector('.body'), top = b0 ? b0.scrollTop : 0; let h = '';
-    if (lwX.m) { const L = mLog(lwX.m); h = lwPlays().map(x => lwOne('p:' + L.indexOf(x))).join('') + lwOne('new'); }
+    if (lwX.own) h = lwX.m ? lwOwnRow('m') : lwOwnRow('g:a') + lwX.S.seasons.map((s, k) => s.eps.length ? `<div class="lwgap"></div>` + lwOwnRow('g:' + k) + s.eps.map((e, ee) => lwOwnRow(`e:${k}:${ee}`)).join('') : '').join('');
+    else if (lwX.m) { const L = mLog(lwX.m); h = lwPlays().map(x => lwOne('p:' + L.indexOf(x))).join('') + lwOne('new'); }
     else { const S = lwX.S; h = lwOne('g:a') + S.seasons.map((s, k) => s.eps.length ? `<div class="lwgap"></div>` + lwOne('g:' + k) + s.eps.map((e, ee) => lwOne(`e:${k}:${ee}`)).join('') : '').join(''); }
-    logEl.innerHTML = `<div class="sh-head"><div class="bk" data-lx="back">Back</div><h2>Watch log</h2></div><div class="lgdim" data-lx="dim"></div><div class="body">${lwHead()}<div class="lwlist">${h}</div></div>`;
+    logEl.innerHTML = `<div class="sh-head"><div class="bk" data-lx="back">Back</div><h2>${lwX.own ? 'Owned' : 'Watch log'}</h2></div><div class="lgdim" data-lx="dim"></div><div class="body">${lwHead()}<div class="lwlist">${h}</div></div>`;
     const b = logEl.querySelector('.body'); b.scrollTop = top; b.addEventListener('scroll', lwClamp, { passive: true }); lwSync(); }
 // ---- the dropdown: one open at a time, opening and closing at once; the rest dims behind it ----
 const lwOpenDD = () => logEl && logEl.querySelector('.lwd.open');
@@ -2756,6 +2776,7 @@ function lwDo(key, w, at) { const p = key.split(':'), now = new Date().toISOStri
 function lwClick(ev) { const t = ev.target;
     if (t.closest('[data-lx="back"]')) return lwBack();
     if (t.closest('[data-lx="dim"]')) return lwShut(lwOpenDD());
+    const ow = t.closest('.lwo'); if (ow) { if (ow.classList.contains('off')) return; lwOwnTap(ow.dataset.o); return lwDraw(); }      // a tap ticks it (a season or the series: all of it)
     const row = t.closest('.lwc'); if (row) { const dd = row.nextElementSibling; return dd.classList.contains('open') ? lwShut(dd) : lwOpen(row); }      // anywhere on the card
     const b = t.closest('[data-w]'); if (!b || b.disabled) return; const dd = b.closest('.lwd'), key = dd.dataset.d, w = b.dataset.w;
     if (w === 'pick') { const p = dd.querySelector('.lwdate'); p.hidden = !p.hidden; lwFit(dd); requestAnimationFrame(lwKeep); if (!p.hidden) { const i = p.querySelector('input'); i.focus(); try { i.showPicker(); } catch (_) {} } return; }
@@ -3557,6 +3578,7 @@ const sDate = dShort;
 // the film card's first line always on one line: it shrinks a little rather than cut anything off
 function fitFk(fc) { const el = fc && fc.querySelector('.fk'); if (!el) return; let f = 12; el.style.fontSize = ''; el.style.letterSpacing = '';
     while (el.scrollWidth > el.clientWidth + .5 && f > 7) { f -= .5; el.style.fontSize = f + 'px'; el.style.letterSpacing = (f / 15).toFixed(2) + 'px'; } }
+const filmRow = m => `<div class="zrow"><span class="zr ck" data-mx="log" role="button" aria-label="Watch log">${ZB_CLOCK}</span><span class="zr ow${m.o ? ' on' : ''}${mOut(m) ? '' : ' off'}" data-mx="ownwin" role="button" aria-label="${m.o ? 'Owned' : 'Not owned'}">${ZB_DISC}</span><span class="zr pl" data-mx="pick" role="button" aria-label="Franchises and playlists">${ZB_LIST}</span><span class="zr gr" data-mx="set" role="button" aria-label="Settings">${ZB_GEAR}</span><span class="zr bk" data-x="back" role="button" aria-label="Back">${ZB_BACK}</span></div>`;
 function filmCard(m) {
     const out = mOut(m), day = d => new Date(d).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
     const rel = `<em class="tg rl">${m.rel ? (out ? 'Released ' : 'Releases ') + sDate(m.rel) : out ? 'Released' : 'Release TBA'}</em>`, wt = m.w ? `<em class="tg wt">Watched${m.wa ? ' ' + sDate(m.wa) : ''}</em>` : '';
@@ -4008,20 +4030,21 @@ function drawMo(keepScroll) {
         else if (mo.cast) { head = 'Cast & crew · ' + m.t; body = castList(m); }
         else if (!mo.set && mo.tile === 's') { const G = SO_W(); simp = true; win.style.setProperty('--soh', G.H + 'px'); win.style.setProperty('--sopw', G.PW + 'px');
             body = `<div class="big tile ts"><div class="soc oc v5${m.w ? ' mw' : ''}"><span class="art-sec tart" style="background:var(--${(DB.mgroups.find(g => g.films.includes(m.id) && g.kind === 'fr') || DB.mgroups.find(g => g.films.includes(m.id)) || { color: 'color-5' }).color})"><b class="se">${m.y || 'TBA'}</b>${mPoster(m)}</span><div class="bd sob-d">${soBody(m.t, soTagsM(m))}</div>
-                <span class="cks"><span class="sob sl" data-mx="log" role="button" aria-label="Watch log">${ZB_CLOCK}</span>${mOut(m) ? `<span class="sob so-o${m.o ? ' on' : ''}" data-mx="own:${m.o ? 0 : 1}" role="button" aria-label="${m.o ? 'Owned' : 'Not owned'}">${ZB_DISC}</span>` : ''}<span class="sob spl" data-mx="pick" role="button" aria-label="Franchises and playlists">${ZB_LIST}</span><span class="sob sg" data-mx="set" role="button" aria-label="Settings">${ZB_GEAR}</span><span class="sob sbk" data-x="back" role="button" aria-label="Back">${ZB_BACK}</span></span></div></div>
+                <span class="cks"><span class="sob sl" data-mx="log" role="button" aria-label="Watch log">${ZB_CLOCK}</span>${mOut(m) ? `<span class="sob so-o${m.o ? ' on' : ''}" data-mx="ownwin" role="button" aria-label="${m.o ? 'Owned' : 'Not owned'}">${ZB_DISC}</span>` : ''}<span class="sob spl" data-mx="pick" role="button" aria-label="Franchises and playlists">${ZB_LIST}</span><span class="sob sg" data-mx="set" role="button" aria-label="Settings">${ZB_GEAR}</span><span class="sob sbk" data-x="back" role="button" aria-label="Back">${ZB_BACK}</span></span></div></div>
               ${filmCard(m)}
               <div class="crew" data-cm="${m.id}">${crewCards(m)}</div>`; }
         else if (!mo.set && mo.tile) { const tb = mo.tile === 'b', src = tb ? mBanSrc(m) : '';
             body = `<div class="big tile ${tb ? 'tb' : 'tp'}"><div class="tart${m.w ? ' w' : ''}">${tb ? (src ? `<img src="${src}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : '') + `<span class="bt">${esc(m.t)}</span>` : `<span class="ph">${esc(m.t)}</span>${mPoster(m)}`}</div>
               </div>
-              <div class="zrow"><span class="zr ck" data-mx="log" role="button" aria-label="Watch log">${ZB_CLOCK}</span><span class="zr ow${m.o ? ' on' : ''}${mOut(m) ? '' : ' off'}" data-mx="own:${m.o ? 0 : 1}" role="button" aria-label="${m.o ? 'Owned' : 'Not owned'}">${ZB_DISC}</span><span class="zr pl" data-mx="pick" role="button" aria-label="Franchises and playlists">${ZB_LIST}</span><span class="zr gr" data-mx="set" role="button" aria-label="Settings">${ZB_GEAR}</span><span class="zr bk" data-x="back" role="button" aria-label="Back">${ZB_BACK}</span></div>
+              ${filmRow(m)}
               ${filmCard(m)}
               <div class="crew" data-cm="${m.id}">${crewCards(m)}</div>`;
             const W = pageW() - 8, art = tb ? W * 9 / 16 : 0, room = (innerHeight || 800) - 6 - 14 - 22 - 108 - 22;      // under the art: the film card, then the cast row at its full size
             const ring = tb ? W : Math.max(160, Math.min(W, room - 236)); win.style.setProperty('--ring', ring + 'px'); win.style.setProperty('--fch', Math.max(196, Math.min(250, room - (tb ? art : ring))) + 'px'); }
-        else if (!mo.set) body = `<div class="big">${bigSvg(drawFilm(m, true, 0, true))}${mLog(m).length ? `<div class="fzb tl" data-mx="log" role="button" aria-label="Watch log">${ZB_CLOCK}</div>` : ''}<div class="fzb br" data-mx="set" role="button" aria-label="Settings">${ZB_GEAR}</div></div>
+        else if (!mo.set) { win.style.setProperty('--ring', coinD() + 'px'); body = `<div class="big">${bigSvg(drawFilm(m, true, 0, false))}</div>
+              ${filmRow(m)}
               ${filmCard(m)}
-              <div class="setc" data-mx="cast" role="button"><div class="sl"><b>Cast &amp; crew</b><i>${esc(castLine(m))}</i></div>${SET_SVG}</div>`;
+              <div class="crew" data-cm="${m.id}">${crewCards(m)}</div>`; }      // v266: as an opened poster's: the five in a row under the coin (Back among them), the cast row at the bottom
         else { head = 'Settings · ' + m.t; body = `
             <div class="dv">Collection</div>${mOut(m) ? `<div class="lwacts"><button type="button" data-mx="own:${m.o ? 0 : 1}" class="ownt ${m.o ? 'yes' : ''}"><span class="oi"></span>${m.o ? 'Owned · tap for not owned' : 'Not owned · tap to own it'}</button></div>` : '<div class="note">Not out yet: it can be marked owned once it\'s released.</div>'}
             ${m.w ? `<div class="btn" data-mx="log">Watch log · ${mLog(m).length} play${mLog(m).length === 1 ? '' : 's'}</div>` : ''}
@@ -4132,7 +4155,7 @@ function drawMo(keepScroll) {
     // a film's own window: its head slides up off the screen as it opens (Back is the tab on the coin); drawn again, it stays gone
     const GL = k === 'g' && DB.mgroups.find(x => x.id === id);      // a playlist's own window goes the same way
     const film = (k === 's' && !mo.pick && !mo.set && !mo.cast && !mo.person) || (GL && (GL.kind === 'list' || GL.kind === 'tlist') && !mo.edit && !mo.det && !mo.sug) || (GL && GL.kind === 'fr' && !mo.edit && grpItems(GL).length <= 10), gone = film && mo.gone === mo.key;
-    win.classList.toggle('simp', simp); win.classList.toggle('tilew', !!(k === 's' && mo.tile && !mo.pick && !mo.set && !mo.cast && !mo.person));
+    win.classList.toggle('simp', simp); win.classList.toggle('tilew', !!(!simp && k === 's' && !mo.pick && !mo.set && !mo.cast && !mo.person));
     win.innerHTML = `<div class="sh-head${gone ? ' away' : ''}"><div class="bk" data-x="back">Back</div><h2><span>${esc(head)}</span></h2></div><div class="body${mo.sug && T.ok() ? ' dbody' : ''}">${body}</div>`;
     if (mo.sug) discDraw();
     if (film && !gone) { mo.gone = mo.key; const h = win.querySelector('.sh-head'); requestAnimationFrame(() => requestAnimationFrame(() => h.classList.add('away'))); }
@@ -4179,6 +4202,7 @@ function moClick(ev) {
     if (d.mx === 'sug' && G) { mo.sug = true; DK = deckFor(G); drawMo(); return discStart(); }
     if (d.dx) return deckClick(d);
     if (d.mown) { const m = MV(d.mown); if (!m || !mOut(m)) return; if (m.o) delete m.o; else m.o = 1; save(); return drawMo(true); }      // Owned's checklist
+    if (d.mx === 'ownwin') { const m = MV(mo.key.slice(2)); return m && openOwn({ m }); }
     if (d.mx && d.mx.startsWith('own:')) { const m = MV(mo.key.slice(2)); if (!m || !mOut(m)) return; if (d.mx === 'own:1') m.o = 1; else delete m.o; save(); return drawMo(true); }      // whether you own the film
     if (d.mser) { closeWin(); mo = null; return go({ name: 'series', id: d.mser }); }
     if (el.classList.contains('pn') && G) { const x = grpItems(G)[+d.pi]; if (!x) return; if (x.t === 's') { closeWin(); mo = null; return go({ name: 'series', id: x.id }); }
@@ -4600,8 +4624,7 @@ document.addEventListener('click', ev => {
     if (a === 'sortwin') { const mv = DB.settings.kind === 'movies'; if (mv ? msearching : searching) { $('sort-q').focus(); return; } return mv ? openMSortWin() : openSortWin(); }
     if (a === 'setcard') { const X = DB.shows.find(x => x.id === big); return X && openMore(X); }
     if (a === 'unbig') { if (big) (geo && geo.kind === 's' ? tvSoShrink : geo && geo.tile ? tvTileShrink : growCluster)(big); return; }
-    if (a === 'zown') { const X = DB.shows.find(x => x.id === big); if (!X) return; const eps = X.seasons.flatMap(s => s.eps).filter(e => aired(e)), all = eps.length && eps.every(e => e.o);      // owned: every aired episode, or none
-        eps.forEach(e => { if (all) delete e.o; else e.o = 1; }); X.updated = Date.now(); save(); const b = $('zown'); b.classList.toggle('own', !all); b.classList.remove('part'); if (soG && soG.kind === 't') soPutT(X); b.setAttribute('aria-label', all ? 'Not owned' : 'Owned'); return; }
+    if (a === 'zown') { const X = DB.shows.find(x => x.id === big); return X && openOwn({ S: X, home: true }); }
     if (a === 'zlog') { const X = DB.shows.find(x => x.id === big); return X && openShowLog(X, true); }
     if (a === 'zpl') { const X = DB.shows.find(x => x.id === big); return X && openSPick(X); }      // straight to the watch log; Back comes back to the coin      // the opened series' Settings card
     if (a === 'add') return DB.settings.kind === 'movies' ? openMovieAdd() : openAdd();
@@ -5176,7 +5199,7 @@ function artStat() {
 let artStatT = 0;
 const artStatLive = () => { if (artStatT) return; artStatT = setTimeout(() => { artStatT = 0; const el = $('artStat'); if (el) el.innerHTML = artStat(); }, 300); };
 // the app's version: bumped with sw.js's CACHE every update, so the two always match
-const APP_V = 265;
+const APP_V = 268;
 function dataPage() {
     return `<div class="dv" style="--dv:#000">Version</div><div class="vcard" id="vcard"><div class="vrow"><span>This app</span><b>v${APP_V}</b></div><div class="vrow"><span>Saved for offline</span><b id="v-off">…</b></div><div class="vrow"><span>Newest online</span><b id="v-new">…</b></div><div class="vst" id="v-st"></div></div>
         <div class="dv" style="--dv:#000">Collection</div><div class="note">Every season, episode and film as a simple node, all in one window, no scrolling.</div>
