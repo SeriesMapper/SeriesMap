@@ -3353,7 +3353,7 @@ function mViewHTML(films, v) {
     return `<div class="simple mcards z-${MLIB().ssz || 'm'}">${films.map(m => { const G = DB.mgroups.find(g => g.films.includes(m.id) && g.kind === 'fr') || DB.mgroups.find(g => g.films.includes(m.id)), col = G ? G.color : 'color-5';
         const n = mLog(m).length, when = m.w ? (m.wa ? 'Watched ' + airDay(m.wa) : 'Watched · date unknown') + (n > 1 ? ' ×' + n : '') : mOut(m) ? 'Not watched' : m.rel ? 'Out ' + airDay(m.rel) : 'Release date TBA';
         return `<div class="oc v5${m.w ? ' mw' : ''}" data-mo="s:${m.id}" style="--cloth:var(--${col})"><span class="art-sec" style="background:var(--${col})"><b class="se">${m.y || 'TBA'}</b>${mPoster(m)}</span>
-            <div class="bd"><span class="k ell">${['Film', m.rt ? m.rt + ' min' : '', m.cert].filter(Boolean).join(' · ')}</span><span class="et ell">${esc(m.t)}</span><span class="mt ell">${mOwn(m) ? '<i class="odot"></i>Owned · ' : ''}${when}</span></div>
+            <div class="bd"><span class="k ell">${[m.rt ? m.rt + ' min' : '', m.cert].filter(Boolean).join(' · ') || '—'}</span><span class="et ell">${esc(m.t)}</span><span class="mt ell">${mOwn(m) ? '<i class="odot"></i>Owned · ' : ''}${when}</span></div>
             <span class="cks" data-a="mplay" data-id="${m.id}" role="button" aria-label="Mark played">${m.w ? `<span class="rnd on">${CHK}</span>` : `<span class="rnd nw">${CHK_NW}</span>`}</span></div>`; }).join('')}</div>`;
 }
 // banners still to find: the TMDB backdrop of each one coming into sight, a few at a time, kept with the film
@@ -3399,7 +3399,7 @@ function moviesSoon() {      // like Television's Upcoming: poster, title, relea
     const until = t => { const n = Math.max(0, Math.round((new Date(t).setHours(0, 0, 0, 0) - new Date(now).setHours(0, 0, 0, 0)) / 864e5)); return `<span class="un-n">${n}</span><span class="un-u">DAY${n === 1 ? '' : 'S'}</span>`; };
     const card = m => { const G = DB.mgroups.find(g => g.films.includes(m.id) && g.kind === 'fr') || DB.mgroups.find(g => g.films.includes(m.id)), col = G ? G.color : 'color-5';
         return `<div class="oc v5 up" data-mo="s:${m.id}" style="--cloth:var(--${col})"><span class="art-sec" style="background:#000"><b class="se">${m.y || 'TBA'}</b>${m.trakt ? `<img src="https://media.trakt.tv/movies/${m.trakt}/thumb/poster.webp" alt="" referrerpolicy="no-referrer" loading="lazy" onerror="this.remove()">` : ''}</span>
-        <div class="bd"><span class="k ell">${['Film', m.rt ? m.rt + ' min' : '', G ? esc(G.name) : ''].filter(Boolean).join(' · ')}</span><span class="et ell">${esc(m.t)}</span><span class="mt ell">${m.rel ? 'Out ' + esc(mDay(m.rel)) : 'Date to be announced'}</span></div>
+        <div class="bd"><span class="k ell">${[m.rt ? m.rt + ' min' : '', G ? esc(G.name) : ''].filter(Boolean).join(' · ') || '—'}</span><span class="et ell">${esc(m.t)}</span><span class="mt ell">${m.rel ? 'Out ' + esc(mDay(m.rel)) : 'Date to be announced'}</span></div>
         <span class="cks un${m.rel ? '' : ' tba'}">${m.rel ? until(at(m)) : 'TBA'}</span></div>`; };
     let h = '', last = '';
     items.forEach(m => { const d = day(at(m)); if (d !== last) { h += `<div class="sdiv"><span>${d}</span></div>`; last = d; } h += card(m); });
@@ -5175,7 +5175,7 @@ function artStat() {
 let artStatT = 0;
 const artStatLive = () => { if (artStatT) return; artStatT = setTimeout(() => { artStatT = 0; const el = $('artStat'); if (el) el.innerHTML = artStat(); }, 300); };
 // the app's version: bumped with sw.js's CACHE every update, so the two always match
-const APP_V = 263;
+const APP_V = 264;
 function dataPage() {
     return `<div class="dv" style="--dv:#000">Version</div><div class="vcard" id="vcard"><div class="vrow"><span>This app</span><b>v${APP_V}</b></div><div class="vrow"><span>Saved for offline</span><b id="v-off">…</b></div><div class="vrow"><span>Newest online</span><b id="v-new">…</b></div><div class="vst" id="v-st"></div></div>
         <div class="dv" style="--dv:#000">Collection</div><div class="note">Every season, episode and film as a simple node, all in one window, no scrolling.</div>
