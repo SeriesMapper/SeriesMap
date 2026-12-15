@@ -364,13 +364,18 @@
     .pinin :is(.tmk, .tod, .tbar) { animation: pinIn .3s ease-out both; }
     @keyframes pinOut { to { opacity: 0; } } @keyframes pinIn { from { opacity: 0; } to { opacity: 1; } }
     /* v244: the same marks on posters and banners as on the Simple cards */
-    .tmk { position: absolute; top: 4px; right: 4px; z-index: 4; pointer-events: none; }
-    .tmr { width: 24px; height: 24px; box-sizing: border-box; border-radius: 50%; border: 3px solid #000; background: #fff; color: #1e1e1e; display: grid; place-items: center; }
-    .tmr svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 4.2; stroke-linecap: round; stroke-linejoin: round; }
-    .tmr.tm-dn { background: var(--gold); color: #111; } .tmr.tm-cu { background: #000; border: 2px solid #fff; color: #f0cf6e; } .tmr.tm-nw { border-color: #9a9a9a; background: #f4f4f4; color: #8f8f8f; } .tmr.tm-nw svg { stroke-width: 3.8; }
-    .tod { position: absolute; top: 6px; left: 6px; z-index: 4; width: 14px; height: 14px; box-sizing: border-box; border-radius: 50%; border: 2px solid #000; background: var(--gold); pointer-events: none; } .tod.p { background: conic-gradient(var(--gold) 50%, #fff 0); }
-    .tbar { position: absolute; left: 4px; right: 4px; bottom: 4px; height: 7px; z-index: 4; border-radius: 4px; background: rgba(0,0,0,.6); box-shadow: 0 0 0 1.5px #000; overflow: hidden; pointer-events: none; } .tbar i { display: block; height: 100%; border-radius: 4px; background: #f0cf6e; }
-    .mban .bn .tbar { height: 8px; } .mban .bn:has(.tbar) .bt { bottom: calc(2.7cqw + 14px); }      /* the title lifted clear of the progress bar */
+    /* v256: the marks scale with their tile, however many are across (in the tile's own width, cqw); owned sits top left (v257) */
+    .mpos .ps { --tm: clamp(2px, 3.2cqw, 7px); --tr: clamp(13px, 16cqw, 34px); --to: clamp(7px, 9cqw, 18px); --tb: clamp(3px, 4.2cqw, 9px); --tw: clamp(1.5px, 2.2cqw, 3px); }
+    .mban .bn { --tm: clamp(3px, 1.7cqw, 8px); --tr: clamp(14px, 8cqw, 36px); --to: clamp(8px, 4.6cqw, 20px); --tb: clamp(3px, 2.3cqw, 10px); --tw: clamp(1.5px, 1.1cqw, 3px); }
+    .tmk { position: absolute; top: var(--tm, 4px); right: var(--tm, 4px); z-index: 4; pointer-events: none; }
+    .tmr { width: var(--tr, 24px); height: var(--tr, 24px); box-sizing: border-box; border-radius: 50%; border: var(--tw, 3px) solid #000; background: #fff; color: #1e1e1e; display: grid; place-items: center; }
+    .tmr svg, .tmr svg.ck { width: 84%; height: 84%; fill: none; stroke: currentColor; stroke-width: 4.2; stroke-linecap: round; stroke-linejoin: round; }
+    .tmr.tm-dn { background: var(--gold); color: #111; } .tmr.tm-cu { background: #f6e7c2; color: #111; } .tmr.tm-nw { background: #f4f4f4; color: #8f8f8f; } .tmr.tm-nw svg { stroke-width: 3.8; }
+    .tod { position: absolute; left: var(--tm, 4px); top: var(--tm, 4px); z-index: 4; width: var(--tr, 24px); height: var(--tr, 24px); box-sizing: border-box; border-radius: 50%; border: var(--tw, 3px) solid #000; display: grid; place-items: center; pointer-events: none; }      /* v258: owned, the check round's size: grey none, green some, gold all */
+    .tod svg { width: 56%; height: 56%; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+    .tod.o-n { background: #9a9a9a; } .tod.o-p { background: var(--done); } .tod.o-a { background: var(--gold); }      /* plain colour, black ring (v259) */
+    .tbar { position: absolute; left: var(--tm, 4px); right: var(--tm, 4px); bottom: var(--tm, 4px); height: var(--tb, 7px); z-index: 4; border-radius: 99px; background: #fff; box-shadow: 0 0 0 1.5px #000; overflow: hidden; pointer-events: none; } .tbar i { display: block; height: 100%; border-radius: 99px; background: var(--done); }      /* v257: every series has one; white for what's left, green for what's watched */
+    .mban .bn:has(.tbar) .bt { bottom: calc(2.7cqw + var(--tb, 8px) + var(--tm, 4px) * 2); }      /* the title lifted clear of the progress bar */
     .odot { display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 50%; background: var(--gold); border: 1.5px solid #000; vertical-align: 0; box-sizing: content-box; }
     .zbtn.tc.pl { background: var(--color-2); }
     /* the Add-to picker (v239): the watch log's small cards */
@@ -540,11 +545,11 @@
         background: linear-gradient(to top, var(--cloth) calc(3px + (100% - 6px) * var(--f, 0)), var(--unread) 0); background-origin: border-box; }
     .v5 .rnd { width: 24px; height: 24px; padding: 0; box-sizing: border-box; display: grid; place-items: center; border: 3px solid #000; border-radius: 50%; background: var(--panel); color: var(--ink); cursor: pointer; }
     .v5 .rnd.fresh { color: #2f8a45; } .v5 .rnd.pop { animation: soPop .45s cubic-bezier(.34,1.56,.64,1); }
-    .v5 .rnd.nw { border-color: #9a9a9a; background: #f4f4f4; color: #8f8f8f; } .v5 .rnd.nw .ck { stroke-width: 3.8; }
-    .v5 .ck { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 4.2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+    .v5 .rnd.nw { background: #f4f4f4; color: #8f8f8f; } .v5 .rnd.nw .ck { stroke-width: 3.8; }
+    .v5 .ck { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 4.2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
     .v5 .cks.gold { background: var(--cloth); cursor: default; }
-    .v5 .cks.gold .rnd { background: #000; border: 2px solid #fff; color: #f0cf6e; cursor: default; }
-    .v5 .cks.gold .ck2 { width: 17px; height: 17px; stroke-width: 1.8; color: #fff; }
+    .v5 .cks.gold .rnd { background: #f6e7c2; color: #111; cursor: default; } .v5 .cks.gold .rnd.dn { background: var(--gold); }      /* caught up pale gold, complete gold (v260) */
+    .v5 .cks.gold .ck2 { width: 20px; height: 20px; stroke-width: 1.8; color: #111; }
     .simple .list-divider { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 4px; }
     .simple .list-divider::before, .simple .list-divider::after { content: ''; flex: 1; height: 3px; background: #000; border-radius: 2px; }
     .simple .list-divider span { font: 600 .9rem Georgia, serif; text-transform: uppercase; letter-spacing: .5px; color: #fff; }
@@ -575,11 +580,11 @@
     /* Simple's sizes: small and large (medium is the card above); the left end stays poster shaped, the right end square */
     :is(.simple.z-s .oc.v5, .oc.v5.z-s) { height: 52px; } :is(.simple.z-s .oc.v5, .oc.v5.z-s) :is(.art-sec, .cks) { width: 31px; }
     :is(.simple.z-s .oc.v5, .oc.v5.z-s) .bd { padding: 3px 8px; } :is(.simple.z-s .oc.v5, .oc.v5.z-s) :is(.k, .mt) { font-size: .5rem; } :is(.simple.z-s .oc.v5, .oc.v5.z-s) .et { font-size: .78rem; }
-    :is(.simple.z-s .oc.v5, .oc.v5.z-s) .rnd { width: 22px; height: 22px; border-width: 2px; } :is(.simple.z-s .oc.v5, .oc.v5.z-s) .ck { width: 12px; height: 12px; }
+    :is(.simple.z-s .oc.v5, .oc.v5.z-s) .rnd { width: 22px; height: 22px; border-width: 2px; } :is(.simple.z-s .oc.v5, .oc.v5.z-s) .ck { width: 14px; height: 14px; }
     :is(.simple.z-s .oc.v5, .oc.v5.z-s) .art-sec b.se { font-size: .6rem; } :is(.simple.z-s .oc.v5, .oc.v5.z-s) .cks.un .un-n { font-size: .9rem; } :is(.simple.z-s .oc.v5, .oc.v5.z-s) .cks.un .un-u { font-size: .42rem; }
     :is(.simple.z-l .oc.v5, .oc.v5.z-l) { height: 88px; } :is(.simple.z-l .oc.v5, .oc.v5.z-l) :is(.art-sec, .cks) { width: 55px; }
     :is(.simple.z-l .oc.v5, .oc.v5.z-l) .bd { padding: 9px 12px; } :is(.simple.z-l .oc.v5, .oc.v5.z-l) :is(.k, .mt) { font-size: .7rem; } :is(.simple.z-l .oc.v5, .oc.v5.z-l) .et { font-size: 1.15rem; }
-    :is(.simple.z-l .oc.v5, .oc.v5.z-l) .rnd { width: 36px; height: 36px; } :is(.simple.z-l .oc.v5, .oc.v5.z-l) .ck { width: 19px; height: 19px; }
+    :is(.simple.z-l .oc.v5, .oc.v5.z-l) .rnd { width: 36px; height: 36px; } :is(.simple.z-l .oc.v5, .oc.v5.z-l) .ck { width: 24px; height: 24px; }
     :is(.simple.z-l .oc.v5, .oc.v5.z-l) .art-sec b.se { font-size: .95rem; } :is(.simple.z-l .oc.v5, .oc.v5.z-l) .cks.un .un-n { font-size: 1.55rem; } :is(.simple.z-l .oc.v5, .oc.v5.z-l) .cks.un .un-u { font-size: .62rem; }
 
     /* ----- Simple cards, opened (v229): the card itself flies up and grows; its left end widens to the poster -----
@@ -2490,7 +2495,7 @@ function simpleCards(list) {
         const done = n && w === n, say = done ? 'Completed' : 'Coming soon…';
         return `<div class="oc v5 cu" data-open="${S.id}" data-tile="${S.id}" style="--cloth:var(--${S.color})">${art}
             <div class="bd"><span class="k ell">${esc(S.name)}</span><span class="et ell cu-say">${say}</span><span class="mt ell">${done ? 'Complete' : 'Caught up · next airs ' + airDay(nextAir(S))} · ${w} of ${n}${lw ? ' · ' + ago(lw) : ''}</span></div>
-            <span class="cks gold" aria-label="${done ? 'Every episode watched' : 'Caught up'}"><span class="rnd">${done ? CHK2 : CHK}</span></span></div>`; };
+            <span class="cks gold" aria-label="${done ? 'Every episode watched' : 'Caught up'}"><span class="rnd${done ? ' dn' : ''}">${done ? CHK2 : CHK}</span></span></div>`; };
     const go = list.filter(S => nextEp(S)), rest = list.filter(S => !nextEp(S)), cu = rest.filter(S => !(total(S) && seen(S) === total(S))), fin = rest.filter(S => total(S) && seen(S) === total(S));
     return `<div class="simple z-${LIB().ssz || 'm'}">${go.map(card).join('')}${cu.length ? '<div class="list-divider"><span>Caught Up</span></div>' + cu.map(card).join('') : ''}${fin.length ? '<div class="list-divider"><span>Completed</span></div>' + fin.map(card).join('') : ''}</div>`;
 }
@@ -3332,7 +3337,7 @@ const mNeedsArt = m => m.tmdb && TM.ok() && (m.pp === undefined || m.bd === unde
 const mBanSrc = m => m.bd ? 'https://image.tmdb.org/t/p/w780' + m.bd : m.bd === '' || !m.tmdb || !TM.ok() ? (m.trakt ? `https://media.trakt.tv/movies/${m.trakt}/thumb/fanart.webp` : '') : null;
 // a poster's or banner's marks (v244): the same round as the Simple card's right end (top right), the owned dot (top left)
 // and, for a series under way, a progress bar along the bottom, 4px in from the edges, with round ends
-const tileMarks = (st, f, own) => `<span class="tmk"><span class="tmr tm-${st}">${st === 'nw' ? CHK_NW : st === 'dn' ? CHK : CHK}</span></span>${own ? `<span class="tod${own === 'p' ? ' p' : ''}"></span>` : ''}${f !== null && f > 0 && f < 1 ? `<span class="tbar"><i style="width:${(f * 100).toFixed(1)}%"></i></span>` : ''}`;
+const tileMarks = (st, f, own) => `<span class="tmk"><span class="tmr tm-${st}">${st === 'nw' ? CHK_NW : st === 'dn' ? CHK : CHK}</span></span><span class="tod ${own === 'p' ? 'o-p' : own ? 'o-a' : 'o-n'}"></span>${f !== null ? `<span class="tbar"><i style="width:${(f * 100).toFixed(1)}%"></i></span>` : ''}`;
 const tvMarks = S => { const n = total(S), w = seen(S), st = stateOf(S), ae = S.seasons.flatMap(s => s.eps).filter(e => aired(e)), o = ae.filter(e => e.o).length;
     return tileMarks(st === 'fresh' ? 'nw' : st === 'done' ? 'dn' : st === 'caught' ? 'cu' : 'pr', n ? w / n : 0, ae.length && o === ae.length ? 1 : o ? 'p' : 0); };
 const mvMarks = m => tileMarks(m.w ? 'dn' : 'nw', null, mOwn(m) ? 1 : 0);
@@ -5170,7 +5175,7 @@ function artStat() {
 let artStatT = 0;
 const artStatLive = () => { if (artStatT) return; artStatT = setTimeout(() => { artStatT = 0; const el = $('artStat'); if (el) el.innerHTML = artStat(); }, 300); };
 // the app's version: bumped with sw.js's CACHE every update, so the two always match
-const APP_V = 255;
+const APP_V = 261;
 function dataPage() {
     return `<div class="dv" style="--dv:#000">Version</div><div class="vcard" id="vcard"><div class="vrow"><span>This app</span><b>v${APP_V}</b></div><div class="vrow"><span>Saved for offline</span><b id="v-off">…</b></div><div class="vrow"><span>Newest online</span><b id="v-new">…</b></div><div class="vst" id="v-st"></div></div>
         <div class="dv" style="--dv:#000">Collection</div><div class="note">Every season, episode and film as a simple node, all in one window, no scrolling.</div>
