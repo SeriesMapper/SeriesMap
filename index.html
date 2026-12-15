@@ -5144,7 +5144,7 @@ function artStat() {
 let artStatT = 0;
 const artStatLive = () => { if (artStatT) return; artStatT = setTimeout(() => { artStatT = 0; const el = $('artStat'); if (el) el.innerHTML = artStat(); }, 300); };
 // the app's version: bumped with sw.js's CACHE every update, so the two always match
-const APP_V = 247;
+const APP_V = 248;
 function dataPage() {
     return `<div class="dv" style="--dv:#000">Version</div><div class="vcard" id="vcard"><div class="vrow"><span>This app</span><b>v${APP_V}</b></div><div class="vrow"><span>Saved for offline</span><b id="v-off">…</b></div><div class="vrow"><span>Newest online</span><b id="v-new">…</b></div><div class="vst" id="v-st"></div></div>
         <div class="dv" style="--dv:#000">Collection</div><div class="note">Every season, episode and film as a simple node, all in one window, no scrolling.</div>
@@ -6050,6 +6050,11 @@ DRAWLOAD.then(ok => { if (ok && firstDone) { /* came after the first page: the c
 T.finish().then(() => autoSync());
 if (!(document.documentElement.clientWidth || innerWidth)) { const w0 = () => { if (document.documentElement.clientWidth || innerWidth) render(); else requestAnimationFrame(w0); }; requestAnimationFrame(w0); }
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+// v248: any error the app hits is shown (once a few seconds) and the last 15 kept, so a tap that does nothing can be traced
+const errSeen = { at: 0 }; const errKeep = (m, w) => { try { const L = JSON.parse(localStorage.getItem('seriesmap.errs') || '[]'); L.push({ at: Date.now(), m: String(m).slice(0, 300), w: String(w || '').slice(0, 200), v: APP_V, scr: (screen && screen.name) + '/' + (screen && screen.tab) + '/' + DB.settings.kind }); localStorage.setItem('seriesmap.errs', JSON.stringify(L.slice(-15))); } catch (e) {}
+    if (Date.now() - errSeen.at > 4000) { errSeen.at = Date.now(); try { toast('Something broke: ' + String(m).slice(0, 120)); } catch (e) {} } };
+addEventListener('error', e => errKeep(e.message, (e.filename || '').split('/').pop() + ':' + e.lineno));
+addEventListener('unhandledrejection', e => { const r = e.reason; if (r && /Failed to fetch|NetworkError|Trakt|TMDB|abort/i.test(r.message || r)) return; errKeep(r && r.message || r, r && r.stack && r.stack.split('\n')[1]); });
 window.__SM = { DB, save, render: () => render(), go, frFill, T };
 })();
 </script>
