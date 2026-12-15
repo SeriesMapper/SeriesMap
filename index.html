@@ -2779,14 +2779,24 @@ async function frFind(m) {
             if (mv.length) return frJoin(l.name, 'tk:' + l.ids.trakt, mv.map(x => +x.ids.tmdb).filter(Boolean), mv.map(x => +x.ids.trakt).filter(Boolean)); } }
     if (TM.ok() && m.coll) { const c = await TM.get('/collection/' + m.coll).catch(() => null); if (c) return frJoin(c.name, 'tm:' + m.coll, (c.parts || []).map(p => +p.id), []); }
     return 0; }
-let frBusy = 0;
-async function frFill(first) { if (frBusy || !(T.ok() || TM.ok())) return; frBusy = 1; let n = 0, seen = 0;
+// v247: it goes slowly and stays out of the way, a film every few seconds, only while the app is open, and it stops for a
+// while once Trakt has had 150 calls in 5 minutes, so it never uses up Trakt's limit (500) and holds up what you tap
+let frBusy = 0, frT = 0, frTouch = 0;
+addEventListener('pointerdown', () => { frTouch = Date.now(); }, { capture: true, passive: true });
+const frWait = ms => new Promise(r => setTimeout(r, ms));
+const frBusyTrakt = () => { T.load(); const now = Date.now(); return Object.values(T.calls || {}).reduce((a, l) => a + (Array.isArray(l) ? l.filter(t => now - t < 3e5).length : 0), 0) > 150; };
+async function frFill(first) { if (frBusy || !(T.ok() || TM.ok())) return; frBusy = 1; clearTimeout(frT); let n = 0, seen = 0, more = false;
     try { const todo = DB.movies.filter(m => !m.frChk && (m.trakt || m.coll)); if (first && todo.includes(first)) todo.unshift(todo.splice(todo.indexOf(first), 1)[0]);
-        for (const m of todo) { if (m.frChk) continue; if (document.hidden) { await new Promise(r => setTimeout(r, 5000)); }
-            n += await frFind(m); m.frChk = 1; if (++seen % 20 === 0) { save(); MPAGE.clear(); } } }
-    finally { frBusy = 0; if (seen) { save(); MPAGE.clear(); } if (n) { toast(n === 1 ? 'A film joined its franchise' : n + ' films joined their franchises');
-        if (win.classList.contains('on') && mo && mo.key) drawMo(true); else if (screen.name === 'main' && screen.tab === 'list') render(); } } }
-setTimeout(frFill, 20000);
+        for (const m of todo) { if (m.frChk) continue;
+            while (document.hidden || Date.now() - frTouch < 4000) await frWait(1500);      // never while you're tapping or scrolling
+            if (frBusyTrakt()) { more = true; break; }
+            n += await frFind(m); m.frChk = 1; ++seen; if (seen % 25 === 0) save();
+            if (seen >= 40) { more = true; break; }      // 40 at a time, then a rest
+            await frWait(first === m ? 0 : 2500); } }
+    finally { frBusy = 0; if (seen) save();
+        if (n) { MPAGE.clear(); toast(n === 1 ? 'A film joined its franchise' : n + ' films joined their franchises'); if (screen.name === 'main' && screen.tab === 'list' && !win.classList.contains('on') && DB.settings.kind === 'movies') render(); }
+        if (more) frT = setTimeout(frFill, 5 * 60e3); } }
+setTimeout(frFill, 45000);
 function autoWL() { if (!DB.movies || !DB.mgroups) return; mUnplayFuture();
     let G = DB.mgroups.find(g => g.auto === 'unplayed') || DB.mgroups.find(g => g.tl === 'watchlist') || DB.mgroups.find(g => g.kind === 'list' && /^watch ?list$/i.test(g.name.trim()));
     if (!G) { G = { id: uid(), kind: 'list', name: 'Watchlist', color: COLORS[DB.mgroups.length % COLORS.length], films: [], tl: 'watchlist' }; DB.mgroups.push(G); }
@@ -5134,7 +5144,7 @@ function artStat() {
 let artStatT = 0;
 const artStatLive = () => { if (artStatT) return; artStatT = setTimeout(() => { artStatT = 0; const el = $('artStat'); if (el) el.innerHTML = artStat(); }, 300); };
 // the app's version: bumped with sw.js's CACHE every update, so the two always match
-const APP_V = 246;
+const APP_V = 247;
 function dataPage() {
     return `<div class="dv" style="--dv:#000">Version</div><div class="vcard" id="vcard"><div class="vrow"><span>This app</span><b>v${APP_V}</b></div><div class="vrow"><span>Saved for offline</span><b id="v-off">…</b></div><div class="vrow"><span>Newest online</span><b id="v-new">…</b></div><div class="vst" id="v-st"></div></div>
         <div class="dv" style="--dv:#000">Collection</div><div class="note">Every season, episode and film as a simple node, all in one window, no scrolling.</div>
