@@ -868,6 +868,19 @@
     .btn { display: flex; align-items: center; justify-content: center; height: 42px; margin-top: var(--margin); padding: 0 10px; background: #fff; color: #000; border: var(--border-width) solid #000; border-radius: var(--card-radius); font: 700 12px Arial, sans-serif; text-transform: uppercase; cursor: pointer; text-decoration: none; }
     .btn.olive { background: var(--color-4); color: #fff; } .btn.red { background: var(--color-1); color: #fff; }
     .brow { display: flex; gap: var(--margin); } .brow .btn { flex: 1; }
+    /* v275: Settings, Art first: no scrolling; the four buttons at the bottom */
+    .setv { display: flex; flex-direction: column; gap: 4px; min-height: 100%; } .setv .grow { flex: 1; } .setv .dv { margin: 10px 2px 2px; }
+    #win .body.setv { display: flex; flex-direction: column; align-items: stretch; flex-wrap: nowrap; min-height: 0; padding-top: 8px; } #win .body.setv > * { width: 100%; max-width: none; align-self: stretch; margin-left: 0; margin-right: 0; flex-shrink: 0; } #win .body.setv > .grow { flex: 1 1 auto; } .win .body.setv, .mwin .setv { padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+    .setart { display: grid; grid-template-columns: 2fr 5.333fr; gap: 4px; flex: none; }
+    .setart > div { position: relative; border: 3px solid #000; border-radius: 10px; overflow: hidden; background: #111; cursor: pointer; } .setart .sap { aspect-ratio: 2 / 3; }
+    .setart img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; } .setart > div > :not(img):not(span) { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .setart span { position: absolute; left: 4px; right: 4px; bottom: 4px; z-index: 2; background: #000; color: #fff; border-radius: 6px; font: 700 10.5px Arial, sans-serif; text-transform: uppercase; text-align: center; padding: 5px 2px; }
+    .sact .btn { font-size: 11.5px; padding: 0 2px; } .btn.dk { background: var(--bg-4); color: #fff; }
+    .artw .lwp.wide { width: 146px; }
+    .pkg { display: grid; gap: 6px; } .pkg.p3 { grid-template-columns: repeat(3, 1fr); } .pkg.b2 { grid-template-columns: 1fr 1fr; }
+    .pki { display: flex; flex-direction: column; gap: 3px; cursor: pointer; } .pki span { position: relative; display: block; border: 3px solid #000; border-radius: 8px; overflow: hidden; background: #111; }
+    .pkg.p3 .pki span { aspect-ratio: 2 / 3; } .pkg.b2 .pki span { aspect-ratio: 16 / 9; } .pki img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .pki.on span { outline: 3px solid var(--gold); outline-offset: -1px; } .pki small { font: 700 10.5px Arial, sans-serif; text-transform: uppercase; text-align: center; color: #ddd; } .pki.on small { color: var(--gold); }
     /* artwork status */
     .st-card { background: var(--bg-3); border: var(--border-width) solid #000; border-radius: var(--card-radius); padding: 10px 12px; margin-bottom: var(--margin); }
     .st-big { display: flex; align-items: baseline; gap: 8px; } .st-big b { font: 800 28px/1 var(--sans); color: #fff; } .st-big span { font-size: 13px; color: rgba(255,255,255,.8); }
@@ -2912,7 +2925,7 @@ const dayRnd = seed => { let h = 2166136261; for (const c of seed) h = Math.imul
     return () => { h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); h ^= h >>> 16; return (h >>> 0) / 4294967296; }; };
 const dayKey = () => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
 function roulette() { const rnd = dayRnd('roulette ' + dayKey());
-    const C = DB.shows.filter(S => S.seasons.some(s => s.eps.some(e => e.w))).map(S => [S, nextEp(S)]).filter(([S, n]) => n && aired(S.seasons[n[0]].eps[n[1]]));
+    const C = DB.shows.filter(S => stActive(S) && S.seasons.some(s => s.eps.some(e => e.w))).map(S => [S, nextEp(S)]).filter(([S, n]) => n && aired(S.seasons[n[0]].eps[n[1]]));
     C.sort((a, b) => (a[0].id < b[0].id ? -1 : 1)); for (let i = C.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [C[i], C[j]] = [C[j], C[i]]; }
     return C.slice(0, 5).map(([S, [q, e]]) => ({ S, q, e })); }
 // ----- Movie Roulette: five films a day, the same five all day. Four from your unplayed films, one you don't have yet.
@@ -3174,7 +3187,7 @@ const lastPlay = S => { let t = 0; S.seasons.forEach(s => s.eps.forEach(e => { c
 const daysSince = t => Math.max(0, Math.round((new Date().setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / 864e5));
 function tlItems(G) {
     if (G.auto === 'roulette') return roulette();
-    if (G.auto === 'stalled') return DB.shows.map(S => [S, nextEp(S), lastPlay(S)]).filter(([S, n, t]) => n && t && aired(S.seasons[n[0]].eps[n[1]]) && daysSince(t) >= 60)
+    if (G.auto === 'stalled') return DB.shows.filter(stActive).map(S => [S, nextEp(S), lastPlay(S)]).filter(([S, n, t]) => n && t && aired(S.seasons[n[0]].eps[n[1]]) && daysSince(t) >= 60)
         .sort((a, b) => a[2] - b[2]).map(([S, [q, e]]) => ({ S, q, e }));
     if (G.auto === 'tvowned') return DB.shows.filter(S => S.seasons.some(s => s.eps.some(e => e.o))).sort((a, b) => sortT(a.name).localeCompare(sortT(b.name), undefined, { sensitivity: 'base' })).map(S => {
         let at = null; S.seasons.forEach((s, q) => s.eps.forEach((e, ee) => { if (!at && e.o && !e.w) at = [q, ee]; })); const [q, e] = at || nextEp(S) || [0, 0];
@@ -3833,7 +3846,7 @@ const HI_P = p => 'https://image.tmdb.org/t/p/w780' + p, HI_B = p => 'https://im
 function hiPut(box, src) { if (!box || !src || box.querySelector(':scope > img.hi')) return; const im = new Image(); im.className = 'hi'; im.alt = ''; im.referrerPolicy = 'no-referrer';
     im.onload = () => { if (!box.isConnected) return; box.appendChild(im); requestAnimationFrame(() => requestAnimationFrame(() => im.classList.add('in'))); }; im.src = src; }
 async function hiFilm(m, banner) { if (!TM.ok()) return null;
-    if (banner) { if (m.bd) return HI_B(m.bd); }
+    if (banner) { if (m.bd) return HI_B(m.bd); } else if (m.ppk && m.pp) return HI_P(m.pp);
     const id = await mTmdb(m).catch(() => null); if (!id) return null;
     const r = await tkGet('mi2:' + id, 365, async () => { const x = await TM.get('/movie/' + id); return { p: x.poster_path || '', b: x.backdrop_path || '' }; }).catch(() => null);
     if (r && (m.bd === undefined || m.pp === undefined)) { if (m.bd === undefined) m.bd = r.b; if (m.pp === undefined) m.pp = r.p; save(); }
@@ -4054,13 +4067,11 @@ function drawMo(keepScroll) {
               ${filmRow(m)}
               ${filmCard(m)}
               <div class="crew" data-cm="${m.id}">${crewCards(m)}</div>`; }      // v266: as an opened poster's: the five in a row under the coin (Back among them), the cast row at the bottom
-        else { head = 'Settings · ' + m.t; body = `
-            <div class="dv">Collection</div>${mOut(m) ? `<div class="lwacts"><button type="button" data-mx="own:${m.o ? 0 : 1}" class="ownt ${m.o ? 'yes' : ''}"><span class="oi"></span>${m.o ? 'Owned · tap for not owned' : 'Not owned · tap to own it'}</button></div>` : '<div class="note">Not out yet: it can be marked owned once it\'s released.</div>'}
-            ${m.w ? `<div class="btn" data-mx="log">Watch log · ${mLog(m).length} play${mLog(m).length === 1 ? '' : 's'}</div>` : ''}
-            <div class="dv">Franchises and playlists</div>
-            ${groups.length ? groups.map(G => `<div class="fm in w" data-mgo="${G.id}"><div class="n" style="background:var(--${G.color})">✓</div><div class="t">${esc(G.name)}</div><div class="y">${G.kind === 'fr' ? 'Franchise' : 'Playlist'}</div></div>`).join('') : '<div class="note">Not in a franchise or playlist yet.</div>'}
-            <div class="btn" data-mx="pick">Add to a franchise or playlist</div>
-            <div class="dv">Film</div><div class="btn ${sure === 'mdel:' + m.id ? 'red' : ''}" data-mx="delfilm">${sure === 'mdel:' + m.id ? 'Sure? Remove from your library' : 'Remove from your library'}</div>`; }
+        else { head = 'Settings · ' + m.t; const fs = m.fs || (m.w ? 'wd' : 'wl'), bs = mBanSrc(m);      // v275: Art first, as a series'
+            body = `<div class="setv">${setArt(mPoster(m), bs ? `<img src="${bs}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : '', 'data-mx')}
+            <div class="dv">Status</div><div class="lwacts">${FILM_ST.map(([v, t]) => `<button type="button" data-mx="fst:${v}" class="${fs === v ? 'on' : ''}">${t}</button>`).join('')}</div>
+            <div class="grow"></div>
+            <div class="btn red" data-mx="delfilm">${sure === 'mdel:' + m.id ? 'Sure? Remove from your library' : 'Remove from your library'}</div></div>`; }
     } else { const G = DB.mgroups.find(x => x.id === id); if (!G) { closeWin(); return render(); } head = G.name;
         const f = grpFilms(G);
         if (G.kind === 'tlist') { const P = tlItems(G);      // Roulette: the coin made small enough that all five cards fit under it, no scrolling
@@ -4211,6 +4222,8 @@ function moClick(ev) {
     if (d.mx === 'sug' && G) { mo.sug = true; DK = deckFor(G); drawMo(); return discStart(); }
     if (d.dx) return deckClick(d);
     if (d.mown) { const m = MV(d.mown); if (!m || !mOut(m)) return; if (m.o) delete m.o; else m.o = 1; save(); return drawMo(true); }      // Owned's checklist
+    if (d.mx && d.mx.startsWith('fst:')) { const m = MV(mo.key.slice(2)); if (!m) return; m.fs = d.mx.slice(4); save(); return drawMo(true); }
+    if (d.mx && d.mx.startsWith('pick:')) { const m = MV(mo.key.slice(2)); return m && openArt(d.mx.slice(5), { m }); }
     if (d.mx && d.mx.startsWith('own:')) { const m = MV(mo.key.slice(2)); if (!m || !mOut(m)) return; if (d.mx === 'own:1') m.o = 1; else delete m.o; save(); return drawMo(true); }      // whether you own the film
     if (d.mser) { closeWin(); mo = null; return go({ name: 'series', id: d.mser }); }
     if (el.classList.contains('pn') && G) { const x = grpItems(G)[+d.pi]; if (!x) return; if (x.t === 's') { closeWin(); mo = null; return go({ name: 'series', id: x.id }); }
@@ -5133,30 +5146,55 @@ function openArtWin(S) {
 
 // ===== MORE (from a series card's actions) =====
 function openMore(S) {
-    if (!S) return;
-    win.innerHTML = `<div class="fix-top"><div class="nh"><div class="ttl"><span>${esc(S.name)}</span></div></div></div><div class="body">
-        <div class="dv">Color</div><div class="cols">${COLORS.map(c => `<div class="${c === S.color ? 'on' : ''}" data-mc="${c}" style="${cv(c)}"><i></i></div>`).join('')}</div>
-        ${S.trakt && T.ok() ? `<div class="dv">Trakt</div>${T.on() ? '<div class="btn" data-m="pull">Pull watched from Trakt</div>' : ''}<div class="btn" data-m="refresh">Update episodes from Trakt</div>` : ''}
-        ${(() => { const gs = DB.mgroups.filter(G => (G.shows || []).includes(S.id)); return gs.length ? `<div class="dv">Franchises</div>${gs.map(G => `<div class="fm in" data-m="grp:${esc(G.id)}"><div class="n" style="background:var(--${G.color})">✓</div><div class="t">${esc(G.name)}</div><div class="y">${grpItems(G).length}</div></div>`).join('')}` : ''; })()}
-        ${(() => { const n = slogLocal(S).length; return `<div class="dv">Watch log</div><div class="btn" data-m="log">Watch log · ${n} episode${n === 1 ? '' : 's'} played</div>`; })()}
-        <div class="dv">Progress</div><div class="btn" data-m="unwatch">Unmark every episode</div>
-        <div class="dv">Series</div><div class="btn olive" data-m="open">Open series</div><div class="brow"><div class="btn" data-m="edit">Edit in Build</div><div class="btn red" data-m="del">${sure === 'mdel' ? 'Sure? Tap again' : 'Delete'}</div></div></div>
-        <div class="gt-foot"><div class="gt-add" data-m="close">Done</div></div>`;
+    if (!S) return;      // v275: Art first: the poster and banner (each opens its picker), status, colour, then the four buttons
+    const st = S.st || '';
+    win.className = 'win sp setw'; win.innerHTML = `<div class="sh-head"><div class="bk" data-m="close">Back</div><h2>Settings · ${esc(S.name)}</h2></div><div class="body setv">
+        ${setArt(tvPoster(S), tvBack(S), 'data-m')}
+        <div class="dv">Status</div><div class="lwacts">${SER_ST.map(([v, t]) => `<button type="button" data-m="st:${v}" class="${st === v ? 'on' : ''}">${t}</button>`).join('')}</div>
+        <div class="dv">Colour</div><div class="cols">${COLORS.map(c => `<div class="${c === S.color ? 'on' : ''}" data-mc="${c}" style="${cv(c)}"><i></i></div>`).join('')}</div>
+        <div class="grow"></div>
+        <div class="brow sact"><div class="btn dk" data-m="unwatch">Unmark all</div><div class="btn" data-m="open">Map</div><div class="btn" data-m="edit">Build</div><div class="btn red" data-m="del">${sure === 'mdel' ? 'Sure?' : 'Delete'}</div></div></div>`;
     win.classList.add('on');
     win.onclick = async ev => { const el = ev.target.closest('[data-mc],[data-m]'); if (!el) return; const m = el.dataset.m;
         if (el.dataset.mc) { S.color = el.dataset.mc; save(); return openMore(S); }
+        if (m && m.startsWith('st:')) { const v = m.slice(3); if (v) S.st = v; else delete S.st; S.updated = Date.now(); save(); return openMore(S); }
+        if (m && m.startsWith('pick:')) return openArt(m.slice(5), { S });
         if (m === 'close') { closeWin(); return render(); }
-        if (m && m.startsWith('grp:')) { closeWin(); return openMo('g:' + m.slice(4)); }
         if (m === 'edit') { closeWin(); return go({ name: 'series', id: S.id, build: true }); }
         if (m === 'open') { closeWin(); return go({ name: 'series', id: S.id }); }
         if (m === 'del') { if (sure !== 'mdel') { sure = 'mdel'; return openMore(S); } sure = null; DB.shows = DB.shows.filter(x => x !== S); save(); closeWin(); return render(); }
         if (m === 'unwatch') { if (!confirm('Unmark every episode of ' + S.name + '?')) return; S.seasons.forEach((s, k) => s.eps.forEach((e, ee) => tick(S, k, ee, false))); save(); return; }   // through tick, so Trakt hears of it too
-        if (m === 'log') return openShowLog(S);
-        if (m === 'pull') { await pullShow(S); return; }
-        if (m === 'refresh') { toast('Updating from Trakt…'); try { const added = await refreshShow(S); toast(added ? added + ' new episodes' : 'Episodes up to date'); } catch (e) { toast(e.message); } }
     };
 }
 
+// v275: a series' status (On hold, Dropped and Finished leave Up next and Stalled) and a film's
+const SER_ST = [['', 'Watching'], ['hold', 'On hold'], ['drop', 'Dropped'], ['fin', 'Finished']], FILM_ST = [['wl', 'Watchlist'], ['wd', 'Watched'], ['rw', 'Rewatch'], ['sk', 'Skip']];
+const stActive = S => !S.st;
+// the poster and banner side by side, each a button that opens its picker
+const setArt = (pi, bi, at) => `<div class="setart"><div class="sap" ${at}="pick:p">${pi}<span>Poster · change</span></div><div class="sab" ${at}="pick:b">${bi}<span>Banner · change</span></div></div>`;
+// ---- the picker: a window of its own, every poster (or banner) TMDB has, the one in use ringed in gold ----
+let artEl = null;
+async function artList(x, kind) {
+    if (x.S) { const S = x.S; let id = S.tmdb; if (!id) { const r = await tvTmdb(S).catch(() => null); id = r && r.id; } if (!id) return [];
+        const d = await tkGet('ai:t' + id, 30, async () => { const j = await TM.get('/tv/' + id + '?append_to_response=images&include_image_language=en,null'), im = j.images || {};
+            return { p: j.poster_path || '', b: j.backdrop_path || '', s: (j.seasons || []).filter(z => z.poster_path).map(z => [z.season_number ? 'Season ' + z.season_number : 'Specials', z.poster_path]), ip: (im.posters || []).slice(0, 40).map(i => i.file_path), ib: (im.backdrops || []).slice(0, 40).map(i => i.file_path) }; });
+        return kind === 'p' ? [['Series', d.p], ...d.s, ...d.ip.map((p, i) => ['Alt ' + (i + 1), p])] : [['Series', d.b], ...d.ib.map((p, i) => ['Backdrop ' + (i + 1), p])]; }
+    const m = x.m, id = await mTmdb(m).catch(() => null); if (!id) return [];
+    const d = await tkGet('ai:m' + id, 30, async () => { const j = await TM.get('/movie/' + id + '?append_to_response=images&include_image_language=en,null'), im = j.images || {};
+        return { p: j.poster_path || '', b: j.backdrop_path || '', ip: (im.posters || []).slice(0, 40).map(i => i.file_path), ib: (im.backdrops || []).slice(0, 40).map(i => i.file_path) }; });
+    return kind === 'p' ? [['Poster', d.p], ...d.ip.map((p, i) => ['Alt ' + (i + 1), p])] : [['Backdrop', d.b], ...d.ib.map((p, i) => ['Alt ' + (i + 1), p])]; }
+function artClose(redraw) { if (artEl) artEl.remove(); artEl = null; }
+async function openArt(kind, x) { artClose(); const p = kind === 'p', cur = x.S ? (p ? x.S.tp : x.S.tb) : (p ? x.m.pp : x.m.bd), name = x.S ? x.S.name : x.m.t;
+    artEl = document.createElement('div'); artEl.className = 'win sp on lw artw'; artEl.style.zIndex = 41; document.body.appendChild(artEl);
+    const head = n => `<div class="sh-head"><div class="bk" data-ax="back">Back</div><h2>Choose ${p ? 'poster' : 'banner'}</h2></div><div class="body"><div class="lwhd"><span class="lwp${p ? '' : ' wide'}">${x.S ? (p ? tvPoster(x.S) : tvBack(x.S)) : p ? mPoster(x.m) : (mBanSrc(x.m) ? `<img src="${mBanSrc(x.m)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : '')}</span><span class="lwb"><small>In use</small><b>${esc(name)}</b><small>${n}</small></span></div>`;
+    artEl.innerHTML = head(TM.ok() ? 'Looking…' : 'Add a TMDB key in Settings to choose') + '</div>';
+    artEl.onclick = ev => { const t = ev.target; if (t.closest('[data-ax="back"]')) return artClose();
+        const c = t.closest('[data-ai]'); if (!c) return; const v = c.dataset.ai;
+        if (x.S) { if (p) x.S.tp = v; else x.S.tb = v; x.S.updated = Date.now(); } else { if (p) { x.m.pp = v; x.m.ppk = 1; } else { x.m.bd = v; x.m.bdk = 1; } }      // a film's choice is kept when its details are filled in again
+        save(); artClose(); if (x.S) return openMore(x.S); return drawMo(true); };
+    if (!TM.ok()) return;
+    const L = await artList(x, kind).catch(() => null); if (!artEl) return; const seen = new Set(), list = (L || []).filter(([, f]) => f && !seen.has(f) && seen.add(f));
+    artEl.innerHTML = head(list.length ? list.length + ' to choose from' : 'Nothing found on TMDB') + `<div class="pkg ${p ? 'p3' : 'b2'}">${list.map(([t, f]) => `<div class="pki${f === cur ? ' on' : ''}" data-ai="${esc(f)}"><span><img src="https://image.tmdb.org/t/p/${p ? 'w185' : 'w300'}${f}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()"></span><small>${esc(t)}</small></div>`).join('')}</div></div>`; }
 // new episodes, titles and air dates from Trakt; returns how many episodes are new
 // a series' seasons from TMDB, in the same shape as T.seasons: used only when they line up with what's here
 // (every season here is there with at least as many episodes), so ticks and Trakt's numbering stay matched
@@ -5207,7 +5245,7 @@ function artStat() {
 let artStatT = 0;
 const artStatLive = () => { if (artStatT) return; artStatT = setTimeout(() => { artStatT = 0; const el = $('artStat'); if (el) el.innerHTML = artStat(); }, 300); };
 // the app's version: bumped with sw.js's CACHE every update, so the two always match
-const APP_V = 274;
+const APP_V = 275;
 function dataPage() {
     return `<div class="dv" style="--dv:#000">Version</div><div class="vcard" id="vcard"><div class="vrow"><span>This app</span><b>v${APP_V}</b></div><div class="vrow"><span>Saved for offline</span><b id="v-off">…</b></div><div class="vrow"><span>Newest online</span><b id="v-new">…</b></div><div class="vst" id="v-st"></div></div>
         <div class="dv" style="--dv:#000">Collection</div><div class="note">Every season, episode and film as a simple node, all in one window, no scrolling.</div>
@@ -5305,7 +5343,7 @@ setTimeout(() => castCopy(), 6000);
 const bfPut = (k, v) => { castOn(k, v); if (k === 'p') setTimeout(() => namesOn(PEOPLE), 0); return bfKeep(k, v).then(v2 => v2 === null ? true : DRAWDB.put('dt', [[k, v2]])).then(ok => { if (!ok && !BF.err) { BF.err = 'Stopped: this phone wouldn\'t save (' + DRAWDB.err + (/Quota/.test(DRAWDB.err) ? ': it\'s out of room' : '') + '). What was fetched since the last save is lost.'; if (BF.ph === 'run') BF.ph = 'pause'; bfDraw(); } return ok; }); };
 // a film from TMDB, with its credits in the same request
 async function bfFilmTM(m) { let r; try { r = await TM.get('/movie/' + m.tmdb + '?append_to_response=credits,keywords'); } catch (e) { if (!/ 404$/.test(e.message)) throw e; r = {}; }
-    if (r.keywords) m.kw = holKw(r.keywords.keywords); if ('backdrop_path' in r) m.bd = r.backdrop_path || ''; if ('poster_path' in r) m.pp = r.poster_path || ''; if (BF.artNeed && BF.artNeed.has(m)) { BF.artNeed.delete(m); BF.d.art++; } if (r.original_language) m.lang = r.original_language; if (r.belongs_to_collection) m.coll = r.belongs_to_collection.id;
+    if (r.keywords) m.kw = holKw(r.keywords.keywords); if ('backdrop_path' in r && !m.bdk) m.bd = r.backdrop_path || ''; if ('poster_path' in r && !m.ppk) m.pp = r.poster_path || ''; if (BF.artNeed && BF.artNeed.has(m)) { BF.artNeed.delete(m); BF.d.art++; } if (r.original_language) m.lang = r.original_language; if (r.belongs_to_collection) m.coll = r.belongs_to_collection.id;
     const P = await ppl(), c = (r.credits && r.credits.cast) || [], w = (r.credits && r.credits.crew) || [];
     c.concat(w).forEach(x => { P[x.id] = x.name; }); const PH = await phs(); c.concat(w).forEach(x => { if (x.id) PH[x.id] = x.profile_path || ''; });
     if (BF.mvNeed.has(m)) { bfPut('m:' + m.id, { d: (r.overview || '').trim(), r: r1(r.vote_average), at: Date.now() }); BF.d.mv++; }
