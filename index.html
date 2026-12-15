@@ -1821,7 +1821,7 @@ const nbLines = el => el.querySelectorAll('.nb-d').forEach(d => { const sp = d.f
     if (sp.scrollHeight > d.clientHeight + 1) d.style.setProperty('--lines', Math.max(2, Math.floor(d.clientHeight / (fs * 1.4)))); });
 function nbBar(I) { return I.bar ? I.bar : I.end ? `<div class="nb-wait ${I.end.gold ? 'gold' : ''}">${I.end.w}</div>` : `<div class="nb-tr"><div class="nb-fill"></div><div class="nb-lab">Slide to mark as watched</div><div class="nb-knob">${NB_CK}<div class="nb-ring"></div></div></div>`; }
 // the opened series' round buttons and Back tab: in once the coin has finished growing and settled
-function zbReveal() { clearTimeout(zbReveal.t); if (!big) return; const zr = $('zbar'); if (zr && geo && geo.tile && geo.kind !== 's') zr.className = 'on'; ['zlog', 'zset', 'zown', 'zbk', 'zpl'].forEach(id => { const e = $(id); if (e && e.dataset.ok) e.classList.add('on'); }); const k = $('zback'); if (k && !(geo && geo.tile)) k.setAttribute('class', 'on'); }
+function zbReveal() { clearTimeout(zbReveal.t); if (!big) return; zbReveal.at = big; const zr = $('zbar'); if (zr && geo && geo.tile && geo.kind !== 's') zr.className = 'on'; ['zlog', 'zset', 'zown', 'zbk', 'zpl'].forEach(id => { const e = $(id); if (e && e.dataset.ok) e.classList.add('on'); }); const k = $('zback'); if (k && !(geo && geo.tile)) k.setAttribute('class', 'on'); }
 function drawNextBox(fresh, quiet) {
     const box = $('nextbox'), S = big && geo && screen.name === 'main' && DB.shows.find(x => x.id === big);
     const foot = app.querySelector('.fix-foot'); if (foot) foot.classList.toggle('away', !!S);
@@ -1829,7 +1829,7 @@ function drawNextBox(fresh, quiet) {
     const sc = $('setcard');
     const zl = $('zlog'), zs = $('zset'), zo = $('zown'), zb = $('zbk'), zp = $('zpl');
     const zk = $('zback'), zr = $('zbar');
-    if (!S) { zr.className = ''; zl.className = zs.className = zo.className = zb.className = zp.className = 'zbtn'; $('tcast').classList.remove('lite'); zo.dataset.ok = zb.dataset.ok = ''; tvCastRow(null); zk.setAttribute('class', ''); sc.className = 'setc'; box.className = ''; box.innerHTML = ''; box.dataset.k = ''; if (sOpen) { const o = $('sgrow'); if (o) o.remove(); sOpen = null; app.querySelectorAll('.cl').forEach(c => c.style.visibility = ''); } return; }
+    if (!S) { zbReveal.at = null; zr.className = ''; zl.className = zs.className = zo.className = zb.className = zp.className = 'zbtn'; $('tcast').classList.remove('lite'); zo.dataset.ok = zb.dataset.ok = ''; tvCastRow(null); zk.setAttribute('class', ''); sc.className = 'setc'; box.className = ''; box.innerHTML = ''; box.dataset.k = ''; if (sOpen) { const o = $('sgrow'); if (o) o.remove(); sOpen = null; app.querySelectorAll('.cl').forEach(c => c.style.visibility = ''); } return; }
     if (box.dataset.busy) return;
     const b = geo.box, bw = Math.max(2, 9 * geo.R / 200);     // the rings are 9 wide at the 400 the series is drawn at
     Object.assign(box.style, { left: '8px', top: b.top + 'px', width: (pageW() - 16) + 'px', height: b.h + 'px', borderWidth: bw.toFixed(1) + 'px' });      // the page's full width, a margin each side
@@ -1858,7 +1858,7 @@ function drawNextBox(fresh, quiet) {
     const so = !!(tl && geo.kind === 's'); [zl, zs, zo, zb, zp].forEach(el => el.classList.toggle('zso', so)); box.classList.toggle('lite', so); if (!tl) $('tcast').classList.remove('lite');
     zo.classList.toggle('part', !!(so && zo.dataset.part));
     for (const [el, show] of [[zl, hasLog || !!tl], [zs, true], [zo, !!tl], [zb, !!tl], [zp, !!tl]]) { el.dataset.ok = show ? 1 : ''; if (!show) { el.className = 'zbtn'; continue; }
-        if (fresh) el.classList.remove('on', 'delay'); else el.classList.add('on'); }
+        if (fresh) el.classList.remove('on', 'delay'); else if (!(tl && !so) || zbReveal.at === big) el.classList.add('on'); }      // a poster's or banner's buttons wait for zbReveal (a redraw on the way in doesn't bring them early)
     [[zl, 'ck'], [zs, 'gr'], [zo, 'ow'], [zb, 'bk'], [zp, 'pl']].forEach(([el, c]) => { el.classList.toggle('tc', !!tl); el.classList.toggle(c, !!tl); }); zo.classList.toggle('own', !!(tl && zo.dataset.own));
     if (fresh) { clearTimeout(zbReveal.t); zbReveal.t = setTimeout(zbReveal, 1800); }      // shown once the coin has landed (zbReveal from growCluster); this only if that never comes
     if (nbSel && nbSel.id !== S.id) nbSel = null;
@@ -5175,7 +5175,7 @@ function artStat() {
 let artStatT = 0;
 const artStatLive = () => { if (artStatT) return; artStatT = setTimeout(() => { artStatT = 0; const el = $('artStat'); if (el) el.innerHTML = artStat(); }, 300); };
 // the app's version: bumped with sw.js's CACHE every update, so the two always match
-const APP_V = 262;
+const APP_V = 263;
 function dataPage() {
     return `<div class="dv" style="--dv:#000">Version</div><div class="vcard" id="vcard"><div class="vrow"><span>This app</span><b>v${APP_V}</b></div><div class="vrow"><span>Saved for offline</span><b id="v-off">…</b></div><div class="vrow"><span>Newest online</span><b id="v-new">…</b></div><div class="vst" id="v-st"></div></div>
         <div class="dv" style="--dv:#000">Collection</div><div class="note">Every season, episode and film as a simple node, all in one window, no scrolling.</div>
