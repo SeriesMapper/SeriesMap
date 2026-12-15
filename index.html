@@ -508,6 +508,7 @@
         background: linear-gradient(to top, var(--cloth) calc(3px + (100% - 6px) * var(--f, 0)), var(--unread) 0); background-origin: border-box; }
     .v5 .rnd { width: 24px; height: 24px; padding: 0; box-sizing: border-box; display: grid; place-items: center; border: 3px solid #000; border-radius: 50%; background: var(--panel); color: var(--ink); cursor: pointer; }
     .v5 .rnd.fresh { color: #2f8a45; } .v5 .rnd.pop { animation: soPop .45s cubic-bezier(.34,1.56,.64,1); }
+    .v5 .rnd.nw { border-color: #9a9a9a; background: #f4f4f4; color: #8f8f8f; } .v5 .rnd.nw .ck { stroke-width: 3.2; }
     .v5 .ck { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 3.6; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
     .v5 .cks.gold { background: var(--cloth); cursor: default; }
     .v5 .cks.gold .rnd { background: #000; border: 2px solid #fff; color: #f0cf6e; cursor: default; }
@@ -2288,6 +2289,7 @@ function swipe(el) {
 // watch, with a round check that marks the next episode watched. Series with something to watch come first; then
 // Caught Up (all aired watched, more to come: a gold check) and Completed (every episode: a gold and white double check).
 const CHK = '<svg class="ck" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+const CHK_NW = '<svg class="ck" viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg>';      // not watched at all: a grey plus
 const CHK2 = '<svg class="ck ck2" viewBox="0 0 24 24"><path d="M2.6 12.6l3.9 3.9L14.6 8.2" stroke="#f0cf6e"/><path d="M8.4 12.6l3.9 3.9L20.4 8.2" stroke="rgba(0,0,0,.4)" transform="translate(-.8 .8)"/><path d="M8.4 12.6l3.9 3.9L20.4 8.2"/></svg>';
 // the fill: a sliver as soon as anything's watched, nearly full only near the end
 const fillHeight = f => f <= 0 ? 0 : f >= 1 ? 1 : f <= .01 ? f / .01 * .03 : f >= .95 ? .9 + (f - .95) / .05 * .1 : .03 + (f - .01) / .94 * .87;
@@ -2395,7 +2397,7 @@ function simpleCards(list) {
         if (nx) { const s = S.seasons[nx[0]], ep = s.eps[nx[1]], fresh = ep.a && Date.now() - Date.parse(ep.a) < 14 * 86400e3;   // aired in the last two weeks: a green check
             return `<div class="oc v5" data-open="${S.id}" data-tile="${S.id}" style="--cloth:var(--${S.color})">${art}
                 <div class="bd"><span class="k ell">${esc(S.name)}</span><span class="et ell">${esc(ep.t || 'Episode ' + (nx[1] + 1))}</span><span class="mt ell">S${pad(s.n || nx[0] + 1, 10)} · E${pad(nx[1] + 1, 10)}${ep.a && ep.a.slice(0, 4) !== '1970' ? ' · ' + airDay(ep.a) : ''} · ${w}/${n} (${left})</span></div>
-                <span class="cks" style="--f:${fillHeight(n ? w / n : 0).toFixed(4)}"><button type="button" class="rnd ${fresh ? 'fresh' : ''}" data-a="sw" data-id="${S.id}" aria-label="Mark watched">${CHK}</button></span></div>`; }
+                <span class="cks" style="--f:${fillHeight(n ? w / n : 0).toFixed(4)}"><button type="button" class="rnd${w ? '' : ' nw'} ${fresh ? 'fresh' : ''}" data-a="sw" data-id="${S.id}" aria-label="Mark watched">${w ? CHK : CHK_NW}</button></span></div>`; }
         const done = n && w === n, say = done ? 'Completed' : 'Coming soon…';
         return `<div class="oc v5 cu" data-open="${S.id}" data-tile="${S.id}" style="--cloth:var(--${S.color})">${art}
             <div class="bd"><span class="k ell">${esc(S.name)}</span><span class="et ell cu-say">${say}</span><span class="mt ell">${done ? 'Complete' : 'Caught up · next airs ' + airDay(nextAir(S))} · ${w}/${n} (0)${lw ? ' · ' + ago(lw) : ''}</span></div>
@@ -3246,7 +3248,7 @@ function mViewHTML(films, v) {
         const when = m.w ? (m.wa ? 'Last played ' + airDay(m.wa) : 'Played · date unknown') : mOut(m) ? 'Not played yet' : m.rel ? 'Out ' + airDay(m.rel) : 'Release date TBA';
         return `<div class="oc v5${m.w ? ' mw' : ''}" data-mo="s:${m.id}" style="--cloth:var(--${col})"><span class="art-sec" style="background:var(--${col})"><b class="se">${m.y || 'TBA'}</b>${mPoster(m)}</span>
             <div class="bd"><span class="k ell">${esc(m.t)}</span><span class="et ell">${[m.y, m.rt ? m.rt + ' min' : '', m.cert].filter(Boolean).join(' · ') || '—'}</span><span class="mt ell">${when}${mOwn(m) ? ' · Owned' : ''}</span></div>
-            <span class="cks" data-a="mplay" data-id="${m.id}" role="button" aria-label="Mark played">${m.w ? `<span class="rnd on">${CHK}</span>` : ''}</span></div>`; }).join('')}</div>`;
+            <span class="cks" data-a="mplay" data-id="${m.id}" role="button" aria-label="Mark played">${m.w ? `<span class="rnd on">${CHK}</span>` : `<span class="rnd nw">${CHK_NW}</span>`}</span></div>`; }).join('')}</div>`;
 }
 // banners still to find: the TMDB backdrop of each one coming into sight, a few at a time, kept with the film
 let bnIO = null; const bnQ = []; let bnBusy = 0;
@@ -5065,7 +5067,7 @@ function artStat() {
 let artStatT = 0;
 const artStatLive = () => { if (artStatT) return; artStatT = setTimeout(() => { artStatT = 0; const el = $('artStat'); if (el) el.innerHTML = artStat(); }, 300); };
 // the app's version: bumped with sw.js's CACHE every update, so the two always match
-const APP_V = 240;
+const APP_V = 241;
 function dataPage() {
     return `<div class="dv" style="--dv:#000">Version</div><div class="vcard" id="vcard"><div class="vrow"><span>This app</span><b>v${APP_V}</b></div><div class="vrow"><span>Saved for offline</span><b id="v-off">…</b></div><div class="vrow"><span>Newest online</span><b id="v-new">…</b></div><div class="vst" id="v-st"></div></div>
         <div class="dv" style="--dv:#000">Collection</div><div class="note">Every season, episode and film as a simple node, all in one window, no scrolling.</div>
