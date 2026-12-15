@@ -161,6 +161,7 @@
     /* a person's page: over everything, the list under a line; its cards, squares and Stack Tracker's dropdown */
     #pvw { position: fixed; inset: 0; z-index: 41; background: var(--bg-1); opacity: 0; transition: opacity .25s; overscroll-behavior: none; touch-action: pan-y; }
     #pvw.on { opacity: 1; } .pvfly { position: fixed; display: block !important; padding: 0; margin: 0; pointer-events: none; aspect-ratio: auto; max-width: none; height: auto; }
+    .pvfly > .pvsoart { display: block; position: relative; overflow: hidden; height: auto; border: 3px solid #000; border-radius: 10px; background: #111; box-sizing: border-box; } .pvfly > .pvsoart img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; } .pvfly > .pvsoart b { display: none; }
     .pvfly.big.tp .tart { height: auto; width: 100%; } .pvfly > .pc { width: 100% !important; } .pvfly > .mpos, .pvfly > .mban { display: block !important; padding: 0; } .pvfly > .mpos > *, .pvfly > .mban > * { width: 100%; }
     .pvlist { position: absolute; left: 0; right: 0; bottom: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px var(--margin) 20px; border-top: 3px solid rgba(255,255,255,.16);
         opacity: 0; transform: translateY(20px); transition: opacity .25s, transform .35s cubic-bezier(.7,.2,.8,0); }
@@ -3489,7 +3490,7 @@ const castFace = n => { const h = [...n].reduce((a, c) => a + c.charCodeAt(0), 0
 const castPoster = (t, y) => { const h = [...t].reduce((a, c) => a + c.charCodeAt(0), 0) % 360;
     return `<svg viewBox="0 0 64 96"><rect width="64" height="96" style="fill:hsl(${h},35%,24%)"/>${t.replace(/^The /, '').split(' ').slice(0, 3).map((w, i) => `<text x="32" y="${30 + i * 11}" text-anchor="middle" font-family="Arial" font-weight="800" font-size="8.5" style="fill:rgba(255,255,255,.85)">${esc(w.toUpperCase().slice(0, 11))}</text>`).join('')}<text x="32" y="86" text-anchor="middle" font-family="Arial" font-weight="700" font-size="7.5" style="fill:rgba(255,255,255,.55)">${y || ''}</text></svg>`; };
 // the cards under the film: its cast, then its directors and writers (fetched once and kept, as the cast list is)
-const pcCard = (x, crew) => { const role = x.c || ''; return `<div class="pc" data-pp="${esc(String(x.id))}" data-pn="${esc(x.n)}" data-pr="${esc(role)}" data-pj="${crew ? 1 : ''}" data-pi="${esc(x.p || '')}"><span class="pa">${castFace(x.n)}${TMI(x.p, 'w185')}</span><em class="role">${esc(role)}</em><b>${esc(x.n)}</b></div>`; };
+const pcCard = (x, crew) => { const role = x.c || ''; return `<div class="pc" data-pp="${esc(String(x.id))}" data-pn="${esc(x.n)}" data-pr="${esc(role)}" data-pj="${crew ? 1 : ''}" data-pi="${esc(x.p || '')}"><span class="pa">${castFace(x.n)}${TMI(x.p, 'h632')}</span><em class="role">${esc(role)}</em><b>${esc(x.n)}</b></div>`; };
 function crewCards(m) { const h = (m.tmdb && TKC.get('cc:' + m.tmdb)) || CASTK.get(m.id);
     if (!h) { if (!mo.castBusy) { mo.castBusy = 1; const done = () => { mo && (mo.castBusy = 0); const el = win.querySelector(`.crew[data-cm="${m.id}"]`); if (el) el.innerHTML = crewCards(m); }; castLoad(m).then(done, e => { if (mo) mo.castErr = e.message; done(); }); }
         return `<div class="note">${mo && mo.castErr ? esc(mo.castErr) : 'Getting the cast…'}</div>`; }
@@ -3580,7 +3581,9 @@ let PV = null;
 const PV_TK = 'cubic-bezier(.3,.7,.3,1)', PV_TK_R = 'cubic-bezier(.7,0,.7,.3)';
 const OR_ICO = { wl: '<svg viewBox="0 0 24 24"><path d="M3.5 6.2h8.4M3.5 13h17M3.5 19.6h17"/><path d="M18.20 2.40 L19.05 4.43 L21.24 4.61 L19.58 6.05 L20.08 8.19 L18.20 7.05 L16.32 8.19 L16.82 6.05 L15.16 4.61 L17.35 4.43Z" fill="#fff" stroke-width="1.3"/></svg>', w: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>', pl: '<svg viewBox="0 0 24 24"><path d="M12 4.5v15M4.5 12h15"/></svg>' };
 function pvFly(src, cls, z) { const r = src.getBoundingClientRect(), cs = getComputedStyle(src), w = document.createElement('div'), c = src.cloneNode(true);
-    c.removeAttribute('id'); c.removeAttribute('data-pp'); c.style.cssText = 'width:100%;margin:0;visibility:visible;transform:none;transition:none'; w.className = 'pvfly ' + (cls || ''); w.style.zIndex = z; w.appendChild(c);
+    c.removeAttribute('id'); c.removeAttribute('data-pp'); c.style.cssText = 'width:100%;margin:0;visibility:visible;transform:none;transition:none';
+    if (src.matches('.art-sec')) { c.style.aspectRatio = r.width + ' / ' + r.height; c.classList.add('pvsoart'); }      // a Simple card's poster section needs its card around it to be sized: make it stand alone
+    w.className = 'pvfly ' + (cls || ''); w.style.zIndex = z; w.appendChild(c);
     Object.assign(w.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px' }); document.body.appendChild(w);
     const inner = c.matches('.mpos, .mban') ? c.firstElementChild : c, ics = getComputedStyle(inner);      // a TV copy holds its tile one level in
     return { w, r, bw: parseFloat(ics.borderTopWidth) || parseFloat(cs.borderTopWidth) || 3, br: parseFloat(ics.borderTopLeftRadius) || parseFloat(cs.borderTopLeftRadius) || 10, inner }; }
@@ -3591,7 +3594,7 @@ function pvOpen(card, art, ctx) {
     const P = PV = { id: /^\d+$/.test(card.dataset.pp) ? +card.dataset.pp : card.dataset.pp, n: card.dataset.pn, ctx, card, art, ban, L, w, h, top, changed: 0 };
     const sh = document.createElement('div'); sh.id = 'pvw'; sh.innerHTML = `<div class="pvlist" style="top:${top + h + 4}px"><div class="olist"><div class="note">Getting ${esc(P.n)}'s films…</div></div></div>`; document.body.appendChild(sh); P.sh = sh;
     P.face = pvFly(card, '', 43); card.style.visibility = 'hidden'; void P.face.w.offsetWidth; pvMove(P.face, L, top, w, 5, 16, .45, T_SPRING, .12);
-    P.thumb = pvFly(art, ctx === 'm' ? 'big tile ' + (ban ? 'tb' : 'tp') : '', 42); art.style.visibility = 'hidden'; void P.thumb.w.offsetWidth;
+    P.thumb = pvFly(art, ctx === 'm' && !art.matches('.art-sec') ? 'big tile ' + (ban ? 'tb' : 'tp') : '', 42); art.style.visibility = 'hidden'; void P.thumb.w.offsetWidth;
     const tw = ban ? Math.min(80, L - 16) : 40, th = ban ? tw * 9 / 16 : 60; pvMove(P.thumb, L / 2 - tw / 2, Math.max(4, top + ia - th / 2), tw, 3, ban ? 6 : 8, .4, PV_TK);
     requestAnimationFrame(() => sh.classList.add('on'));
     const btn = (cls, html, x, y, a, lab) => { const e = document.createElement('div'); e.className = 'fzb pvb ' + cls; e.innerHTML = html; e.dataset.pva = a; e.setAttribute('role', 'button'); e.setAttribute('aria-label', lab); Object.assign(e.style, { left: x + 'px', top: y + 'px' }); sh.appendChild(e); };
@@ -3624,8 +3627,8 @@ function pvDraw(P) { if (!P.all) return; const box = P.sh.querySelector('.olist'
     P.all.forEach(x => { const m = pvMine(x);
         if (m) { if (had.has(m.id)) return; had.add(m.id); rows.push({ d: m.rel || (m.y ? m.y + '-07-01' : '0'), html: pvRow('m:' + m.id, `${castPoster(m.t, m.y)}${mPoster(m)}`, 0, m.t, x.c, !x.job, [m.rt ? m.rt + ' min' : '', esc(m.cert || 'Unrated')].filter(Boolean).join(' · '),
             (m.rel ? `<em class="tg rl">${mOut(m) ? 'Released' : 'Releases'} ${sDate(m.rel)}</em>` : '') + (m.w ? `<em class="tg wt">Watched${m.wa ? ' ' + sDate(m.wa) : ''}</em>` : ''), m.w ? 'w' : 'wl', `data-pvm="${m.id}"`, 'f', mOwn(m) ? 'all' : '') }); }
-        else if (x.tv) { const S = pvShow(x); if (S) { if (!P.ser.some(q => q.S === S)) P.ser.push({ S, c: x.c }); } else if (x.r) rows.push({ d: x.r, pop: x.pop || 0, out: 1, html: pvRow('y:' + x.id, `${castPoster(x.t, +x.r.slice(0, 4))}${TMI(x.p, 'w154')}`, 1, x.t, x.c, !x.job, (x.r || '').slice(0, 4) + (x.n ? ' · ' + x.n + ' episode' + (x.n === 1 ? '' : 's') : ''), '', 'pl', '', 't') }); }
-        else if (x.r && x.id) rows.push({ d: x.r, pop: x.pop || 0, out: 1, html: pvRow('x:' + x.id, `${castPoster(x.t, +x.r.slice(0, 4))}${TMI(x.p, 'w154')}`, 1, x.t, x.c, !x.job, '', `<em class="tg rl">${Date.parse(x.r) > Date.now() ? 'Releases' : 'Released'} ${sDate(x.r)}</em>`, 'pl', '', 'f') }); });
+        else if (x.tv) { const S = pvShow(x); if (S) { if (!P.ser.some(q => q.S === S)) P.ser.push({ S, c: x.c }); } else if (x.r) rows.push({ d: x.r, pop: x.pop || 0, out: 1, html: pvRow('y:' + x.id, `${castPoster(x.t, +x.r.slice(0, 4))}${TMI(x.p, 'w154')}`, 0, x.t, x.c, !x.job, (x.r || '').slice(0, 4) + (x.n ? ' · ' + x.n + ' episode' + (x.n === 1 ? '' : 's') : ''), '', 'pl', '', 't') }); }
+        else if (x.r && x.id) rows.push({ d: x.r, pop: x.pop || 0, out: 1, html: pvRow('x:' + x.id, `${castPoster(x.t, +x.r.slice(0, 4))}${TMI(x.p, 'w154')}`, 0, x.t, x.c, !x.job, '', `<em class="tg rl">${Date.parse(x.r) > Date.now() ? 'Releases' : 'Released'} ${sDate(x.r)}</em>`, 'pl', '', 'f') }); });
     const outs = rows.filter(r => r.out).sort((a, b) => b.pop - a.pop).slice(60); outs.forEach(o => rows.splice(rows.indexOf(o), 1));      // films you don't have: the 60 best known
     P.ser.forEach(({ S, c }) => { const n = total(S), done = n && seen(S) === n; rows.push({ d: ((yearsOf(S).match(/\d{4}/) || ['0'])[0]) + '-01-01', html: pvRow('s:' + S.id, poster(S, 1), 0, S.name, c, 1, esc(yearsOf(S)), '<em class="tg wt">In your series</em>', done ? 'w' : 'wl', `data-pvs="${S.id}"`, 't', (() => { const a = S.seasons.flatMap(q => q.eps).filter(e => aired(e)), o = a.filter(e => e.o).length; return !o ? '' : o === a.length ? 'all' : 'some'; })()) }); });
     rows.sort((a, b) => String(b.d).localeCompare(String(a.d)));
@@ -4044,7 +4047,7 @@ async function moTrakt() { if (!T.ok() || !mo.term.trim() || mo.busy) return; mo
 function moClick(ev) {
     const el = ev.target.closest('[data-pp],[data-x],[data-dx],[data-mw],[data-mx],[data-mown],[data-min],[data-mgo],[data-mnew],[data-mser],[data-mrms],[data-madds],.pn,[data-mcol],[data-mup],[data-mdn],[data-mrm],[data-madd],[data-mtadd]'); if (!el) return;
     const d = el.dataset, [k, id] = mo.key.split(':'), G = k === 'g' ? DB.mgroups.find(x => x.id === id) : null;
-    if (d.pp) return pvOpen(el, win.querySelector('.big.tile .tart'), 'm');      // a cast or crew card: that person
+    if (d.pp) return pvOpen(el, win.querySelector('.big.tile .tart') || win.querySelector('.soc .art-sec'), 'm');      // a cast or crew card: that person
     if (d.mx && d.mx.startsWith('mr:')) { mo = { key: 's:' + d.mx.slice(3), edit: false, term: '', found: [], msg: '', prev: mo }; return drawMo(); }      // Movie Roulette's card: the film, Back comes back
     if (d.mx && d.mx.startsWith('mradd:')) return mrAddRec(+d.mx.slice(6));
     if (d.mx && d.mx.startsWith('xfadd:')) return xfAdd(+d.mx.slice(6));
@@ -5062,7 +5065,7 @@ function artStat() {
 let artStatT = 0;
 const artStatLive = () => { if (artStatT) return; artStatT = setTimeout(() => { artStatT = 0; const el = $('artStat'); if (el) el.innerHTML = artStat(); }, 300); };
 // the app's version: bumped with sw.js's CACHE every update, so the two always match
-const APP_V = 239;
+const APP_V = 240;
 function dataPage() {
     return `<div class="dv" style="--dv:#000">Version</div><div class="vcard" id="vcard"><div class="vrow"><span>This app</span><b>v${APP_V}</b></div><div class="vrow"><span>Saved for offline</span><b id="v-off">…</b></div><div class="vrow"><span>Newest online</span><b id="v-new">…</b></div><div class="vst" id="v-st"></div></div>
         <div class="dv" style="--dv:#000">Collection</div><div class="note">Every season, episode and film as a simple node, all in one window, no scrolling.</div>
