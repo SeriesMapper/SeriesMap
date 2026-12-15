@@ -341,17 +341,6 @@
        the window dimmed behind (header above the dim); opens and closes at once, no animation */
     .logwin .lgdim { display: none; position: fixed; inset: 0; z-index: 7; background: rgba(0,0,0,.82); }
 
-
-    /* v244: the same marks on posters and banners as on the Simple cards */
-    .tmk { position: absolute; top: 4px; right: 4px; z-index: 4; pointer-events: none; }
-    .tmr { width: 24px; height: 24px; box-sizing: border-box; border-radius: 50%; border: 3px solid #000; background: #fff; color: #1e1e1e; display: grid; place-items: center; }
-    .tmr svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 4.2; stroke-linecap: round; stroke-linejoin: round; }
-    .tmr.tm-dn { background: var(--gold); color: #111; } .tmr.tm-cu { background: #000; border: 2px solid #fff; color: #f0cf6e; } .tmr.tm-nw { border-color: #9a9a9a; background: #f4f4f4; color: #8f8f8f; } .tmr.tm-nw svg { stroke-width: 3.8; }
-    .tod { position: absolute; top: 6px; left: 6px; z-index: 4; width: 14px; height: 14px; box-sizing: border-box; border-radius: 50%; border: 2px solid #000; background: var(--gold); pointer-events: none; } .tod.p { background: conic-gradient(var(--gold) 50%, #fff 0); }
-    .tbar { position: absolute; left: 4px; right: 4px; bottom: 4px; height: 7px; z-index: 4; border-radius: 4px; background: rgba(0,0,0,.6); box-shadow: 0 0 0 1.5px #000; overflow: hidden; pointer-events: none; } .tbar i { display: block; height: 100%; border-radius: 4px; background: #f0cf6e; }
-    .mban .bn .tbar { height: 8px; } .mban .bn:has(.tbar) .bt { bottom: calc(2.7cqw + 14px); }      /* the title lifted clear of the progress bar */
-    .odot { display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 50%; background: var(--gold); border: 1.5px solid #000; vertical-align: 0; box-sizing: content-box; }
-    .zbtn.tc.pl { background: var(--color-2); }
     /* the Add-to picker (v239): the watch log's small cards */
     .pkhd { display: flex; gap: 3px; height: 88px; border: 3px solid #000; border-radius: 10px; background: #000; overflow: hidden; margin: 4px 0; --panel: #fff; --ink: #1e1e1e; --muted: #6b7280; }
     .pkp { position: relative; width: 55px; flex: none; background: #111; overflow: hidden; } .pkp img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -908,7 +897,7 @@
 </head>
 <body>
 <div id="app"></div>
-<div id="nextbox"></div><div id="setcard" class="setc" data-a="setcard" role="button"></div><svg id="zback" viewBox="0 0 400 400"></svg><div id="zlog" class="zbtn" data-a="zlog" role="button" aria-label="Watch log"></div><div id="zset" class="zbtn" data-a="setcard" role="button" aria-label="Settings"></div><div id="zown" class="zbtn" data-a="zown" role="button" aria-label="Owned"></div><div id="zpl" class="zbtn" data-a="zpl" role="button" aria-label="Franchises"></div><div id="zbk" class="zbtn" data-a="unbig" role="button" aria-label="Back"></div><div id="tcast"></div>
+<div id="nextbox"></div><div id="setcard" class="setc" data-a="setcard" role="button"></div><svg id="zback" viewBox="0 0 400 400"></svg><div id="zlog" class="zbtn" data-a="zlog" role="button" aria-label="Watch log"></div><div id="zset" class="zbtn" data-a="setcard" role="button" aria-label="Settings"></div><div id="zown" class="zbtn" data-a="zown" role="button" aria-label="Owned"></div><div id="zbk" class="zbtn" data-a="unbig" role="button" aria-label="Back"></div><div id="tcast"></div>
 <div id="zoom"></div>
 <div class="win" id="win"></div>
 <div class="toast" id="toast"></div>
@@ -974,11 +963,7 @@ const nextEp = S => { let lq = -1, le = -1; S.seasons.forEach((se, q) => se.eps.
     let q = lq, e = le + 1; while (q < S.seasons.length && e >= S.seasons[q].eps.length) { q++; e = 0; }
     if (q >= S.seasons.length) return null; const x = S.seasons[q].eps[e]; return x && !x.w && aired(x) ? [q, e] : null; };
 const nextAir = S => { let t = null; S.seasons.forEach(s => s.eps.forEach(e => { if (!e.w && !aired(e) && e.a && (!t || e.a < t)) t = e.a; })); return t; };   // the soonest coming air date
-// one date style everywhere: "Feb 20, 2016", the year left off when it's this year. A date with no time ("2026-12-18", a
-// release day) is that day where you are, not midnight in London (which is the evening before in Alaska).
-const dDate = a => { const p = /^(\d{4})-(\d\d)-(\d\d)$/.exec(String(a)); return p ? new Date(+p[1], p[2] - 1, +p[3], 12) : new Date(a); };
-const dShort = a => { if (!a) return ''; const d = dDate(a); if (isNaN(d)) return ''; return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: d.getFullYear() !== new Date().getFullYear() ? 'numeric' : undefined }); };
-const airDay = a => a ? dShort(a).toUpperCase() || 'TBA' : 'TBA';
+const airDay = a => { if (!a) return 'TBA'; const d = new Date(a), y = d.getFullYear() !== new Date().getFullYear(); return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: y ? 'numeric' : undefined }).toUpperCase(); };
 const sName = (s, q) => s.title || 'Season ' + (s.n || q + 1);
 // the map's view of a show: episode counts per season, and watched per episode (seasons with no episodes left out)
 const view = S => { const ss = S.seasons.filter(s => s.eps.length); return { name: S.name, seasons: ss.map(s => s.eps.length), w: ss.map(s => s.eps.map(e => !!e.w)), u: ss.map(s => s.eps.map(e => !aired(e))), o: ss.map(s => s.eps.map(e => !!e.o)), idx: ss.map(s => S.seasons.indexOf(s)) }; };
@@ -1514,9 +1499,7 @@ const FILTERS = [
     ['watching', 'Watching', 'Started, with aired episodes still to watch'],
     ['fresh', 'Not started', 'Nothing watched yet'],
     ['caught', 'Caught up', 'Every aired episode watched, more to come'],
-    ['done', 'Complete', 'Every episode watched'],
-    ['owned', 'Owned', 'Every aired episode owned']];
-const tvOwned = S => { const ae = S.seasons.flatMap(s => s.eps).filter(e => aired(e)); return ae.length > 0 && ae.every(e => e.o); };
+    ['done', 'Complete', 'Every episode watched']];
 const stateOf = S => { const n = total(S), w = seen(S); if (n && w === n) return 'done'; if (!w) return 'fresh';
     return S.seasons.some(s => s.eps.some(e => !e.w && aired(e))) ? 'watching' : 'caught'; };
 const article = t => t.toLowerCase().replace(/^[^\p{L}\p{N}]+/u, '').replace(/^(the|a|an)\s+/, '').replace(/^[^\p{L}\p{N}]+/u, '');
@@ -1525,7 +1508,7 @@ const leftOf = S => S.seasons.reduce((a, s) => a + s.eps.filter(e => !e.w && air
 // [key, name, caption one way, caption the other way, how to order (a before b when negative)]
 const SORTS = [
     ['manual', 'Manual order', 'Your own order: swipe a card for ▲ ▼', null, null],
-    ['name', 'Title', 'A–Z, ignoring "The", "A" and "An"', 'Z–A, ignoring "The", "A" and "An"', (a, b) => article(a.name).localeCompare(article(b.name))],
+    ['name', 'Name', 'A–Z, ignoring "The", "A" and "An"', 'Z–A, ignoring "The", "A" and "An"', (a, b) => article(a.name).localeCompare(article(b.name))],
     ['recent', 'Recently watched', 'Last watched first; never watched last', 'Longest since watched first', (a, b) => lastWatched(b) - lastWatched(a)],
     ['added', 'Date added', 'Newest added first', 'Oldest added first', (a, b) => (b.added || 0) - (a.added || 0)],
     ['progress', 'Progress', 'Furthest along first', 'Least watched first', (a, b) => seen(b) / (total(b) || 1) - seen(a) / (total(a) || 1)],
@@ -1542,12 +1525,12 @@ let eatTap = 0;      // the tap that closed the search ends on the Filter / Sort
 document.addEventListener('click', e => { if (Date.now() - eatTap < 700) { eatTap = 0; e.preventDefault(); e.stopPropagation(); } }, true);
 const MLIB = () => { const L = DB.settings.mlib = Object.assign({ filter: 'all', sort: 'name', desc: false, view: 'clusters', bcols: 1, pcols: 3 }, DB.settings.mlib); if (!['simple', 'clusters', 'posters', 'banners'].includes(L.view)) L.view = 'simple'; return L; };
 // how Movies shows its films: [key, name, caption]
-const MVIEWS = [['simple', 'Simple', 'A card each: poster, title, year and length, last watched'], ['clusters', 'Clusters', 'Every film as its coin'],
+const MVIEWS = [['simple', 'Simple', 'A card each: poster, title, year and length, last played'], ['clusters', 'Clusters', 'Every film as its coin'],
     ['posters', 'Posters', 'A wall of posters, 3 to 7 across'], ['banners', 'Banners', 'Each film’s TMDB backdrop with its title, 1 to 3 across']];
 const MFILTERS = [
     ['all', 'All films', 'Every film you have'],
-    ['unwatched', 'Not watched', 'Out now, never watched'],
-    ['watched', 'Watched', 'Watched at least once'],
+    ['unwatched', 'Not watched', 'Out now, never played'],
+    ['watched', 'Watched', 'Played at least once'],
     ['owned', 'Owned', 'Films you own'],
     ['soon', 'Not out yet', 'Still to be released']];
 const mFilt = { all: () => true, unwatched: m => !m.w && mOut(m), watched: m => !!m.w, owned: m => !!m.o, soon: m => !mOut(m) };
@@ -1555,10 +1538,9 @@ const mFilt = { all: () => true, unwatched: m => !m.w && mOut(m), watched: m => 
 const MSORTS = [
     ['name', 'Title', 'A–Z, ignoring "The", "A" and "An"', 'Z–A, ignoring "The", "A" and "An"', null],
     ['year', 'Year', 'Oldest first; no year last', 'Newest first; no year last', m => m.y || null],
-    ['added', 'Date added', 'Newest added first', 'Oldest added first', m => m.added ? -m.added : null],
-    ['recent', 'Recently watched', 'Last watched first; never watched last', 'Longest since watched first', m => m.wa ? -Date.parse(m.wa) : null],
-    ['rt', 'Runtime', 'Shortest first; no runtime last', 'Longest first; no runtime last', m => m.rt || null]];
-const MSHORT = { clusters: 'Clusters', banners: 'Banners', posters: 'Posters', simple: 'Simple', decades: 'Decades', all: 'All', unwatched: 'Unwatched', watched: 'Watched', owned: 'Owned', soon: 'Not out', name: 'Title', year: 'Year', added: 'Added', recent: 'Recent', rt: 'Runtime' };
+    ['added', 'Date added', 'Oldest added first', 'Newest added first', m => m.added || null],
+    ['recent', 'Last watched', 'Longest since watched first; never last', 'Last watched first; never last', m => m.wa ? Date.parse(m.wa) : null]];
+const MSHORT = { clusters: 'Clusters', banners: 'Banners', posters: 'Posters', simple: 'Simple', decades: 'Decades', all: 'All', unwatched: 'Unwatched', watched: 'Watched', owned: 'Owned', soon: 'Not out', name: 'Title', year: 'Year', added: 'Added', recent: 'Watched' };
 function mLibList() {
     const L = MLIB(), qq = mq.trim().toLowerCase(), f = mFilt[L.filter] || mFilt.all, srt = MSORTS.find(x => x[0] === L.sort) || MSORTS[0];
     const list = DB.movies.filter(m => f(m) && (!qq || String(m.t || '').toLowerCase().includes(qq)));
@@ -1795,15 +1777,15 @@ const nbLines = el => el.querySelectorAll('.nb-d').forEach(d => { const sp = d.f
     if (sp.scrollHeight > d.clientHeight + 1) d.style.setProperty('--lines', Math.max(2, Math.floor(d.clientHeight / (fs * 1.4)))); });
 function nbBar(I) { return I.bar ? I.bar : I.end ? `<div class="nb-wait ${I.end.gold ? 'gold' : ''}">${I.end.w}</div>` : `<div class="nb-tr"><div class="nb-fill"></div><div class="nb-lab">Slide to mark as watched</div><div class="nb-knob">${NB_CK}<div class="nb-ring"></div></div></div>`; }
 // the opened series' round buttons and Back tab: in once the coin has finished growing and settled
-function zbReveal() { clearTimeout(zbReveal.t); if (!big) return; ['zlog', 'zset', 'zown', 'zbk', 'zpl'].forEach(id => { const e = $(id); if (e && e.dataset.ok) e.classList.add('on'); }); const k = $('zback'); if (k && !(geo && geo.tile)) k.setAttribute('class', 'on'); }
+function zbReveal() { clearTimeout(zbReveal.t); if (!big) return; ['zlog', 'zset', 'zown', 'zbk'].forEach(id => { const e = $(id); if (e && e.dataset.ok) e.classList.add('on'); }); const k = $('zback'); if (k && !(geo && geo.tile)) k.setAttribute('class', 'on'); }
 function drawNextBox(fresh, quiet) {
     const box = $('nextbox'), S = big && geo && screen.name === 'main' && DB.shows.find(x => x.id === big);
     const foot = app.querySelector('.fix-foot'); if (foot) foot.classList.toggle('away', !!S);
     const head = app.querySelector(':scope > .fix-top'); if (head) head.classList.toggle('away', !!S);      // the headers go up together
     const sc = $('setcard');
-    const zl = $('zlog'), zs = $('zset'), zo = $('zown'), zb = $('zbk'), zp = $('zpl');
+    const zl = $('zlog'), zs = $('zset'), zo = $('zown'), zb = $('zbk');
     const zk = $('zback');
-    if (!S) { zl.className = zs.className = zo.className = zb.className = zp.className = 'zbtn'; $('tcast').classList.remove('lite'); zo.dataset.ok = zb.dataset.ok = ''; tvCastRow(null); zk.setAttribute('class', ''); sc.className = 'setc'; box.className = ''; box.innerHTML = ''; box.dataset.k = ''; if (sOpen) { const o = $('sgrow'); if (o) o.remove(); sOpen = null; app.querySelectorAll('.cl').forEach(c => c.style.visibility = ''); } return; }
+    if (!S) { zl.className = zs.className = zo.className = zb.className = 'zbtn'; $('tcast').classList.remove('lite'); zo.dataset.ok = zb.dataset.ok = ''; tvCastRow(null); zk.setAttribute('class', ''); sc.className = 'setc'; box.className = ''; box.innerHTML = ''; box.dataset.k = ''; if (sOpen) { const o = $('sgrow'); if (o) o.remove(); sOpen = null; app.querySelectorAll('.cl').forEach(c => c.style.visibility = ''); } return; }
     if (box.dataset.busy) return;
     const b = geo.box, bw = Math.max(2, 9 * geo.R / 200);     // the rings are 9 wide at the 400 the series is drawn at
     Object.assign(box.style, { left: '8px', top: b.top + 'px', width: (pageW() - 16) + 'px', height: b.h + 'px', borderWidth: bw.toFixed(1) + 'px' });      // the page's full width, a margin each side
@@ -1812,8 +1794,8 @@ function drawNextBox(fresh, quiet) {
     const cR = geo.R, cx = b.left + cR, cy = b.top - 14 - cR, rho = cR * (Math.SQRT2 - 1) / (Math.SQRT2 + 1), D = Math.min(56, 2 * rho * .86), off = rho * Math.SQRT1_2 * 1.0;
     const place = (el, sx, sy) => Object.assign(el.style, { width: D + 'px', height: D + 'px', left: (cx + sx * (cR - rho) - D / 2) + 'px', top: (cy + sy * (cR - rho) - D / 2) + 'px', borderWidth: Math.max(2, bw * .6).toFixed(1) + 'px' });
     const tl = geo.tile ? geo.sq : null;
-    if (tl && geo.kind === 's') { const D = 34, G2 = 8, x = tl.left + tl.w - 3 - 20, y0 = tl.top + tl.h / 2 - (5 * D + 4 * G2) / 2 + D / 2;      // the same five, the same size and gap, as an opened film card's
-        [zl, zo, zp, zs, zb].forEach((el, i) => { Object.assign(el.style, { width: D + 'px', height: D + 'px', left: (x - D / 2) + 'px', top: (y0 + i * (D + G2) - D / 2) + 'px', borderWidth: '3px' }); el.style.setProperty('--zd', (i * .06) + 's'); el.style.setProperty('--zo', ((4 - i) * .03) + 's'); });
+    if (tl && geo.kind === 's') { const D = 34, G2 = 10, x = tl.left + tl.w - 3 - 20, y0 = tl.top + tl.h / 2 - (4 * D + 3 * G2) / 2 + D / 2;
+        [zl, zo, zs, zb].forEach((el, i) => { Object.assign(el.style, { width: D + 'px', height: D + 'px', left: (x - D / 2) + 'px', top: (y0 + i * (D + G2) - D / 2) + 'px', borderWidth: '3px' }); el.style.setProperty('--zd', (i * .06) + 's'); el.style.setProperty('--zo', ((3 - i) * .03) + 's'); });
         Object.assign(box.style, { left: tl.left + 'px', width: tl.w + 'px', borderWidth: '3px' });
         tvCastRow(S, geo.castTop, fresh); $('tcast').classList.add('lite');
         zo.innerHTML = ZB_DISC; zb.innerHTML = ZB_BACK; const eps = S.seasons.flatMap(s => s.eps).filter(e => aired(e)); zo.dataset.own = eps.length && eps.every(e => e.o) ? 1 : ''; zo.dataset.part = !zo.dataset.own && S.seasons.some(s => s.eps.some(e => e.o)) ? 1 : ''; }
@@ -1823,17 +1805,17 @@ function drawNextBox(fresh, quiet) {
         tvCastRow(S, b.top + b.h + 10, fresh);
         zo.innerHTML = ZB_DISC; zb.innerHTML = ZB_BACK; const eps = S.seasons.flatMap(s => s.eps).filter(e => aired(e)); zo.dataset.own = eps.length && eps.every(e => e.o) ? 1 : ''; }
     else { place(zl, -1, -1); place(zs, 1, 1); tvCastRow(null); }
-    zs.innerHTML = ZB_GEAR; zl.innerHTML = ZB_CLOCK; zp.innerHTML = ZB_LIST;
+    zs.innerHTML = ZB_GEAR; zl.innerHTML = ZB_CLOCK;
     // the Back tab, drawn as a film's is, in the coin's own 400 units, sitting under the coin
     Object.assign(zk.style, { left: (cx - cR) + 'px', top: (cy - cR) + 'px', width: 2 * cR + 'px', height: 2 * cR + 'px' });
     if (!zk.dataset.k) { const r = mRings(true); zk.innerHTML = cornerTab(r.C, r.RO, r.RW, r.SZ / 382, BACK_TRI, true, 'class="fback" data-a="unbig" role="button" aria-label="Back"') + `<circle cx="${r.C}" cy="${r.C}" r="${r.RO + r.RW / 2 + .5}" fill="var(--bg-1)"/>`; zk.dataset.k = 1; }
     if (fresh || tl) zk.setAttribute('class', ''); else if (!zk.classList.contains('on')) zk.setAttribute('class', 'on');
     const hasLog = S.seasons.some(s => s.eps.some(e => e.w));      // the watch log only when something's been played
-    const so = !!(tl && geo.kind === 's'); [zl, zs, zo, zb, zp].forEach(el => el.classList.toggle('zso', so)); box.classList.toggle('lite', so); if (!so) $('tcast').classList.remove('lite');
+    const so = !!(tl && geo.kind === 's'); [zl, zs, zo, zb].forEach(el => el.classList.toggle('zso', so)); box.classList.toggle('lite', so); if (!so) $('tcast').classList.remove('lite');
     zo.classList.toggle('part', !!(so && zo.dataset.part));
-    for (const [el, show] of [[zl, hasLog || so], [zs, true], [zo, !!tl], [zb, !!tl], [zp, so]]) { el.dataset.ok = show ? 1 : ''; if (!show) { el.className = 'zbtn'; continue; }
+    for (const [el, show] of [[zl, hasLog || so], [zs, true], [zo, !!tl], [zb, !!tl]]) { el.dataset.ok = show ? 1 : ''; if (!show) { el.className = 'zbtn'; continue; }
         if (fresh) el.classList.remove('on', 'delay'); else el.classList.add('on'); }
-    [[zl, 'ck'], [zs, 'gr'], [zo, 'ow'], [zb, 'bk'], [zp, 'pl']].forEach(([el, c]) => { el.classList.toggle('tc', !!tl); el.classList.toggle(c, !!tl); }); zo.classList.toggle('own', !!(tl && zo.dataset.own));
+    [[zl, 'ck'], [zs, 'gr'], [zo, 'ow'], [zb, 'bk']].forEach(([el, c]) => { el.classList.toggle('tc', !!tl); el.classList.toggle(c, !!tl); }); zo.classList.toggle('own', !!(tl && zo.dataset.own));
     if (fresh) { clearTimeout(zbReveal.t); zbReveal.t = setTimeout(zbReveal, 1800); }      // shown once the coin has landed (zbReveal from growCluster); this only if that never comes
     if (nbSel && nbSel.id !== S.id) nbSel = null;
     const sel = nbGetSel(S), I = nbInfo(S, sel); if (quiet && box.dataset.k === I.key + (I.end ? I.end.w : '')) return;
@@ -1845,23 +1827,6 @@ function drawNextBox(fresh, quiet) {
     if (I.end) { tvmazeInfo(S).then(() => { if (big === S.id) drawNextBox(false, true); }); showStatus(S); }
     if (fresh) { box.classList.remove('on', 'delay'); requestAnimationFrame(() => requestAnimationFrame(() => box.classList.add('on', 'delay'))); } else { box.classList.add('on'); box.classList.remove('delay'); }
 }
-// ===== a series' Add to… window (v244): the film picker's cards, for the franchises a series can be in =====
-let spEl = null, spX = null;
-function openSPick(S) { if (spEl) spEl.remove(); spEl = document.createElement('div'); spEl.className = 'win sp on logwin lw'; spEl.style.zIndex = 40; document.body.appendChild(spEl); spX = { S, q: '' };
-    spEl.onclick = e => { const t = e.target, S = spX.S;
-        if (t.closest('[data-sx="back"]')) { spEl.remove(); spEl = null; return drawNextBox(false, true); }
-        const c = t.closest('[data-sg]'); if (c) { const G = DB.mgroups.find(g => g.id === c.dataset.sg); if (!G) return; G.shows = G.shows || []; const i = G.shows.indexOf(S.id); i >= 0 ? G.shows.splice(i, 1) : G.shows.push(S.id); save(); return spDraw(); }
-        if (t.closest('[data-sx="new"]')) { const name = spX.q.trim(); if (!name) return; DB.mgroups.push({ id: uid(), kind: 'fr', name, color: COLORS[DB.mgroups.length % COLORS.length], films: [], shows: [S.id] }); spX.q = ''; save(); return spDraw(); } };
-    spEl.addEventListener('input', e => { if (e.target.id !== 'sps') return; spX.q = e.target.value; const p = e.target.selectionStart; spDraw(); const i = spEl.querySelector('#sps'); if (i) { i.focus(); i.setSelectionRange(p, p); } });
-    spDraw(); }
-function spDraw() { const S = spX.S, qq = spX.q.trim().toLowerCase(), FR = DB.mgroups.filter(G => G.kind === 'fr' && (!qq || G.name.toLowerCase().includes(qq))).sort((a, b) => sortT(a.name).localeCompare(sortT(b.name))), inN = DB.mgroups.filter(G => (G.shows || []).includes(S.id)).length;
-    const row = G => { const on = (G.shows || []).includes(S.id), n = G.films.length + (G.shows || []).length; return `<div class="pkc${on ? ' in' : ''}" data-sg="${G.id}"><span class="pkl" style="background:var(--${G.color})">${n}</span><span class="lwb"><small class="${on ? 'yes' : ''}">Franchise · ${on ? 'Series is in it' : 'Not in it'}</small><b>${esc(G.name)}</b></span><span class="pkr"><span class="pkd"><svg class="pk-ck" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><svg class="pk-pl" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span></span></div>`; };
-    spEl.innerHTML = `<div class="sh-head"><div class="bk" data-sx="back">Back</div><h2>Add to…</h2></div><div class="body" style="padding:0 4px calc(30px + env(safe-area-inset-bottom))">
-        <div class="pkhd"><span class="pkp">${tvPoster(S)}</span><span class="lwb"><small>${inN ? 'In ' + inN + (inN === 1 ? ' franchise' : ' franchises') : 'In no franchises'}</small><b>${esc(S.name)}</b><small>${esc(yearsOf(S) || soYear(S) || '')}</small></span></div>
-        <input class="fld pkf" id="sps" placeholder="Find, or name a new franchise…" value="${esc(spX.q)}" autocomplete="off">
-        ${qq && !DB.mgroups.some(G => G.kind === 'fr' && G.name.toLowerCase() === qq) ? `<div class="pkseg"><button type="button" data-sx="new">New franchise “${esc(spX.q.trim())}”</button></div>` : ''}
-        <div class="pklist">${FR.map(row).join('') || '<div class="note">No franchises yet. Name one above to make it.</div>'}</div>
-        <div class="note">Tap a card to put the series in it or take it out. It saves at once. Series go in franchises; playlists hold films.</div></div>`; }
 // ===== a season grown out of its series =====
 // Tap a season on an open series: the series is swapped for the season, full size, in its place.
 // Its episodes don't tick when tapped; each one tap shows in the card below (watched, coming, or the slider to mark it).
@@ -2112,7 +2077,7 @@ function tvCastRow(S, top, fresh) { const el = $('tcast'); if (!el) return;
     if (!S) { el.className = ''; el.innerHTML = ''; el.dataset.id = ''; return; }
     el.style.top = top + 'px'; if (fresh) { el.classList.remove('on'); requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('on'))); } else el.classList.add('on');
     if (el.dataset.id === S.id) return; el.dataset.id = S.id;
-    const fill = l => { if (el.dataset.id !== S.id) return; el.innerHTML = `<div class="cdv">Cast &amp; crew</div><div class="crew">${l.length ? l.map(x => pcCard(x, x.j)).join('') : '<div class="note">No cast yet. Link Trakt or add a TMDB key in Settings.</div>'}</div>`; };
+    const fill = l => { if (el.dataset.id !== S.id) return; el.innerHTML = `<div class="cdv">Cast &amp; crew</div><div class="crew">${l.length ? l.map(x => pcCard(x, x.j)).join('') : '<div class="note">No cast saved yet: Fill in details in Data, or link Trakt.</div>'}</div>`; };
     const k = TVCAST.get(S.id); if (k) fill(k); else { el.innerHTML = '<div class="cdv">Cast &amp; crew</div><div class="crew"><div class="note">Getting the cast…</div></div>'; tvCast(S).then(fill); }
     el.onclick = ev => { const c = ev.target.closest('[data-pp]'); if (c) pvOpen(c, soArt(), 't'); }; }
 const soArt = () => { const s = $('sogrow'); if (s) return s.querySelector('.art-sec'); return $('tgrow'); };
@@ -2206,10 +2171,10 @@ function fillClusters() {
 }
 // the card's one line has room only for short names
 const SHORT = { all: 'All', watching: 'Watching', fresh: 'Unstarted', caught: 'Caught up', done: 'Complete',
-    clusters: 'Clusters', simple: 'Simple', manual: 'Manual', name: 'Title', owned: 'Owned', recent: 'Recent', added: 'Added', progress: 'Progress', left: 'Left', airs: 'Airing', year: 'Year' };
+    clusters: 'Clusters', simple: 'Simple', manual: 'Manual', name: 'Name', recent: 'Recent', added: 'Added', progress: 'Progress', left: 'Left', airs: 'Airing', year: 'Year' };
 function libList(every) {      // every: all series in the chosen sort, no filter or search
     const L = LIB(), f = every ? 'all' : L.filter, srt = SORTS.find(x => x[0] === L.sort) || SORTS[0], qq = every ? '' : q;
-    let list = DB.shows.filter(S => (!qq || S.name.toLowerCase().includes(qq.toLowerCase())) && (f === 'all' || (f === 'owned' ? tvOwned(S) : stateOf(S) === f)));
+    let list = DB.shows.filter(S => (!qq || S.name.toLowerCase().includes(qq.toLowerCase())) && (f === 'all' || stateOf(S) === f));
     if (srt[0] === 'manual') return list;
     if (srt[0] === 'airs' || srt[0] === 'year') {   // things with no value always go last, whichever way round
         const key = srt[0] === 'airs' ? S => { const t = nextAir(S); return t ? Date.parse(t) : null; } : S => S.year || null;
@@ -2272,8 +2237,8 @@ function renderMain() {
             : L.view === 'clusters' ? `<div class="fieldbox" id="fieldslot"></div>`
             : (() => { const k = L.view === 'simple' ? -1 : doneCut(list), parts = k > 0 ? [list.slice(0, k), list.slice(k)] : [list];      // recent: the finished ones under a Completed heading
                 const art = S => tvBack(S), w = S => total(S) && seen(S) === total(S) ? ' w' : '', ask = S => S.tp === undefined && TM.ok() ? ` data-ts="${S.id}"` : '';
-                const one = l => L.view === 'posters' ? `<div class="mpos tpos" style="--pc:${L.pcols || 3}">${l.map(S => `<div class="ps${w(S)}" data-open="${S.id}"${ask(S)}><span class="ph">${esc(S.name)}</span>${tvPoster(S)}${tvMarks(S)}</div>`).join('')}</div>`
-                    : L.view === 'banners' ? `<div class="mban tban" style="--bc:${L.bcols || 1}">${l.map(S => `<div class="bn${w(S)}" data-open="${S.id}"${ask(S)}>${art(S)}<span class="bt">${esc(S.name)}</span>${tvMarks(S)}</div>`).join('')}</div>`
+                const one = l => L.view === 'posters' ? `<div class="mpos tpos" style="--pc:${L.pcols || 3}">${l.map(S => `<div class="ps${w(S)}" data-open="${S.id}"${ask(S)}><span class="ph">${esc(S.name)}</span>${tvPoster(S)}</div>`).join('')}</div>`
+                    : L.view === 'banners' ? `<div class="mban tban" style="--bc:${L.bcols || 1}">${l.map(S => `<div class="bn${w(S)}" data-open="${S.id}"${ask(S)}>${art(S)}<span class="bt">${esc(S.name)}</span></div>`).join('')}</div>`
                     : L.view === 'simple' ? simpleCards(l) : L.view === 'rings' ? `<div class="ringgrid">${l.map(tile).join('')}</div>` : `<div class="${L.view === 'compact' ? 'compact' : ''}">${l.map(card).join('')}</div>`;
                 return parts.map((l, i) => (i ? '<div class="dv donedv">Completed</div>' : '') + one(l)).join(''); })();
     } else if (tab === 'soon') body = upcomingPage();
@@ -2431,11 +2396,11 @@ function simpleCards(list) {
             : `<span class="art-sec" data-art-for="${S.id}" data-sn="1" style="background:var(--${S.color})"><b>${S.seasons.length}</b>${poster(S, 1)}</span>`;
         if (nx) { const s = S.seasons[nx[0]], ep = s.eps[nx[1]], fresh = ep.a && Date.now() - Date.parse(ep.a) < 14 * 86400e3;   // aired in the last two weeks: a green check
             return `<div class="oc v5" data-open="${S.id}" data-tile="${S.id}" style="--cloth:var(--${S.color})">${art}
-                <div class="bd"><span class="k ell">${esc(S.name)}</span><span class="et ell">${esc(ep.t || 'Episode ' + (nx[1] + 1))}</span><span class="mt ell">S${pad(s.n || nx[0] + 1, 10)} · E${pad(nx[1] + 1, 10)}${ep.a && ep.a.slice(0, 4) !== '1970' ? ' · ' + airDay(ep.a) : ''} · ${w ? w + ' of ' + n : 'Not started · ' + n + (n === 1 ? ' episode' : ' episodes')}</span></div>
+                <div class="bd"><span class="k ell">${esc(S.name)}</span><span class="et ell">${esc(ep.t || 'Episode ' + (nx[1] + 1))}</span><span class="mt ell">S${pad(s.n || nx[0] + 1, 10)} · E${pad(nx[1] + 1, 10)}${ep.a && ep.a.slice(0, 4) !== '1970' ? ' · ' + airDay(ep.a) : ''} · ${w}/${n} (${left})</span></div>
                 <span class="cks" style="--f:${fillHeight(n ? w / n : 0).toFixed(4)}"><button type="button" class="rnd${w ? '' : ' nw'} ${fresh ? 'fresh' : ''}" data-a="sw" data-id="${S.id}" aria-label="Mark watched">${w ? CHK : CHK_NW}</button></span></div>`; }
         const done = n && w === n, say = done ? 'Completed' : 'Coming soon…';
         return `<div class="oc v5 cu" data-open="${S.id}" data-tile="${S.id}" style="--cloth:var(--${S.color})">${art}
-            <div class="bd"><span class="k ell">${esc(S.name)}</span><span class="et ell cu-say">${say}</span><span class="mt ell">${done ? 'Complete' : 'Caught up · next airs ' + airDay(nextAir(S))} · ${w} of ${n}${lw ? ' · ' + ago(lw) : ''}</span></div>
+            <div class="bd"><span class="k ell">${esc(S.name)}</span><span class="et ell cu-say">${say}</span><span class="mt ell">${done ? 'Complete' : 'Caught up · next airs ' + airDay(nextAir(S))} · ${w}/${n} (0)${lw ? ' · ' + ago(lw) : ''}</span></div>
             <span class="cks gold" aria-label="${done ? 'Every episode watched' : 'Caught up'}"><span class="rnd">${done ? CHK2 : CHK}</span></span></div>`; };
     const go = list.filter(S => nextEp(S)), rest = list.filter(S => !nextEp(S)), cu = rest.filter(S => !(total(S) && seen(S) === total(S))), fin = rest.filter(S => total(S) && seen(S) === total(S));
     return `<div class="simple z-${LIB().ssz || 'm'}">${go.map(card).join('')}${cu.length ? '<div class="list-divider"><span>Caught Up</span></div>' + cu.map(card).join('') : ''}${fin.length ? '<div class="list-divider"><span>Completed</span></div>' + fin.map(card).join('') : ''}</div>`;
@@ -2455,7 +2420,7 @@ function upcomingPage() {
         return n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: d.getFullYear() !== a.getFullYear() ? 'numeric' : undefined }); };
     const until = t => { const m = Math.round((t - now) / 60000), [n, u] = m < 60 ? [m, 'MIN'] : m < 1440 ? [Math.round(m / 60), 'HOUR'] : [Math.round((new Date(t).setHours(0, 0, 0, 0) - new Date(now).setHours(0, 0, 0, 0)) / 864e5), 'DAY'];
         return `<span class="un-n">${n}</span><span class="un-u">${u}${n === 1 || u === 'MIN' ? '' : 'S'}</span>`; };
-    const card = (x, when) => `<div class="oc v5 up" data-open="${x.S.id}" style="--cloth:var(--${x.S.color})"><span class="art-sec" data-art-for="${x.S.id}" data-sn="${x.s.n || x.q + 1}" style="background:#000"><b class="se">S${x.s.n || x.q + 1}<br>E${x.k + 1}</b>${poster(x.S, x.s.n || x.q + 1)}</span>
+    const card = (x, when) => `<div class="oc v5 up" data-open="${x.S.id}" style="--cloth:var(--${x.S.color})"><span class="art-sec" data-art-for="${x.S.id}" data-sn="${x.s.n || x.q + 1}" style="background:var(--${x.S.color})"><b class="se">S${x.s.n || x.q + 1}<br>E${x.k + 1}</b>${poster(x.S, x.s.n || x.q + 1)}</span>
         <div class="bd"><span class="k ell">${esc(x.S.name)}</span><span class="et ell">${esc(x.e.t || 'Episode ' + (x.k + 1))}</span><span class="mt ell">S${pad(x.s.n || x.q + 1, 10)} · E${pad(x.k + 1, 10)}${when ? ' · ' + when : ''}</span></div>
         <span class="cks un${x.t ? '' : ' tba'}">${x.t ? until(x.t) : 'TBA'}</span></div>`;
     let h = '', last = '';
@@ -2532,7 +2497,7 @@ const sortT = t => String(t || '').replace(/^[^\p{L}\p{N}]+/u, '').replace(/^(th
 const relKey = m => m.rel || (m.y ? m.y + '-12-31' : '9999');
 const grpFilms = G => { const f = G.films.map(MV).filter(Boolean); return G.kind === 'fr' ? f.sort((a, b) => relKey(a).localeCompare(relKey(b))) : f; };
 const inFranchise = () => new Set(DB.mgroups.filter(G => G.kind === 'fr').flatMap(G => G.films));
-const mDay = rel => dShort(rel);
+const mDay = rel => new Date(rel + 'T12:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 // a Trakt movie into the library (or the one already there, brought up to date)
 function mAdd(mv, w, wa) {
     let m = DB.movies.find(x => x.trakt === mv.ids.trakt);
@@ -2557,7 +2522,7 @@ function mWatch(m, w, unknown) { if (w && !mOut(m)) return toast('Not out yet');
 // ===== the watch log (v235): a small Simple card for each episode (or each play of a film), its right end saying how it
 // stands; tapping the card opens a dropdown under it (as Stack Tracker's: at once, one at a time, the rest dimmed) with
 // its own log of plays and the choices. A series also has a card for the whole series and for each season.
-const lwT = at => dShort(at), lwSE = (s, e) => 'S' + String(s).padStart(2, '0') + ' · E' + String(e).padStart(2, '0');
+const lwT = at => at ? new Date(at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '';
 const lwHM = at => new Date(at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 const lwOrd = n => n + (['th', 'st', 'nd', 'rd'][(n % 100 - 20) % 10] || ['th', 'st', 'nd', 'rd'][n % 100] || 'th');
 const lwByNew = (a, b) => (b.at ? Date.parse(b.at) : -1) - (a.at ? Date.parse(a.at) : -1);
@@ -2601,7 +2566,7 @@ function lwBack() { const x = lwX; logEl.remove(); logEl = null; lwX = null; if 
 function lwCard(key) { const p = key.split(':');
     if (p[0] === 'e') { const S = lwX.S, k = +p[1], ee = +p[2], e = S.seasons[k].eps[ee], out = aired(e), L = epLog(e), m = out ? lwMode(L) : 'soon', last = L.find(x => x.at);
         const line = !out ? 'Airs ' + airDay(e.a) : m === 'no' ? 'Not watched' : m === 'unk' ? 'Watched · date unknown' : 'Watched ' + lwT(last.at) + (L.length > 1 ? ' · ×' + L.length : '');
-        return `<span class="lwl">E${e.n || ee + 1}</span><span class="lwb"><small>${lwSE(S.seasons[k].n || k + 1, e.n || ee + 1)}</small><b>${esc(e.t || 'Episode ' + (e.n || ee + 1))}</b><small class="${m}">${line}${e.o ? ' · Owned' : ''}</small></span><span class="lwr" style="background:${LW_BG[m]}">${lwRounds(m === 'soon' ? 'no' : m, L.length)}</span>`; }
+        return `<span class="lwl">E${e.n || ee + 1}</span><span class="lwb"><small>S${S.seasons[k].n || k + 1} · E${e.n || ee + 1}</small><b>${esc(e.t || 'Episode ' + (e.n || ee + 1))}</b><small class="${m}">${line}${e.o ? ' · Owned' : ''}</small></span><span class="lwr" style="background:${LW_BG[m]}">${lwRounds(m === 'soon' ? 'no' : m, L.length)}</span>`; }
     if (p[0] === 'g') { const eps = lwGrp(p[1]), out = eps.filter(aired), w = out.filter(e => e.w).length, o = out.filter(e => e.o).length, m = !out.length ? 'no' : w === out.length ? 'yes' : w ? 'part' : 'no';
         const wl = p[1] === 'a' ? lwX.S.wl : lwX.S.wl || lwX.S.seasons[+p[1]].wl;
         return `<span class="lwl g">${p[1] === 'a' ? 'ALL' : 'S' + (lwX.S.seasons[+p[1]].n || +p[1] + 1)}</span><span class="lwb"><small>${p[1] === 'a' ? 'Whole series' : 'Season ' + (lwX.S.seasons[+p[1]].n || +p[1] + 1)}${wl ? ' · Watchlist' : ''}</small><b>${w} of ${eps.length} watched</b><small class="${o && o === out.length ? 'yes' : 'no'}">${!out.length ? 'Not out yet' : o === out.length ? 'All owned' : o ? o + ' of ' + out.length + ' owned' : 'None owned'}</small></span><span class="lwr" style="background:${m === 'part' ? '#cfe9d9' : LW_BG[m]}">${lwRounds(m, 1, out.length ? Math.round(w / out.length * 100) : 0)}</span>`; }
@@ -2616,14 +2581,14 @@ const lwDate = `<div class="lwdate" hidden><input type="date" max="${new Date().
 const lwOwnT = (st, txt, off) => `<div class="lwacts"><button type="button" data-w="own" class="ownt ${st}"${off ? ' disabled' : ''}><span class="oi"></span>${txt}</button></div>`;
 function lwDD(key) { const p = key.split(':');
     if (p[0] === 'e') { const S = lwX.S, e = S.seasons[+p[1]].eps[+p[2]], out = aired(e), L = epLog(e), n = L.length;
-        return `<div class="lwin"><div class="lwnow">${lwSE(S.seasons[+p[1]].n || +p[1] + 1, e.n || +p[2] + 1)} · ${!out ? 'airs ' + airDay(e.a) : !n ? 'Not watched' : n === 1 ? 'Watched once' : 'Watched ' + n + ' times'}</div>
+        return `<div class="lwin"><div class="lwnow">S${S.seasons[+p[1]].n || +p[1] + 1} E${e.n || +p[2] + 1} · ${!out ? 'airs ' + airDay(e.a) : !n ? 'Not watched' : n === 1 ? 'Watched once' : 'Watched ' + n + ' times'}</div>
             ${n ? `<div class="lwlog">${L.map((x, i) => `<div><span class="lgn">${n - i}</span><span class="lgd">${x.at ? lwT(x.at) + '<small> · ' + lwHM(x.at) + '</small>' : 'Date unknown'}</span><button type="button" class="lgx" data-w="rm:${i}" aria-label="Take this play off">✕</button></div>`).join('')}</div>` : ''}
             <div class="lwacts"><button type="button" data-w="none" class="${!n ? 'on' : ''}"${out ? '' : ' disabled'}>Unwatched</button><button type="button" data-w="unk"${out ? '' : ' disabled'}>${n ? '+ ' : ''}Date unknown</button></div>
             <div class="lwacts"><button type="button" data-w="now"${out ? '' : ' disabled'}>${n ? '+ ' : ''}Today</button><button type="button" data-w="pick"${out ? '' : ' disabled'}>${n ? '+ ' : ''}On a day…</button></div>${lwDate}
             ${lwOwnT(e.o ? 'yes' : '', e.o ? 'Owned · tap for not owned' : 'Not owned · tap to own it', !out)}</div>`; }
     if (p[0] === 'g') { const eps = lwGrp(p[1]), out = eps.filter(aired), w = out.filter(e => e.w).length, o = out.filter(e => e.o).length, left = out.length - w, nm = p[1] === 'a' ? 'Whole series' : 'Season ' + (lwX.S.seasons[+p[1]].n || +p[1] + 1);
         const wl = p[1] === 'a' ? lwX.S.wl : lwX.S.wl || lwX.S.seasons[+p[1]].wl;
-        return `<div class="lwin"><div class="lwnow">${nm} · ${w} of ${out.length} watched · ${o} of ${out.length} owned</div>
+        return `<div class="lwin"><div class="lwnow">${nm} · ${w}/${out.length} watched · ${o}/${out.length} owned</div>
             <div class="lwacts"><button type="button" data-w="none" class="${!w ? 'on' : ''}">All unwatched</button><button type="button" data-w="unk"${left ? '' : ' disabled'}>Rest · date unknown</button></div>
             <div class="lwacts"><button type="button" data-w="now"${left ? '' : ' disabled'}>Rest · today</button><button type="button" data-w="pick"${left ? '' : ' disabled'}>Rest · on a day…</button></div>${lwDate}
             ${lwOwnT(o && o === out.length ? 'yes' : o ? 'part' : '', o && o === out.length ? 'All owned · tap for none' : o ? o + ' of ' + out.length + ' owned · tap to own all' : 'None owned · tap to own all', !out.length)}
@@ -2763,40 +2728,6 @@ async function kwFill() { if (kwBusy || !TM.ok()) return; kwBusy = 1; let n = 0;
             if (++n % 25 === 0) { save(); MPAGE.clear(); } } }
     finally { kwBusy = 0; if (n) { save(); MPAGE.clear(); if (screen.name === 'main' && screen.tab === 'list' && !win.classList.contains('on')) render(); } } }
 setTimeout(kwFill, 15000);
-// franchises found by themselves, as Showly does: a film's official Trakt list (Trakt's franchise lists), or else its TMDB
-// collection. That franchise is made (once two of your films are in it) or joined, with every film of yours in it, in release
-// order as franchises are. A film you take out of a franchise stays out (G.out). Each film is looked up once (m.frChk).
-const frKey = s => (s || '').toLowerCase().replace(/\b(the|collection|franchise|saga|series|films?|movies?)\b/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
-function frJoin(name, src, tmIds, tkIds) { if (!name) return 0;
-    const mine = DB.movies.filter(m => (m.tmdb && tmIds.includes(+m.tmdb)) || (m.trakt && tkIds.includes(+m.trakt))); if (!mine.length) return 0;
-    let G = DB.mgroups.find(g => g.kind === 'fr' && g.src === src) || DB.mgroups.find(g => g.kind === 'fr' && frKey(g.name) && frKey(g.name) === frKey(name));
-    if (!G) { if (mine.length < 2) return 0; G = { id: uid(), kind: 'fr', name: name.replace(/\s+collection$/i, ''), color: COLORS[DB.mgroups.length % COLORS.length], films: [], src }; DB.mgroups.push(G); }
-    if (!G.src) G.src = src; let n = 0;
-    mine.forEach(m => { m.frChk = 1; if (!G.films.includes(m.id) && !(G.out || []).includes(m.id)) { G.films.push(m.id); n++; } }); return n; }
-async function frFind(m) {
-    if (T.ok() && m.trakt) { const L = await T.req('/movies/' + m.trakt + '/lists/official/popular').catch(() => null), l = Array.isArray(L) && L.find(x => x && x.ids);
-        if (l) { const it = await T.req('/lists/' + l.ids.trakt + '/items/movie').catch(() => null), mv = (Array.isArray(it) ? it : []).map(x => x.movie).filter(x => x && x.ids);
-            if (mv.length) return frJoin(l.name, 'tk:' + l.ids.trakt, mv.map(x => +x.ids.tmdb).filter(Boolean), mv.map(x => +x.ids.trakt).filter(Boolean)); } }
-    if (TM.ok() && m.coll) { const c = await TM.get('/collection/' + m.coll).catch(() => null); if (c) return frJoin(c.name, 'tm:' + m.coll, (c.parts || []).map(p => +p.id), []); }
-    return 0; }
-// v247: it goes slowly and stays out of the way, a film every few seconds, only while the app is open, and it stops for a
-// while once Trakt has had 150 calls in 5 minutes, so it never uses up Trakt's limit (500) and holds up what you tap
-let frBusy = 0, frT = 0, frTouch = 0;
-addEventListener('pointerdown', () => { frTouch = Date.now(); }, { capture: true, passive: true });
-const frWait = ms => new Promise(r => setTimeout(r, ms));
-const frBusyTrakt = () => { T.load(); const now = Date.now(); return Object.values(T.calls || {}).reduce((a, l) => a + (Array.isArray(l) ? l.filter(t => now - t < 3e5).length : 0), 0) > 150; };
-async function frFill(first) { if (!frOn || frBusy || !(T.ok() || TM.ok())) return; frBusy = 1; clearTimeout(frT); let n = 0, seen = 0, more = false;
-    try { const todo = DB.movies.filter(m => !m.frChk && (m.trakt || m.coll)); if (first && todo.includes(first)) todo.unshift(todo.splice(todo.indexOf(first), 1)[0]);
-        for (const m of todo) { if (m.frChk) continue;
-            while (document.hidden || Date.now() - frTouch < 4000) await frWait(1500);      // never while you're tapping or scrolling
-            if (frBusyTrakt()) { more = true; break; }
-            n += await frFind(m); m.frChk = 1; ++seen; if (seen % 25 === 0) save();
-            if (seen >= 40) { more = true; break; }      // 40 at a time, then a rest
-            await frWait(first === m ? 0 : 2500); } }
-    finally { frBusy = 0; if (seen) save();
-        if (n) { MPAGE.clear(); toast(n === 1 ? 'A film joined its franchise' : n + ' films joined their franchises'); if (screen.name === 'main' && screen.tab === 'list' && !win.classList.contains('on') && DB.settings.kind === 'movies') render(); }
-        if (more && frOn) frT = setTimeout(frFill, 5 * 60e3); } }
-let frOn = false;      // v249: off unless asked for (it's started from Data), while the lock-up after a tab switch is traced
 function autoWL() { if (!DB.movies || !DB.mgroups) return; mUnplayFuture();
     let G = DB.mgroups.find(g => g.auto === 'unplayed') || DB.mgroups.find(g => g.tl === 'watchlist') || DB.mgroups.find(g => g.kind === 'list' && /^watch ?list$/i.test(g.name.trim()));
     if (!G) { G = { id: uid(), kind: 'list', name: 'Watchlist', color: COLORS[DB.mgroups.length % COLORS.length], films: [], tl: 'watchlist' }; DB.mgroups.push(G); }
@@ -2835,7 +2766,7 @@ function mWatchlist(m) {
 function askPlayed(m, done, again) {
     const el = document.createElement('div'); el.className = 'ask';
     el.innerHTML = `<div class="ask-box"><div class="ask-t">${esc(m.t)}</div><div class="ask-q">${again ? 'When did you watch it again?' : 'When did you watch it?'}</div>
-        <div class="btn" data-k="now">${again ? 'Rewatched today' : 'Watched today'}</div><div class="btn" data-k="unknown">${again ? 'Rewatched' : 'Watched'} · date unknown</div><div class="btn red" data-k="no">Cancel</div></div>`;
+        <div class="btn" data-k="now">${again ? 'Rewatched today' : 'Played today'}</div><div class="btn" data-k="unknown">${again ? 'Rewatched' : 'Played'} · unknown date</div><div class="btn red" data-k="no">Cancel</div></div>`;
     el.onclick = ev => { ev.stopPropagation(); const b = ev.target.closest('[data-k]'); if (!b && ev.target !== el) return; el.remove(); const k = b ? b.dataset.k : 'no';
         if (k === 'no') return; mPlay(m, k === 'unknown'); done && done(); };
     document.body.appendChild(el);
@@ -3159,8 +3090,7 @@ function drawStory(G, W) {
     // honeycomb, not columns, and the rows can sit closer, which leaves room for bigger stops
     const H = Math.max(300, (window.innerHeight || 800) - 56), pad = 4;      // 4px from the stops to the edges
     const plan = r => { const sp = 2 * r * 1.06, dy = Math.sqrt(Math.max(0, (2 * r * 1.05) ** 2 - (sp / 2) ** 2)) + r * .04, out = r * 1.25;
-        const room = W - 2 * pad - 2 * r, m = Math.floor(room / sp) + 1;      // the loops bulge out less than a stop's radius, so they stay inside
-        if (m < 2) return { h: 1e9 };
+        const room = W - 2 * pad - 2 * r, m = Math.floor(room / sp) + 1;      // the loops bulge out less than a stop's radius, so they stay inside if (m < 2) return { h: 1e9 };
         let C = 0, left = n; while (left > 0) { left -= C % 2 ? m - 1 : m; C++; }
         return { r, sp, dy, out, m, C, h: (C - 1) * dy + 2 * r + 2 * pad }; };
     let lo = 6, hi = Math.min(W / 3.2, H / 2.2); for (let k = 0; k < 40; k++) { const mid = (lo + hi) / 2; if (plan(mid).h <= H) lo = mid; else hi = mid; }
@@ -3305,25 +3235,19 @@ const mPoster = m => m.pp ? `<img src="https://image.tmdb.org/t/p/w342${m.pp}" a
 const mNeedsArt = m => m.tmdb && TM.ok() && (m.pp === undefined || m.bd === undefined);      // its TMDB poster and backdrop not asked for yet
 // a film's banner: its TMDB backdrop (found once and kept with the film), else Trakt's fanart
 const mBanSrc = m => m.bd ? 'https://image.tmdb.org/t/p/w780' + m.bd : m.bd === '' || !m.tmdb || !TM.ok() ? (m.trakt ? `https://media.trakt.tv/movies/${m.trakt}/thumb/fanart.webp` : '') : null;
-// a poster's or banner's marks (v244): the same round as the Simple card's right end (top right), the owned dot (top left)
-// and, for a series under way, a progress bar along the bottom, 4px in from the edges, with round ends
-const tileMarks = (st, f, own) => `<span class="tmk"><span class="tmr tm-${st}">${st === 'nw' ? CHK_NW : st === 'dn' ? CHK : CHK}</span></span>${own ? `<span class="tod${own === 'p' ? ' p' : ''}"></span>` : ''}${f !== null && f > 0 && f < 1 ? `<span class="tbar"><i style="width:${(f * 100).toFixed(1)}%"></i></span>` : ''}`;
-const tvMarks = S => { const n = total(S), w = seen(S), st = stateOf(S), ae = S.seasons.flatMap(s => s.eps).filter(e => aired(e)), o = ae.filter(e => e.o).length;
-    return tileMarks(st === 'fresh' ? 'nw' : st === 'done' ? 'dn' : st === 'caught' ? 'cu' : 'pr', n ? w / n : 0, ae.length && o === ae.length ? 1 : o ? 'p' : 0); };
-const mvMarks = m => tileMarks(m.w ? 'dn' : 'nw', null, mOwn(m) ? 1 : 0);
 const mTag = m => (m.w ? ' w' : '') + (mOwn(m) ? ' o' : '') + (mOut(m) ? '' : ' u');
 function mViewHTML(films, v) {
     if (v === 'banners') return `<div class="mban" style="--bc:${MLIB().bcols || 1}">${films.map(m => { const src = mBanSrc(m);
-        return `<div class="bn${mTag(m)}" data-mo="s:${m.id}" ${src === null || mNeedsArt(m) ? `data-bd="${m.id}"` : ''}>${src ? `<img src="${src}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}<span class="bt">${esc(m.t)}</span>${mvMarks(m)}</div>`; }).join('')}</div>`;
-    if (v === 'posters') return `<div class="mpos" style="--pc:${MLIB().pcols || 3}">${films.map(m => `<div class="ps${mTag(m)}" data-mo="s:${m.id}" ${mNeedsArt(m) ? `data-bd="${m.id}"` : ''}><span class="ph">${esc(m.t)}</span>${mPoster(m)}${mvMarks(m)}</div>`).join('')}</div>`;
+        return `<div class="bn${mTag(m)}" data-mo="s:${m.id}" ${src === null || mNeedsArt(m) ? `data-bd="${m.id}"` : ''}>${src ? `<img src="${src}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}<span class="bt">${esc(m.t)}</span></div>`; }).join('')}</div>`;
+    if (v === 'posters') return `<div class="mpos" style="--pc:${MLIB().pcols || 3}">${films.map(m => `<div class="ps${mTag(m)}" data-mo="s:${m.id}" ${mNeedsArt(m) ? `data-bd="${m.id}"` : ''}><span class="ph">${esc(m.t)}</span>${mPoster(m)}</div>`).join('')}</div>`;
     if (v === 'decades') { const by = new Map(); films.forEach(m => { const k = m.y ? Math.floor(m.y / 10) * 10 + 's' : 'No year'; (by.get(k) || by.set(k, []).get(k)).push(m); });
         const keys = [...by.keys()].sort((a, b) => a === 'No year' ? 1 : b === 'No year' ? -1 : MLIB().sort === 'year' && MLIB().desc ? b.localeCompare(a) : a.localeCompare(b));
         return `<div class="mdec">${keys.map(k => `<div class="dv">${k} · ${by.get(k).length}</div><div class="shelf">${by.get(k).map(m => `<div class="ps${mTag(m)}" data-mo="s:${m.id}" ${mNeedsArt(m) ? `data-bd="${m.id}"` : ''}><span class="ph">${esc(m.t)}</span>${mPoster(m)}</div>`).join('')}</div>`).join('')}</div>`; }
     // simple: as Television's simple cards
     return `<div class="simple mcards z-${MLIB().ssz || 'm'}">${films.map(m => { const G = DB.mgroups.find(g => g.films.includes(m.id) && g.kind === 'fr') || DB.mgroups.find(g => g.films.includes(m.id)), col = G ? G.color : 'color-5';
-        const n = mLog(m).length, when = m.w ? (m.wa ? 'Watched ' + airDay(m.wa) : 'Watched · date unknown') + (n > 1 ? ' ×' + n : '') : mOut(m) ? 'Not watched' : m.rel ? 'Out ' + airDay(m.rel) : 'Release date TBA';
+        const when = m.w ? (m.wa ? 'Last played ' + airDay(m.wa) : 'Played · date unknown') : mOut(m) ? 'Not played yet' : m.rel ? 'Out ' + airDay(m.rel) : 'Release date TBA';
         return `<div class="oc v5${m.w ? ' mw' : ''}" data-mo="s:${m.id}" style="--cloth:var(--${col})"><span class="art-sec" style="background:var(--${col})"><b class="se">${m.y || 'TBA'}</b>${mPoster(m)}</span>
-            <div class="bd"><span class="k ell">${['Film', m.rt ? m.rt + ' min' : '', m.cert].filter(Boolean).join(' · ')}</span><span class="et ell">${esc(m.t)}</span><span class="mt ell">${mOwn(m) ? '<i class="odot"></i>Owned · ' : ''}${when}</span></div>
+            <div class="bd"><span class="k ell">${esc(m.t)}</span><span class="et ell">${[m.y, m.rt ? m.rt + ' min' : '', m.cert].filter(Boolean).join(' · ') || '—'}</span><span class="mt ell">${when}${mOwn(m) ? ' · Owned' : ''}</span></div>
             <span class="cks" data-a="mplay" data-id="${m.id}" role="button" aria-label="Mark played">${m.w ? `<span class="rnd on">${CHK}</span>` : `<span class="rnd nw">${CHK_NW}</span>`}</span></div>`; }).join('')}</div>`;
 }
 // banners still to find: the TMDB backdrop of each one coming into sight, a few at a time, kept with the film
@@ -3368,8 +3292,8 @@ function moviesSoon() {      // like Television's Upcoming: poster, title, relea
         return n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: d.getFullYear() !== a.getFullYear() ? 'numeric' : undefined }); };
     const until = t => { const n = Math.max(0, Math.round((new Date(t).setHours(0, 0, 0, 0) - new Date(now).setHours(0, 0, 0, 0)) / 864e5)); return `<span class="un-n">${n}</span><span class="un-u">DAY${n === 1 ? '' : 'S'}</span>`; };
     const card = m => { const G = DB.mgroups.find(g => g.films.includes(m.id) && g.kind === 'fr') || DB.mgroups.find(g => g.films.includes(m.id)), col = G ? G.color : 'color-5';
-        return `<div class="oc v5 up" data-mo="s:${m.id}" style="--cloth:var(--${col})"><span class="art-sec" style="background:#000"><b class="se">${m.y || 'TBA'}</b>${m.trakt ? `<img src="https://media.trakt.tv/movies/${m.trakt}/thumb/poster.webp" alt="" referrerpolicy="no-referrer" loading="lazy" onerror="this.remove()">` : ''}</span>
-        <div class="bd"><span class="k ell">${['Film', m.rt ? m.rt + ' min' : '', G ? esc(G.name) : ''].filter(Boolean).join(' · ')}</span><span class="et ell">${esc(m.t)}</span><span class="mt ell">${m.rel ? 'Out ' + esc(mDay(m.rel)) : 'Date to be announced'}</span></div>
+        return `<div class="oc v5 up" data-mo="s:${m.id}" style="--cloth:var(--${col})"><span class="art-sec" style="background:var(--${col})"><b class="se">${m.y || 'TBA'}</b>${m.trakt ? `<img src="https://media.trakt.tv/movies/${m.trakt}/thumb/poster.webp" alt="" referrerpolicy="no-referrer" loading="lazy" onerror="this.remove()">` : ''}</span>
+        <div class="bd"><span class="k ell">${esc(m.t)}</span><span class="et ell">${G ? esc(G.name) : 'Film'}</span><span class="mt ell">${m.rel ? esc(mDay(m.rel)) : 'Date to be announced'}${m.rt ? ' · ' + m.rt + ' min' : ''}</span></div>
         <span class="cks un${m.rel ? '' : ' tba'}">${m.rel ? until(at(m)) : 'TBA'}</span></div>`; };
     let h = '', last = '';
     items.forEach(m => { const d = day(at(m)); if (d !== last) { h += `<div class="sdiv"><span>${d}</span></div>`; last = d; } h += card(m); });
@@ -3522,7 +3446,7 @@ function openMo(key) { mo = { key, edit: false, term: '', found: [], msg: '' }; 
 // played / played with no date, always the same width), owned, Trakt's summary (shrinking to fit), and the slider:
 // slide to mark it watched today, or, once watched, rewatched. Not out yet: how long to go.
 // a plain short date: 7/3/85 (a date alone is that day where you are, not a day off)
-const sDate = dShort;
+const sDate = d => { const p = /^(\d{4})-(\d\d)-(\d\d)$/.exec(String(d)), x = p ? new Date(+p[1], p[2] - 1, +p[3]) : new Date(d); return isNaN(x) ? '' : (x.getMonth() + 1) + '/' + x.getDate() + '/' + String(x.getFullYear()).slice(2); };
 // the film card's first line always on one line: it shrinks a little rather than cut anything off
 function fitFk(fc) { const el = fc && fc.querySelector('.fk'); if (!el) return; let f = 12; el.style.fontSize = ''; el.style.letterSpacing = '';
     while (el.scrollWidth > el.clientWidth + .5 && f > 7) { f -= .5; el.style.fontSize = f + 'px'; el.style.letterSpacing = (f / 15).toFixed(2) + 'px'; } }
@@ -3531,8 +3455,8 @@ function filmCard(m) {
     const rel = `<em class="tg rl">${m.rel ? (out ? 'Released ' : 'Releases ') + sDate(m.rel) : out ? 'Released' : 'Release TBA'}</em>`, wt = m.w ? `<em class="tg wt">Watched${m.wa ? ' ' + sDate(m.wa) : ''}</em>` : '';
     const days = !out && m.rel ? Math.max(0, Math.ceil((Date.parse(m.rel) - Date.now()) / 86400e3)) : null;
     if (m.d === undefined) filmSummary(m); else dtCheckFilm(m);
-    return `<div class="fcard ${m.w ? 'gold' : ''}" data-fc="${m.id}"><div class="fk"><span>${[m.rt ? m.rt + ' min' : '', esc(m.cert || 'Not rated')].filter(Boolean).join(' · ')}</span>${rel}${wt}</div><div class="ft">${esc(m.t)}</div>
-        <div class="nb-d"><span>${esc(m.d || (m.d === undefined && TM.ok() ? '' : 'No description yet.'))}</span></div>
+    return `<div class="fcard ${m.w ? 'gold' : ''}" data-fc="${m.id}"><div class="fk"><span>${[m.rt ? m.rt + ' min' : '', esc(m.cert || 'Unrated')].filter(Boolean).join(' · ')}</span>${rel}${wt}</div><div class="ft">${esc(m.t)}</div>
+        <div class="nb-d"><span>${esc(m.d || '')}</span></div>
         ${out ? `<div class="nb-tr ${m.w ? 'rew' : ''}"><div class="nb-fill"></div><div class="nb-lab">${m.w ? 'Slide to mark as rewatched' : 'Slide to mark as watched'}</div><div class="nb-knob">${NB_CK}<div class="nb-ring"></div></div></div>`
             : `<div class="nb-wait">${days === null ? 'Release date <b>TBA</b>' : days <= 1 ? 'Out <b>' + (days ? 'tomorrow' : 'today') + '</b>' : 'Out in <b>' + days + '</b> days'}</div>`}</div>`;
 }
@@ -3556,7 +3480,7 @@ async function personKept(pid) { const all = await DRAWDB.all('dt'), out = [];
         if (r.c.some(x => x[0] === pid) || j.length) out.push({ id: mm.tmdb || null, mid: mm.id, t: mm.t, y: mm.y, c: [...c, ...j].join(', '), p: null, job: r.c.some(x => x[0] === pid) ? 0 : 1 }); });
     PKEPT.set(pid, { at: Date.now(), v: out }); return out; }
 async function castLoad(m) { const kept = async e => { if (await castKept(m)) return CASTK.get(m.id).v; throw e; };
-    if (!TM.ok()) return kept(new Error('No cast yet. Link Trakt or add a TMDB key in Settings.'));
+    if (!TM.ok()) return kept(new Error('Add a TMDB key in Settings to see the cast'));
     const id = await mTmdb(m).catch(() => null); if (!id) return kept(new Error('TMDB doesn\'t know this film'));
     return tkGet('cc:' + id, 30, async () => { const r = await TM.get('/movie/' + id + '/credits');
         phAdd((r.cast || []).concat(r.crew || []).map(x => ({ id: x.id, p: x.profile_path || '' })));
@@ -3703,7 +3627,7 @@ const PV_KIND = { f: '<svg viewBox="3.6 4.6 41.6 41.6"><circle fill="#fff" cx="1
 const pvRow = (k, poster, dim, title, part, quote, line, tags, st, data, kind, own) => `<div class="oc2" ${data}><span class="op${dim ? ' dim' : ''}">${poster}<span class="kd ${kind}">${PV_KIND[kind]}</span>${own ? `<span class="ko">${PV_OWN[own]}</span>` : ''}</span><div class="ob"><b>${esc(title)}</b><i>${part ? (quote ? '“' + esc(part) + '”' : esc(part)) : ''}</i><span class="ol"><span>${line}</span>${tags}</span></div><span class="or ${st}" data-or="${k}" role="button">${OR_ICO[st]}</span></div>`;
 function pvDraw(P) { if (!P.all) return; const box = P.sh.querySelector('.olist'), rows = [], had = new Set();
     P.all.forEach(x => { const m = pvMine(x);
-        if (m) { if (had.has(m.id)) return; had.add(m.id); rows.push({ d: m.rel || (m.y ? m.y + '-07-01' : '0'), html: pvRow('m:' + m.id, `${castPoster(m.t, m.y)}${mPoster(m)}`, 0, m.t, x.c, !x.job, [m.rt ? m.rt + ' min' : '', esc(m.cert || 'Not rated')].filter(Boolean).join(' · '),
+        if (m) { if (had.has(m.id)) return; had.add(m.id); rows.push({ d: m.rel || (m.y ? m.y + '-07-01' : '0'), html: pvRow('m:' + m.id, `${castPoster(m.t, m.y)}${mPoster(m)}`, 0, m.t, x.c, !x.job, [m.rt ? m.rt + ' min' : '', esc(m.cert || 'Unrated')].filter(Boolean).join(' · '),
             (m.rel ? `<em class="tg rl">${mOut(m) ? 'Released' : 'Releases'} ${sDate(m.rel)}</em>` : '') + (m.w ? `<em class="tg wt">Watched${m.wa ? ' ' + sDate(m.wa) : ''}</em>` : ''), m.w ? 'w' : 'wl', `data-pvm="${m.id}"`, 'f', mOwn(m) ? 'all' : '') }); }
         else if (x.tv) { const S = pvShow(x); if (S) { if (!P.ser.some(q => q.S === S)) P.ser.push({ S, c: x.c }); } else if (x.r) rows.push({ d: x.r, pop: x.pop || 0, out: 1, html: pvRow('y:' + x.id, `${castPoster(x.t, +x.r.slice(0, 4))}${TMI(x.p, 'w154')}`, 0, x.t, x.c, !x.job, (x.r || '').slice(0, 4) + (x.n ? ' · ' + x.n + ' episode' + (x.n === 1 ? '' : 's') : ''), '', 'pl', '', 't') }); }
         else if (x.r && x.id) rows.push({ d: x.r, pop: x.pop || 0, out: 1, html: pvRow('x:' + x.id, `${castPoster(x.t, +x.r.slice(0, 4))}${TMI(x.p, 'w154')}`, 0, x.t, x.c, !x.job, '', `<em class="tg rl">${Date.parse(x.r) > Date.now() ? 'Releases' : 'Released'} ${sDate(x.r)}</em>`, 'pl', '', 'f') }); });
@@ -3851,7 +3775,6 @@ function soFlyHome(fl, el, done) { const r = el.getBoundingClientRect(), as = fl
     setTimeout(() => { fl.remove(); el.style.visibility = ''; done && done(); }, 840); }
 // a long title shrinks (down to 12px) until it and every tag fit
 function soFit(bd) { const t = bd.querySelector('.so-t'), g = bd.querySelector('.so-g'); if (!t || !g) return; const kids = [...g.children];
-    kids.forEach(k => { k.style.fontSize = ''; let fs = parseFloat(getComputedStyle(k).fontSize); while (k.scrollWidth > k.clientWidth + 1 && fs > 6) { fs -= .5; k.style.fontSize = fs + 'px'; } });      // a long tag gets smaller to fit whole, not cut off
     const need = kids.reduce((a, k) => a + k.offsetHeight, 0) + 3 * Math.max(0, kids.length - 1) + 8, room = bd.clientHeight - 20;
     for (let fs = 22; fs >= 12; fs--) { t.style.fontSize = fs + 'px'; if (t.offsetHeight + need <= room) break; } }
 const soTag = (c, t, id) => `<em class="tg ${c}"${id ? ` id="${id}"` : ''}>${esc(t)}</em>`;
@@ -3865,7 +3788,7 @@ async function soInfoT(S) { if (!TM.ok()) return null; const t = await tvTmdb(S)
     const r = await tkGet('tr:' + id, 30, async () => { const j = await TM.get('/tv/' + id + '?append_to_response=content_ratings'), cr = ((j.content_ratings || {}).results || []), us = cr.find(x => x.iso_3166_1 === 'US') || cr[0];
         return { r: j.vote_average || 0, c: (us && us.rating) || '', g: (j.genres || []).map(x => x.name) }; }).catch(() => null); return r ? (r.v || r) : null; }
 function soTagsM(m) { const out = mOut(m), n = mLog(m).length, rate = mrRate.get(m.id);
-    return [m.y ? soTag('yr', m.y) : '', m.rt ? soTag('ln', m.rt + ' min') : '', soTag('ln', [m.cert || 'Not rated', soScore(rate)].filter(Boolean).join(' · '), 'so-rate'),
+    return [m.y ? soTag('yr', m.y) : '', m.rt ? soTag('ln', m.rt + ' min') : '', soTag('ln', [m.cert || 'Unrated', soScore(rate)].filter(Boolean).join(' · '), 'so-rate'),
         ...(m.g || []).slice(0, 3).map(g => soTag('gn', g)),
         soTag('rl', m.rel ? (out ? 'Released ' : 'Releases ') + sDate(m.rel) : out ? 'Released' : 'Release TBA'),
         m.w ? soTag('wt', (m.wa ? 'Watched ' + sDate(m.wa) : 'Watched') + xN(n)) : soTag('no', out ? 'Not watched' : 'Not out yet'),
@@ -3876,8 +3799,8 @@ function soTagsT(S, X) { const n = total(S), w = seen(S), lw = lastWatched(S), e
     return [soTag('yr', yearsOf(S) || soYear(S) || '—'), soTag('ln', [X && X.c, X && soScore(X.r)].filter(Boolean).join(' · ') || 'Not rated', 'so-rate'), ...gs.map(g => soTag('gn', g)),
         soTag('rl', first ? 'Premiered ' + sDate(first) : 'Premiere TBA'),
         n && w === n ? soTag('wt', 'Finished' + (lastDay ? ' ' + sDate(lastDay) : '')) : w ? soTag('wt', 'Last watched ' + (!lw ? 'a while ago' : days <= 0 ? 'today' : days === 1 ? 'yesterday' : days + ' days ago')) : soTag('no', 'Not started'),
-        soTag('pg', S.seasons.length + (S.seasons.length === 1 ? ' season' : ' seasons') + ' · ' + w + ' of ' + n + ' episodes'),
-        all ? soTag('ow', 'Owned') : oe ? soTag('op', 'Owned ' + oe + ' of ' + n) : soTag('no', 'Not owned')].join(''); }
+        soTag('pg', S.seasons.length + (S.seasons.length === 1 ? ' season' : ' seasons') + ' · ' + w + '/' + n + ' episodes'),
+        all ? soTag('ow', 'Owned') : oe ? soTag('op', 'Partially owned ' + oe + '/' + n) : soTag('no', 'Not owned')].join(''); }
 const soBody = (t, tags) => `<span class="so-t">${esc(t)}</span><div class="so-g">${tags}</div>`;
 
 // --- a film: its window drawn (out of sight) first, so the card knows where it lands ---
@@ -3889,7 +3812,7 @@ function mSoGrow(el, key) {
     const fl = soFly(el, { left: T.left, top: T.top, width: T.width, height: T.height }, G.PW, mPoster(m));
     soG = { kind: 'm', key, el, fl }; mGrown = { key, el, simple: 1, moved: [] };
     setTimeout(() => { if (!soG || soG.fl !== fl) return; win.style.visibility = ''; win.classList.add('grew', 'sgrew'); fl.remove(); setTimeout(() => win.classList.remove('grew', 'sgrew'), 700); }, 770);
-    if (mrRate.get(m.id) === undefined) soRateM(m).then(v => { const t = win.querySelector('#so-rate'); if (v && t && mo && mo.key === key) t.textContent = [m.cert || 'Not rated', soScore(v)].join(' · '); });
+    if (mrRate.get(m.id) === undefined) soRateM(m).then(v => { const t = win.querySelector('#so-rate'); if (v && t && mo && mo.key === key) t.textContent = [m.cert || 'Unrated', soScore(v)].join(' · '); });
 }
 function mSoShrink() { const g = mGrown, S0 = soG; if (!g || !S0 || S0.closing) return; S0.closing = 1;
     win.classList.remove('grew', 'sgrew'); win.classList.add('sout');
@@ -3969,7 +3892,7 @@ function drawMo(keepScroll) {
     const b = win.querySelector('.body'), sc = keepScroll && b ? b.scrollTop : 0;
     const [k, id] = mo.key.split(':'), size = Math.max(200, Math.min(pageW() - 8, (innerHeight || 800) - 64)); win.style.setProperty('--ring', size + 'px');
     let head = '', body = '';
-    if (k === 's') { const m = MV(id); if (!m) { closeWin(); return render(); } head = m.t; if (!m.frChk) frFill(m);
+    if (k === 's') { const m = MV(id); if (!m) { closeWin(); return render(); } head = m.t;
         const out = mOut(m), groups = DB.mgroups.filter(G => G.films.includes(m.id));
         const parts = [m.w ? mLog(m).length + (mLog(m).length === 1 ? ' play' : ' plays') : '', groups.length ? groups.length + (groups.length === 1 ? ' franchise or playlist' : ' franchises and playlists') : 'Franchises', 'Film'].filter(Boolean);
         // the film's view: its coin, its watch card, and a Settings card that opens everything else
@@ -3992,7 +3915,7 @@ function drawMo(keepScroll) {
               ${filmCard(m)}
               <div class="setc" data-mx="cast" role="button"><div class="sl"><b>Cast &amp; crew</b><i>${esc(castLine(m))}</i></div>${SET_SVG}</div>`;
         else { head = 'Settings · ' + m.t; body = `
-            <div class="dv">Collection</div>${mOut(m) ? `<div class="lwacts"><button type="button" data-mx="own:${m.o ? 0 : 1}" class="ownt ${m.o ? 'yes' : ''}"><span class="oi"></span>${m.o ? 'Owned · tap for not owned' : 'Not owned · tap to own it'}</button></div>` : '<div class="note">Not out yet: it can be marked owned once it\'s released.</div>'}
+            <div class="dv">Collection</div>${mOut(m) ? `<div class="tr3"><div class="btn ${m.o ? 'on' : ''}" data-mx="own:1">Owned</div><div class="btn ${m.o ? '' : 'on'}" data-mx="own:0">Not owned</div></div>` : '<div class="note">Not out yet: it can be marked owned once it\'s released.</div>'}
             ${m.w ? `<div class="btn" data-mx="log">Watch log · ${mLog(m).length} play${mLog(m).length === 1 ? '' : 's'}</div>` : ''}
             <div class="dv">Franchises and playlists</div>
             ${groups.length ? groups.map(G => `<div class="fm in w" data-mgo="${G.id}"><div class="n" style="background:var(--${G.color})">✓</div><div class="t">${esc(G.name)}</div><div class="y">${G.kind === 'fr' ? 'Franchise' : 'Playlist'}</div></div>`).join('') : '<div class="note">Not in a franchise or playlist yet.</div>'}
@@ -4036,7 +3959,7 @@ function drawMo(keepScroll) {
             const facts = (y, rt, r, g) => [y, rt ? rt + ' min' : '', r ? '★ ' + r : '', g].filter(Boolean).join('  ·  ');
             const rate = m => mrRate.get(m.id) || null;
             const card = (m, why) => `<div class="mrc${m.w ? ' played' : ''}" data-mx="mr:${m.id}"><span class="ps">${mPoster(m)}</span><div class="bd"><div class="t">${esc(m.t)}</div>
-                <div class="w">${m.w ? 'Watched ✓ · ' : ''}${esc(why)}</div><div class="f">${esc(facts(m.y, m.rt, rate(m), (m.g || [])[0]))}</div></div></div>`;
+                <div class="w">${m.w ? 'Played ✓ · ' : ''}${esc(why)}</div><div class="f">${esc(facts(m.y, m.rt, rate(m), (m.g || [])[0]))}</div></div></div>`;
             const recCard = (x, i) => `<div class="mrc"><span class="ps">${x.p && x.p[0] === '/' ? `<img src="https://image.tmdb.org/t/p/w154${x.p}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : x.trakt ? `<img src="https://media.trakt.tv/movies/${x.trakt}/thumb/poster.webp" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</span>
                 <div class="bd"><div class="t">${esc(x.t)}</div><div class="w">${esc(x.why)}</div><div class="f">${esc(facts(x.y, x.rt, x.r, x.g))}</div></div>
                 <div class="x"><button type="button" class="add" data-mx="mradd:${i}" aria-label="Add to your films">+</button></div></div>`;
@@ -4159,7 +4082,7 @@ function moClick(ev) {
         DB.mgroups.push({ id: uid(), kind: d.mnew, name, color: COLORS[DB.mgroups.length % COLORS.length], films: m ? [m.id] : [] }); save(); mo.pq = ''; return drawMo(); }
     if (d.mw) { const m = MV(d.mw); if (!m) return; return askPlayed(m, () => drawMo(true), !!m.w); }      // never unplays: a watched film is rewatched (a wrong play comes off in its watch log)
     if (d.mx === 'log') { const m = MV(id); if (m) openLog(m); return; }
-    if (d.min) { const g = DB.mgroups.find(x => x.id === d.min), m = MV(id); if (!g || !m) return; const i = g.films.indexOf(m.id); if (i >= 0) { g.films.splice(i, 1); if (g.kind === 'fr' && g.src) g.out = [...new Set([...(g.out || []), m.id])]; } else { g.films.push(m.id); if (g.out) g.out = g.out.filter(x => x !== m.id); } save(); return drawMo(true); }
+    if (d.min) { const g = DB.mgroups.find(x => x.id === d.min), m = MV(id); if (!g || !m) return; const i = g.films.indexOf(m.id); i >= 0 ? g.films.splice(i, 1) : g.films.push(m.id); save(); return drawMo(true); }
     if (d.mx === 'edit') { const G = mo.key.startsWith('g:') && DB.mgroups.find(x => x.id === mo.key.slice(2)); if (G && G.auto && G.auto !== 'owned') return; mo.edit = true; return drawMo(); }
     if (d.mx === 'done') { mo.edit = false; return drawMo(); }
     if (d.mx === 'tsearch') return moTrakt();
@@ -4180,10 +4103,10 @@ function openMovieAdd() { madd = { tab: T.ok() ? 'trakt' : 'franchise', term: ''
 // the films found, drawn on their own so the search field above keeps its focus (emptied too) while they change
 function maddResults() { const wl = DB.mgroups.find(g => g.tl === 'watchlist');
     return '<div class="dv">Films</div>' + (madd.found.length ? madd.found.map((x, k) => { const m = mFind(x.movie), onWl = !!(m && wl && wl.films.includes(m.id));
-                const st = m ? (m.w ? (m.wu ? 'Watched · date unknown' : 'Watched') : onWl ? 'On your watchlist' : 'In your films') : '';
+                const st = m ? (m.w ? (m.wu ? 'Played · unknown date' : 'Played') : onWl ? 'On your watchlist' : 'In your films') : '';
                 return `<div class="mres"><div class="mres-h"><b>${esc(x.movie.title)}</b><small>${x.movie.year || 'Year unknown'}${x.movie.runtime ? ' · ' + x.movie.runtime + ' min' : ''}${st ? ' · ' + st.toUpperCase() : ''}</small></div>
                     <div class="mres-d"><div class="${onWl ? 'on' : ''}" data-ma="wl:${k}">+ Watchlist</div><div class="${m && m.w && !m.wu ? 'on' : ''}" data-ma="now:${k}">Played today</div><div class="${m && m.w && m.wu ? 'on' : ''}" data-ma="unk:${k}">Played · unknown</div></div></div>`; }).join('')
-                : `<div class="note">${esc(madd.msg || 'Type a title and search. Then put each film on your watchlist, or mark it watched today or with the date unknown.')}</div>`); }
+                : `<div class="note">${esc(madd.msg || 'Type a title and search. Then put each film on your watchlist, or mark it played today or on an unknown date.')}</div>`); }
 function drawMovieAdd() {
     const t = madd.tab; let body = '', ok = false, label = 'Add';
     if (t === 'trakt') {      // each film found: on the watchlist, played today, or played on an unknown date
@@ -4237,7 +4160,7 @@ const dCoin = (x, word, icon, bg, lab) => { const fs = 12.5, Rt = 37.5 - fs * .3
     return `<button data-dx="${x}" aria-label="${lab}"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="47" fill="#1c1c1c" stroke="#000" stroke-width="5"/><circle cx="50" cy="50" r="29" fill="${bg}" stroke="#000" stroke-width="3"/>`
         + `<path id="${id}" d="M ${50 - Rt} 50 A ${Rt} ${Rt} 0 0 1 ${50 + Rt} 50" fill="none"/><text font-size="${fs}" font-weight="800" letter-spacing="1.2" fill="#fff"><textPath href="#${id}" startOffset="50%" text-anchor="middle">${word}</textPath></text>`
         + `<g class="ic" transform="translate(50 50) scale(1.75) translate(-12 -12)">${icon.replace(/^<svg[^>]*>|<\/svg>$/g, '')}</g></svg></button>`; };
-const deckHtml = () => `<div class="dsc-deck" id="ddeck"></div><div class="dsc-bar dsc-coins">${dCoin('pass', 'PASS', DI.no, '#C85A5A', 'Pass')}${dCoin('undo', 'UNDO', DI.un, '#4a4a4a', 'Undo the last one')}${dCoin('seen', 'WATCHED', DI.up, 'var(--gold)', 'Watched, date unknown')}${dCoin('add', 'ADD', DI.yes, 'var(--done)', 'Add')}</div><div class="dsc-log" id="dlog">${dLogText()}</div>`;
+const deckHtml = () => `<div class="dsc-deck" id="ddeck"></div><div class="dsc-bar dsc-coins">${dCoin('pass', 'PASS', DI.no, '#C85A5A', 'Pass')}${dCoin('undo', 'UNDO', DI.un, '#4a4a4a', 'Undo the last one')}${dCoin('seen', 'PLAYED', DI.up, 'var(--gold)', 'Played, date unknown')}${dCoin('add', 'ADD', DI.yes, 'var(--done)', 'Add')}</div><div class="dsc-log" id="dlog">${dLogText()}</div>`;
 setInterval(() => { const el = $('drl'); if (el) el.textContent = T.rateText(); }, 1000);
 function deckClick(d) { if (d.dx === 'undo') discUndo(); else if (d.dx === 'more') discStart(true); else discGo(d.dx); }      // Find more: a fresh stream
 function dRej() { const r = DB.settings.mrej || (DB.settings.mrej = {}), now = Date.now(); for (const k in r) if (now - r[k] > DREJ) delete r[k]; return r; }
@@ -4571,8 +4494,7 @@ document.addEventListener('click', ev => {
     if (a === 'unbig') { if (big) (geo && geo.kind === 's' ? tvSoShrink : geo && geo.tile ? tvTileShrink : growCluster)(big); return; }
     if (a === 'zown') { const X = DB.shows.find(x => x.id === big); if (!X) return; const eps = X.seasons.flatMap(s => s.eps).filter(e => aired(e)), all = eps.length && eps.every(e => e.o);      // owned: every aired episode, or none
         eps.forEach(e => { if (all) delete e.o; else e.o = 1; }); X.updated = Date.now(); save(); const b = $('zown'); b.classList.toggle('own', !all); b.classList.remove('part'); if (soG && soG.kind === 't') soPutT(X); b.setAttribute('aria-label', all ? 'Not owned' : 'Owned'); return; }
-    if (a === 'zlog') { const X = DB.shows.find(x => x.id === big); return X && openShowLog(X, true); }
-    if (a === 'zpl') { const X = DB.shows.find(x => x.id === big); return X && openSPick(X); }      // straight to the watch log; Back comes back to the coin      // the opened series' Settings card
+    if (a === 'zlog') { const X = DB.shows.find(x => x.id === big); return X && openShowLog(X, true); }      // straight to the watch log; Back comes back to the coin      // the opened series' Settings card
     if (a === 'add') return DB.settings.kind === 'movies' ? openMovieAdd() : openAdd();
     if (a === 'addfilm') return openMovieAdd();      // the List tab's franchises: a film to add
     if (a === 'pldisc') return openListDeck();
@@ -5145,7 +5067,7 @@ function artStat() {
 let artStatT = 0;
 const artStatLive = () => { if (artStatT) return; artStatT = setTimeout(() => { artStatT = 0; const el = $('artStat'); if (el) el.innerHTML = artStat(); }, 300); };
 // the app's version: bumped with sw.js's CACHE every update, so the two always match
-const APP_V = 249;
+const APP_V = 250;
 function dataPage() {
     return `<div class="dv" style="--dv:#000">Version</div><div class="vcard" id="vcard"><div class="vrow"><span>This app</span><b>v${APP_V}</b></div><div class="vrow"><span>Saved for offline</span><b id="v-off">…</b></div><div class="vrow"><span>Newest online</span><b id="v-new">…</b></div><div class="vst" id="v-st"></div></div>
         <div class="dv" style="--dv:#000">Collection</div><div class="note">Every season, episode and film as a simple node, all in one window, no scrolling.</div>
@@ -5519,7 +5441,7 @@ function ldListHtml(x) { const mine = x.full.films.map(z => ldMine(z)), wl = min
             // what it is now is lit; any can be changed, and one of yours can be taken out of your films (tap twice)
             const now = !m ? '' : m.w ? (m.wu ? 'unk' : m.wa && new Date(m.wa).toDateString() === new Date().toDateString() ? 'today' : '') : wl[i] ? 'wl' : '';
             const opt = (k, l) => `<div class="btn${now === k ? ' on' : ''}" data-lx="la:${k}:${i}">${l}</div>`;
-            const ask = LD.ask === i ? `<div class="lask">${m && !mOut(m) ? '' : opt('today', 'Watched today') + opt('unk', 'Watched, date unknown')}${opt('wl', 'Watchlist')}${m ? `<div class="btn rm" data-lx="la:rm:${i}">${LD.sure === i ? 'Sure? Remove' : 'Remove from my films'}</div>` : ''}</div>` : '';
+            const ask = LD.ask === i ? `<div class="lask">${m && !mOut(m) ? '' : opt('today', 'Played today') + opt('unk', 'Played, date unknown')}${opt('wl', 'Watchlist')}${m ? `<div class="btn rm" data-lx="la:rm:${i}">${LD.sure === i ? 'Sure? Remove' : 'Remove from my films'}</div>` : ''}</div>` : '';
             return `<div class="lr${LD.ask === i ? ' on' : ''}" ${busy ? '' : `data-lx="lask:${i}"`}><i style="background:${m && m.w ? 'var(--gold)' : '#5e5e5e'}"></i><span>${esc(z.t)}</span><em>${z.y || ''}</em>${box}</div>${ask}`; }).join('')}
         <div class="btn" data-lx="unpeek" style="margin:12px 0">Back to the deck</div></div>`; }
 // redrawn in place: the list scrolls inside itself, so its own scroll (and the page's) is kept
@@ -5783,7 +5705,7 @@ function apiDraw() {
         ${P && !P.busy ? `<div class="api-b">${P.err ? `<div class="api-n" style="color:#f08a8a">${esc(P.err)} (${P.ms} ms)</div>` : `
             <div class="api-n">${P.tm ? 'TMDB a' : 'A'}nswered ${P.st} in <b>${P.ms} ms</b>${P.tm ? ' · key works' : ''}</div>
             ${P.tm ? '' : P.rl ? `<div class="api-n">Bucket <b>${esc(P.rl.name || '')}</b>: <b>${P.rl.remaining}</b> of ${P.rl.limit} left, refills ${P.rl.until ? new Date(P.rl.until).toLocaleTimeString() : 'soon'} (every ${P.rl.period}s)</div>` : '<div class="api-n">No X-Ratelimit header readable on this answer.</div>'}
-            ${P.user ? `<div class="api-n">Signed in as <b>${esc(P.user.name)}</b>${P.user.vip ? ' · VIP' : ''}${P.user.priv ? ' · private profile' : ''}${P.user.joined ? ' · joined ' + dShort(P.user.joined) : ''}</div>` : ''}
+            ${P.user ? `<div class="api-n">Signed in as <b>${esc(P.user.name)}</b>${P.user.vip ? ' · VIP' : ''}${P.user.priv ? ' · private profile' : ''}${P.user.joined ? ' · joined ' + new Date(P.user.joined).toLocaleDateString() : ''}</div>` : ''}
             <div class="api-s">Headers the browser can read: ${P.hdrs.map(esc).join(', ') || 'none'}</div>`}</div>` : ''}
         <div class="dv">Saved lookups</div>
         <div class="api-b"><div class="api-n"><b>${TKC.size}</b> kept on this device (cast and crew, related and popular lists, Trakt and TMDB ids), so they aren't asked for again</div>
@@ -5796,7 +5718,7 @@ function apiDraw() {
         <div class="dv">Recent calls</div>
         <div class="api-b api-log">${L.slice(-40).reverse().map(x => `<div class="api-l ${x.st === 'fail' || x.st >= 400 ? 'bad' : ''}"><span>${new Date(x.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })}</span><b>${x.st === 'fail' ? 'FAIL' : x.st}</b><em title="${esc(x.p)}">${esc(x.m !== 'GET' ? x.m + ' ' : '')}${esc(x.p.split('?')[0])}</em><i>${x.ms} ms · ${x.b === 'a' ? 'you' : x.b === 'm' ? 'TMDB' : 'app'}</i></div>`).join('') || '<div class="api-s">No calls yet.</div>'}</div>
         <div class="dv">Setup</div>
-        <div class="api-b"><div class="api-n">Client ID ${s.cid ? 'set (…' + esc(String(s.cid).slice(-6)) + ')' : '<b>not set</b>'} · ${T.on() ? 'signed in' + (s.expires ? ', sign-in renews by ' + dShort(s.expires) : '') : 'not signed in'} · TMDB key ${TM.key() ? (TM.bad ? 'refused' : 'set (…' + esc(TM.key().slice(-6)) + ')') : '<b>not set</b>'}</div></div>
+        <div class="api-b"><div class="api-n">Client ID ${s.cid ? 'set (…' + esc(String(s.cid).slice(-6)) + ')' : '<b>not set</b>'} · ${T.on() ? 'signed in' + (s.expires ? ', sign-in renews by ' + new Date(s.expires).toLocaleDateString() : '') : 'not signed in'} · TMDB key ${TM.key() ? (TM.bad ? 'refused' : 'set (…' + esc(TM.key().slice(-6)) + ')') : '<b>not set</b>'}</div></div>
         <div class="brow"><div class="btn" data-ax="forget">Forget learned limit</div><div class="btn" data-ax="clearlog">Clear call log</div></div>
     </div>`;
     win.scrollTop = sy[0]; const b1 = win.querySelector('.body'); if (b1) b1.scrollTop = sy[1];
@@ -6051,12 +5973,7 @@ DRAWLOAD.then(ok => { if (ok && firstDone) { /* came after the first page: the c
 T.finish().then(() => autoSync());
 if (!(document.documentElement.clientWidth || innerWidth)) { const w0 = () => { if (document.documentElement.clientWidth || innerWidth) render(); else requestAnimationFrame(w0); }; requestAnimationFrame(w0); }
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
-// v248: any error the app hits is shown (once a few seconds) and the last 15 kept, so a tap that does nothing can be traced
-const errSeen = { at: 0 }; const errKeep = (m, w) => { try { const L = JSON.parse(localStorage.getItem('seriesmap.errs') || '[]'); L.push({ at: Date.now(), m: String(m).slice(0, 300), w: String(w || '').slice(0, 200), v: APP_V, scr: (screen && screen.name) + '/' + (screen && screen.tab) + '/' + DB.settings.kind }); localStorage.setItem('seriesmap.errs', JSON.stringify(L.slice(-15))); } catch (e) {}
-    if (Date.now() - errSeen.at > 4000) { errSeen.at = Date.now(); try { toast('Something broke: ' + String(m).slice(0, 120)); } catch (e) {} } };
-addEventListener('error', e => errKeep(e.message, (e.filename || '').split('/').pop() + ':' + e.lineno));
-addEventListener('unhandledrejection', e => { const r = e.reason; if (r && /Failed to fetch|NetworkError|Trakt|TMDB|abort/i.test(r.message || r)) return; errKeep(r && r.message || r, r && r.stack && r.stack.split('\n')[1]); });
-window.__SM = { DB, save, render: () => render(), go, frFill, T };
+window.__SM = { DB, save, render: () => render(), go };
 })();
 </script>
 </body>
