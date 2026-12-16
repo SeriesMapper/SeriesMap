@@ -583,6 +583,8 @@
     .oc.v5 .cks.un .un-n { font: 800 1.2rem/1 Arial, sans-serif; white-space: nowrap; } .oc.v5 .cks.un .un-n[data-d="3"] { font-size: .95rem; } .oc.v5 .cks.un .un-n[data-d="4"] { font-size: .76rem; } .oc.v5 .cks.un .un-n[data-d="5"] { font-size: .62rem; }
     .oc.v5 .cks.un .un-u { font: 800 .5rem/1 Arial, sans-serif; letter-spacing: .3px; color: var(--muted); }
     .oc.v5 .cks.un.tba { font: 800 .75rem Arial, sans-serif; }
+    .oc.v5 .cks.un .un-u.ago { white-space: nowrap; font-size: .44rem; letter-spacing: 0; }
+    .oc.v5 .cks.un.wd { background: var(--gold); } .oc.v5 .cks.un.wd .un-u { color: #2a1d00; }      /* v292: History, watched */
     .oc.v5 .rnd { width: 28px; height: 28px; }
 
     /* Simple's sizes: small and large (medium is the card above); the left end stays poster shaped, the right end square */
@@ -982,7 +984,7 @@
        and a title that may take two lines in the same card height */
     .mpos.ytsq .ps { aspect-ratio: 1; }
     .oc.v5.ytsq :is(.art-sec, .cks) { width: 60px; } :is(.simple.z-s .oc.v5.ytsq, .oc.v5.ytsq.z-s) :is(.art-sec, .cks) { width: 46px; } :is(.simple.z-l .oc.v5.ytsq, .oc.v5.ytsq.z-l) :is(.art-sec, .cks) { width: 82px; }
-    .oc.v5.ytsq .bd { padding-top: 4px; padding-bottom: 4px; justify-content: center; overflow: hidden; }
+    .oc.v5.ytsq .bd { padding-top: 4px; padding-bottom: 4px; align-content: center; grid-template-columns: minmax(0, 1fr); overflow: hidden; }      /* v292: was justify-content, which pushed short titles in from the left */
     .oc.v5.ytsq .et { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.08; }
     .oc.v5.ytsq :is(.k, .mt) { line-height: 1.2; }
     /* v287: the picture runs 1px under the card's black edge all round, so no hairline of the colour behind it shows at the seam */
@@ -2413,21 +2415,22 @@ function renderMain() {
                     : L.view === 'banners' ? `<div class="mban tban" style="--bc:${L.bcols || 1}">${l.map(S => `<div class="bn${w(S)}" data-open="${S.id}"${ask(S)}>${art(S)}<span class="bt">${esc(S.name)}</span>${tvMarks(S)}</div>`).join('')}</div>`
                     : L.view === 'simple' ? simpleCards(l) : L.view === 'rings' ? `<div class="ringgrid">${l.map(tile).join('')}</div>` : `<div class="${L.view === 'compact' ? 'compact' : ''}">${l.map(card).join('')}</div>`;
                 return parts.map((l, i) => (i ? '<div class="dv donedv">Completed</div>' : '') + one(l)).join(''); })();
-    } else if (tab === 'soon') body = upcomingPage();
+    } else if (tab === 'soon') body = historyPage(false);
     else if (tab === 'stats') body = tsPage(false);
     else if (tab === 'data') body = dataPage();
     else body = settingsPage();
-    if (film && tab !== 'data' && tab !== 'settings' && tab !== 'list') body = tab === 'main' ? moviesPage() : tab === 'soon' ? moviesSoon() : tsPage(true);
+    if (film && tab !== 'data' && tab !== 'settings' && tab !== 'list') body = tab === 'main' ? moviesPage() : tab === 'soon' ? historyPage(true) : tsPage(true);
     if (tab === 'list') body = moviesPage();
     // top row: Movies, Television, and Data and Settings (shared by both); the second row only for Movies and Television
     const shared = tab === 'data' || tab === 'settings' || tab === 'list', topAct = shared ? tab : film ? 'movies' : DB.settings.kind === 'yt' ? 'yt' : 'tv';
     const kindRow = `<div class="gt-top kind-row">${[['movies', 'Movies', 'var(--color-7)', 'kind'], ['tv', 'TV', 'var(--color-11)', 'kind'], ['yt', 'YouTube', 'var(--color-1)', 'kind'], ['list', 'Lists', 'var(--color-4)', 'tab'], ['data', 'Data', 'var(--color-2)', 'tab'], ['settings', 'Settings', 'var(--color-5)', 'tab']].map(([id, label, color, at]) => `<div class="gt-tab ${id === topAct ? 'active' : ''}" data-${at}="${id}" style="--tab-color:${color}"><span>${label}</span></div>`).join('')}</div>`;
-    const third = tab === 'main';      // a third row of header under the tabs (the sort card)
+    const third = tab === 'main' || tab === 'soon';      // v292: History has its three tabs there      // a third row of header under the tabs (the sort card)
     const rows = tab === 'list' ? 2 : shared ? 1 : third ? 3 : 2;
     const srt = SORTS.find(x => x[0] === L.sort) || SORTS[0];      // the sort's way round, as Stack Tracker shows it: ▲ or ▼
     const ML = MLIB(), mDirMark = `<i class="dir"><svg viewBox="0 0 40 40"><polygon points="${ML.desc ? '10.4,11 29.6,11 20,27.6' : '10.4,29 29.6,29 20,12.4'}" fill="var(--ink)" stroke="var(--ink)" stroke-width="5" stroke-linejoin="round"/></svg></i>`;
     const dirMark = srt[3] ? `<i class="dir"><svg viewBox="0 0 40 40"><polygon points="${L.desc ? '10.4,11 29.6,11 20,27.6' : '10.4,29 29.6,29 20,12.4'}" fill="var(--ink)" stroke="var(--ink)" stroke-width="5" stroke-linejoin="round"/></svg></i>` : '';
-    app.innerHTML = `<div class="fix-top${big && tab === 'main' ? ' away' : ''}">${kindRow}${shared ? '' : topTabs(tab, [['main', 'Main', 'var(--color-1)'], ['soon', 'Upcoming', 'var(--color-6)'], ['stats', 'Stats', 'var(--color-3)']])}
+    app.innerHTML = `<div class="fix-top${big && tab === 'main' ? ' away' : ''}">${kindRow}${shared ? '' : topTabs(tab, [['main', 'Main', 'var(--color-1)'], ['soon', 'History', 'var(--color-6)'], ['stats', 'Stats', 'var(--color-3)']])}
+        ${tab === 'soon' ? `<div class="gt-top">${HSECS.map(([id, label, color]) => `<div class="gt-tab ${id === hsecNow() ? 'active' : ''}" data-hsec="${id}" style="--tab-color:${color}"><span>${label}</span></div>`).join('')}</div>` : ''}
         ${tab === 'list' ? `<div class="gt-top">${LSECS.map(([id, label, color]) => `<div class="gt-tab ${id === lsecNow() ? 'active' : ''}" data-lsec="${id}" style="--tab-color:${color}"><span>${label}</span></div>`).join('')}</div>` : ''}
         ${!film && tab === 'main' ? `<div class="gt-row2"><div id="sort-card" class="${searching ? 'searching' : ''}" data-a="sortwin"><span id="sort-search" data-a="search">${ic('mag', 12)}</span><input id="sort-q" value="${esc(q)}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Search series"><span id="sort-close" data-a="unsearch">${ic('x', 12)}</span>
             <span class="sk">Filter:</span><span class="sv">${SHORT[L.filter] || 'All'}</span><span class="sk">• Sort:</span><span class="sv">${dirMark}${SHORT[srt[0]]}</span><span class="sk">• View:</span><span class="sv">${esc((VIEWS.find(x => x[0] === L.view) || VIEWS[0])[1])}</span></div></div>` : ''}
@@ -3507,6 +3510,39 @@ function moviesPageHTML() {
     else if (MLIB().view !== 'clusters' && films.length) h += mViewHTML(films, MLIB().view);
     else h += part(films.map(m => 's:' + m.id), DB.movies.length ? 'NO FILMS MATCH' : 'NO FILMS YET — ADD NEW › TRAKT');
     return h;
+}
+// ===== History (v292): in place of Upcoming, three tabs: Released (the last six months, newest first), Upcoming (all that's
+// to come, as before) and Watch log (every play of the last six months, newest first), for the films, series or channels shown
+const HSECS = [['rel', 'Released', 'var(--color-2)'], ['soon', 'Upcoming', 'var(--color-6)'], ['log', 'Watch log', 'var(--color-4)']];
+const hsecNow = () => DB.settings.hsec || 'rel';
+function historyPage(film) { const sec = hsecNow(); if (sec === 'soon') return film ? moviesSoon() : upcomingPage();
+    const now = Date.now(), from = new Date(new Date().setHours(0, 0, 0, 0)).setMonth(new Date().getMonth() - 6), d0 = t => new Date(t).setHours(0, 0, 0, 0);
+    const day = t => { const n = Math.round((d0(now) - d0(t)) / 864e5), d = new Date(t);
+        return n === 0 ? 'Today' : n === 1 ? 'Yesterday' : d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: d.getFullYear() !== new Date().getFullYear() ? 'numeric' : undefined }); };
+    const ago = t => { const n = Math.round((d0(now) - d0(t)) / 864e5); return n === 0 ? '<span class="un-u">TODAY</span>' : `<span class="un-n"${String(n).length > 2 ? ` data-d="${String(n).length}"` : ''}>${n}</span><span class="un-u ago">DAY${n === 1 ? '' : 'S'} AGO</span>`; };
+    const hm = t => new Date(t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+    const items = [];      // { t, html }
+    if (film) {
+        const card = (m, line, t, wd) => { const G = DB.mgroups.find(g => g.films.includes(m.id) && g.kind === 'fr') || DB.mgroups.find(g => g.films.includes(m.id)), col = G ? G.color : 'color-5';
+            return `<div class="oc v5 up" data-mo="s:${m.id}" style="--cloth:var(--${col})"><span class="art-sec" style="background:#000"><b class="se">${m.y || 'TBA'}</b>${m.trakt ? `<img src="https://media.trakt.tv/movies/${m.trakt}/thumb/poster.webp" alt="" referrerpolicy="no-referrer" loading="lazy" onerror="this.remove()">` : ''}</span>
+            <div class="bd"><span class="k ell">${[m.rt ? m.rt + ' min' : '', G ? esc(G.name) : ''].filter(Boolean).join(' · ') || '—'}</span><span class="et ell">${esc(m.t)}</span><span class="mt ell">${line}</span></div>
+            <span class="cks un${wd ? ' wd' : ''}">${ago(t)}</span></div>`; };
+        if (sec === 'rel') DB.movies.forEach(m => { if (!m.rel) return; const t = new Date(m.rel + 'T00:00').getTime(); if (t >= from && t <= now) items.push({ t, html: card(m, 'Out ' + esc(mDay(m.rel)) + (m.w ? ' · Watched' : ''), t, m.w) }); });
+        else DB.movies.forEach(m => { if (!m.w) return; const L = mLog(m); L.forEach((x, i) => { const t = x.at ? Date.parse(x.at) : 0; if (t >= from && t <= now + 864e5)
+            items.push({ t, html: card(m, 'Watched ' + hm(t) + (L.length > 1 ? ' · ' + lwOrd(L.length - i) + ' play' : ''), t, 1) }); }); });
+    } else {
+        const card = (S, s, q, e, k, line, t, wd) => `<div class="oc v5 up${S.yt ? ' ytsq' : ''}" data-open="${S.id}" style="--cloth:var(--${S.color})"><span class="art-sec" data-art-for="${S.id}" data-sn="${s.n || q + 1}" style="background:#000"><b class="se">${S.yt ? String(s.n).slice(2) + '<br>#' + (e.n || k + 1) : 'S' + (s.n || q + 1) + '<br>E' + (e.n || k + 1)}</b>${poster(S, s.n || q + 1)}</span>
+            <div class="bd"><span class="k ell">${esc(S.name)}</span><span class="et ell">${esc(e.t || (S.yt ? 'Video ' : 'Episode ') + (e.n || k + 1))}</span><span class="mt ell">${S.yt ? s.n + ' · #' + (e.n || k + 1) : 'S' + pad(s.n || q + 1, 10) + ' · E' + pad(e.n || k + 1, 10)} · ${line}</span></div>
+            <span class="cks un${wd ? ' wd' : ''}">${ago(t)}</span></div>`;
+        DB.shows.forEach(S => S.seasons.forEach((s, q) => s.eps.forEach((e, k) => {
+            if (sec === 'rel') { const t = e.a ? Date.parse(e.a) : 0; if (t >= from && t <= now) items.push({ t, html: card(S, s, q, e, k, (S.yt ? 'Out ' : 'Aired ') + hm(t) + (e.w ? ' · Watched' : ''), t, e.w) }); return; }
+            if (!e.w) return; const L = epLog(e); L.forEach((x, i) => { const t = x.at ? Date.parse(x.at) : 0; if (t >= from && t <= now + 864e5)
+                items.push({ t, html: card(S, s, q, e, k, 'Watched ' + hm(t) + (L.length > 1 ? ' · ' + lwOrd(L.length - i) + ' play' : ''), t, 1) }); }); })));
+    }
+    if (!items.length) return `<div class="empty">${sec === 'rel' ? 'NOTHING RELEASED IN THE LAST 6 MONTHS' : 'NO WATCHES IN THE LAST 6 MONTHS'}</div>`;
+    items.sort((a, b) => b.t - a.t); let h = '', last = '';
+    items.forEach(x => { const d = day(x.t); if (d !== last) { h += `<div class="sdiv"><span>${d}</span></div>`; last = d; } h += x.html; });
+    return `<div class="simple">${h}</div>`;
 }
 function moviesSoon() {      // like Television's Upcoming: poster, title, release day, and how long until
     const now = Date.now(), at = m => new Date(m.rel + 'T00:00').getTime();
@@ -4827,12 +4863,13 @@ async function mImport(what) {
 // ===== TAPS =====
 document.addEventListener('click', ev => {
     if (ev.target.closest('#win') || !ev.target.isConnected) return;      // a window's own tap (its tabs redraw it, so the tapped tab is gone by now: it isn't the page's)
-    const el = ev.target.closest('#sort-search,#sort-close') || ev.target.closest('[data-a],[data-kind],[data-msec],[data-lsec],[data-mstab],[data-mo],[data-tab],[data-stab],[data-tsy],[data-open],[data-mv],[data-season],[data-ep],[data-sall],[data-smv],[data-sdel],[data-emv],[data-edel],[data-eadd],.sz,.ep[data-s]'); if (!el) return;
+    const el = ev.target.closest('#sort-search,#sort-close') || ev.target.closest('[data-a],[data-kind],[data-msec],[data-lsec],[data-hsec],[data-mstab],[data-mo],[data-tab],[data-stab],[data-tsy],[data-open],[data-mv],[data-season],[data-ep],[data-sall],[data-smv],[data-sdel],[data-emv],[data-edel],[data-eadd],.sz,.ep[data-s]'); if (!el) return;
     const d = el.dataset, a = d.a, S = DB.shows.find(x => x.id === (screen.name === 'series' ? screen.id : big));
     if (!(d.sdel !== undefined || d.edel !== undefined || a === 'del')) sure = null;
     // main window
     if (d.kind) { DB.settings.kind = d.kind; ytSwap(); save(); if (screen.name === 'main' && (screen.tab === 'data' || screen.tab === 'settings' || screen.tab === 'list')) screen.tab = 'main'; window.scrollTo(0, 0); return render(); }
     if (d.lsec) { DB.settings.lsec = d.lsec; save(); window.scrollTo(0, 0); return render(); }
+    if (d.hsec) { DB.settings.hsec = d.hsec; save(); window.scrollTo(0, 0); return render(); }
     if (d.msec) { DB.settings.msec = d.msec; save(); window.scrollTo(0, 0); return render(); }
     if (d.mstab) { DB.settings.mstab = d.mstab; save(); window.scrollTo(0, 0); return render(); }
     if (d.mo) return el.classList.contains('mcl') && el.closest('.mfield') ? mGrow(el, d.mo) : el.matches(TILES) && d.mo.startsWith('s:') ? mTileGrow(el, d.mo) : el.matches('.mcards > .oc.v5') && d.mo.startsWith('s:') ? mSoGrow(el, d.mo) : openMo(d.mo);
@@ -5468,7 +5505,7 @@ function artStat() {
 let artStatT = 0;
 const artStatLive = () => { if (artStatT) return; artStatT = setTimeout(() => { artStatT = 0; const el = $('artStat'); if (el) el.innerHTML = artStat(); }, 300); };
 // the app's version: bumped with sw.js's CACHE every update, so the two always match
-const APP_V = 291;
+const APP_V = 292;
 function dataPage() {
     return `<div class="dv" style="--dv:#000">Version</div><div class="vcard" id="vcard"><div class="vrow"><span>This app</span><b>v${APP_V}</b></div><div class="vrow"><span>Saved for offline</span><b id="v-off">…</b></div><div class="vrow"><span>Newest online</span><b id="v-new">…</b></div><div class="vst" id="v-st"></div></div>
         <div class="dv" style="--dv:#000">Collection</div><div class="note">Every season, episode and film as a simple node, all in one window, no scrolling.</div>
