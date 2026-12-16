@@ -620,6 +620,8 @@
     .so-g > .tg:first-child { margin-top: auto; }
     .so-g .tg { display: block; flex: none; padding: 2px 8px; border-radius: 99px; text-align: center; font: 700 10px Arial, sans-serif; font-style: normal; text-transform: none; letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .so-g .tg.yr, .so-g .tg.ln { background: #ececec; color: #333; } .so-g .tg.gn { background: #f6dde5; color: #8a3456; } .so-g .tg.rl { background: #dce9f5; color: #2f5f8a; }
+    .fcard .fav { flex: none; text-align: left; margin: 2px 0 4px; font: 700 10.5px Arial, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: rgba(255,255,255,.65); } .fcard .fav:empty { display: none; } .fcard .fav .avk { color: #8fdcb0; } .fcard.gold .fav .avk { color: inherit; } .fcard .fav .avj { font-style: normal; font-weight: 400; opacity: .7; text-transform: none; letter-spacing: 0; } .win.simp .fcard .fav { color: #6b7280; } .win.simp .fcard .fav .avk { color: #2e7a4f; }
+    .oc.v5 .mt .avk { font-weight: 800; color: #2e7a4f; } .oc.v5 .mt.avn .avk { color: var(--muted); } .avsrc { text-align: center; margin-top: 8px; }
     .so-g .tg.wt { background: #d8f0e2; color: #2e7a4f; } .so-g .tg.ow { background: #f6e7c2; color: #8a6208; } .so-g .tg.no { background: #ececec; color: #8a8f98; }
     .so-g .tg.pg { background: #e6e1f0; color: #5b4a86; } .so-g .tg.op { background: #fbf2dc; color: #a07a1a; box-shadow: inset 0 0 0 1.5px #e8cf8f; }
     /* a film's opened card, in its window */
@@ -2447,6 +2449,7 @@ function renderMain() {
     const qi = $('sort-q'); if (qi) { qi.oninput = () => { clearTimeout(qTimer); qTimer = setTimeout(() => { if (!(film ? msearching : searching)) return; if (film) mq = qi.value; else q = qi.value; const p = qi.selectionStart; renderMain(); const n = $('sort-q'); n.focus(); n.setSelectionRange(p, p); }, 200); };
         qi.onkeydown = e => { if (e.key === 'Enter') qi.blur(); }; }
     if (tab === 'settings') wireSettings(); if (tab === 'data') wireData(); if (tab === 'stats') tsFit();
+    if (film && tab === 'soon') avFill(app);      // v295
     if (film || tab === 'list') { const ms = $('mpslot'); if (ms) mountMPage(ms); mFill(); bnWatch(); } else tvArtWatch();
     const slot = $('fieldslot'); if (slot) mountField(slot, libList(), pageW() - 8);
     if (big && geo && geo.tile) tileAgain(`[data-open="${big}"]`);
@@ -3519,6 +3522,28 @@ function moviesPageHTML() {
 }
 // ===== History (v292): in place of Upcoming, three tabs: Released (the last six months, newest first), Upcoming (all that's
 // to come, as before) and Watch log (every play of the last six months, newest first), for the films, series or channels shown
+// v295: where a released film can be watched at home: Streaming (on a service), Digital (to rent or buy, or a digital release
+// that's past), Physical (a disc release that's past). From TMDB, one request a film: its watch providers (JustWatch's data, which
+// has to be credited) and its release dates, for the country in Settings. Kept in the browser's database, looked at again weekly
+// for films out in the last six months, monthly for the rest.
+const AV = new Map(), avBusy = new Map();      // film id → the request in flight, shared
+const avReg = () => ((DB.settings.avr || 'US').trim() || 'US').toUpperCase();
+async function avGet(m, force) { if (!m || !m.tmdb || !TM.ok() || !mOut(m)) return null;
+    const k = 'av:' + m.id; let v = AV.get(m.id); if (!v) { v = await DRAWDB.get('dt', k); if (v) AV.set(m.id, v); }
+    const recent = m.rel && Date.now() - Date.parse(m.rel + 'T12:00') < 183 * 864e5;
+    if (v && v.r === avReg() && !force && Date.now() - v.at < (recent ? 7 : 30) * 864e5) return v;
+    if (avBusy.has(m.id)) return avBusy.get(m.id);
+    const go = (async () => { try { const j = await TM.get('/movie/' + m.tmdb + '?append_to_response=watch/providers,release_dates'), R = avReg();
+        const wp = ((j['watch/providers'] || {}).results || {})[R] || {}, rd = ((((j.release_dates || {}).results) || []).find(x => x.iso_3166_1 === R) || {}).release_dates || [];
+        const past = t => rd.some(x => x.type === t && Date.parse(x.release_date) <= Date.now()), any = (...a) => a.some(x => x && x.length);
+        v = { r: R, at: Date.now(), s: any(wp.flatrate, wp.free, wp.ads) ? 1 : 0, d: any(wp.rent, wp.buy) || past(4) ? 1 : 0, p: past(5) ? 1 : 0 };
+        AV.set(m.id, v); DRAWDB.put('dt', [[k, v]]); } catch (e) {} finally { avBusy.delete(m.id); }
+        return v || null; })(); avBusy.set(m.id, go); return go; }
+const AV_SRC = ' <i class="avj">· JustWatch</i>';      // its data has to be credited where it's shown
+const avText = v => [v.s && 'Streaming', v.d && 'Digital', v.p && 'Physical'].filter(Boolean).join(' · ') || 'Not at home yet';
+// the cards on screen waiting for theirs fill in as each comes back
+function avFill(root) { (root || document).querySelectorAll('[data-av]').forEach(el => { const m = DB.movies.find(x => x.id === el.dataset.av); if (!m) return;
+    avGet(m).then(v => { if (v && el.isConnected) { el.innerHTML = '<b class="avk">Available:</b> ' + esc(avText(v)) + (el.classList.contains('fav') ? AV_SRC : ''); el.classList.toggle('avn', !(v.s || v.d || v.p)); } }); }); }
 const HSECS = [['rel', 'Released', 'var(--color-2)'], ['soon', 'Upcoming', 'var(--color-6)'], ['log', 'Watch log', 'var(--color-4)']];
 const hsecNow = () => DB.settings.hsec || 'rel';
 // v293: the plays read only, never kept: epLog and mLog save a log onto every watched episode and film, which filled the storage
@@ -3536,7 +3561,7 @@ function historyPage(film) { const sec = hsecNow(); if (sec === 'soon') return f
     if (film) {
         const card = (m, line, t, wd) => { const G = DB.mgroups.find(g => g.films.includes(m.id) && g.kind === 'fr') || DB.mgroups.find(g => g.films.includes(m.id)), col = G ? G.color : 'color-5';
             return `<div class="oc v5 up" data-mo="s:${m.id}" style="--cloth:var(--${col})"><span class="art-sec" style="background:#000"><b class="se">${m.y || 'TBA'}</b>${m.trakt ? `<img src="https://media.trakt.tv/movies/${m.trakt}/thumb/poster.webp" alt="" referrerpolicy="no-referrer" loading="lazy" onerror="this.remove()">` : ''}</span>
-            <div class="bd"><span class="k ell">${[m.rt ? m.rt + ' min' : '', G ? esc(G.name) : ''].filter(Boolean).join(' · ') || '—'}</span><span class="et ell">${esc(m.t)}</span><span class="mt ell">${line}</span></div>
+            <div class="bd"><span class="k ell">${[m.rt ? m.rt + ' min' : '', G ? esc(G.name) : ''].filter(Boolean).join(' · ') || '—'}</span><span class="et ell">${esc(m.t)}</span><span class="mt ell"${sec === 'rel' && m.tmdb && TM.ok() ? ` data-av="${m.id}"` : ''}>${sec === 'rel' && AV.get(m.id) ? '<b class="avk">Available:</b> ' + esc(avText(AV.get(m.id))) : line}</span></div>
             <span class="cks un${wd ? ' wd' : ''}">${ago(t)}</span></div>`; };
         if (sec === 'rel') DB.movies.forEach(m => { if (!m.rel) return; const t = new Date(m.rel + 'T00:00').getTime(); if (t >= from && t <= now) items.push({ t, html: card(m, 'Out ' + esc(mDay(m.rel)) + (m.w ? ' · Watched' : ''), t, m.w) }); });
         else DB.movies.forEach(m => { if (!m.w) return; const L = mPlays(m); L.forEach((x, i) => { const t = x.at ? Date.parse(x.at) : 0; if (t >= from && t <= now + 864e5)
@@ -3553,7 +3578,7 @@ function historyPage(film) { const sec = hsecNow(); if (sec === 'soon') return f
     if (!items.length) return `<div class="empty">${sec === 'rel' ? 'NOTHING RELEASED IN THE LAST 6 MONTHS' : 'NO WATCHES IN THE LAST 6 MONTHS'}</div>`;
     items.sort((a, b) => b.t - a.t); let h = '', last = '';
     items.forEach(x => { const d = day(x.t); if (d !== last) { h += `<div class="sdiv"><span>${d}</span></div>`; last = d; } h += x.html; });
-    return `<div class="simple">${h}</div>`;
+    return `<div class="simple">${h}</div>${film && sec === 'rel' && TM.ok() ? `<div class="note avsrc">Where to watch (${esc(avReg())}) from JustWatch</div>` : ''}`;
 }
 function moviesSoon() {      // like Television's Upcoming: poster, title, release day, and how long until
     const now = Date.now(), at = m => new Date(m.rel + 'T00:00').getTime();
@@ -3727,7 +3752,7 @@ function filmCard(m) {
     const rel = `<em class="tg rl">${m.rel ? (out ? 'Released ' : 'Releases ') + sDate(m.rel) : out ? 'Released' : 'Release TBA'}</em>`, wt = m.w ? `<em class="tg wt">Watched${m.wa ? ' ' + sDate(m.wa) : ''}</em>` : '';
     const days = !out && m.rel ? Math.max(0, Math.ceil((Date.parse(m.rel) - Date.now()) / 86400e3)) : null;
     if (m.d === undefined) filmSummary(m); else dtCheckFilm(m);
-    return `<div class="fcard ${m.w ? 'gold' : ''}" data-fc="${m.id}"><div class="fk"><span>${[m.rt ? m.rt + ' min' : '', esc(m.cert || 'Not rated')].filter(Boolean).join(' · ')}</span>${rel}${wt}</div><div class="ft">${esc(m.t)}</div>
+    return `<div class="fcard ${m.w ? 'gold' : ''}" data-fc="${m.id}"><div class="fk"><span>${[m.rt ? m.rt + ' min' : '', esc(m.cert || 'Not rated')].filter(Boolean).join(' · ')}</span>${rel}${wt}</div><div class="ft">${esc(m.t)}</div>${out && m.tmdb && TM.ok() ? `<div class="fav" data-av="${m.id}">${AV.get(m.id) ? '<b class="avk">Available:</b> ' + esc(avText(AV.get(m.id))) + AV_SRC : ''}</div>` : ''}
         <div class="nb-d"><span>${esc(m.d || (m.d === undefined && TM.ok() ? '' : 'No description yet.'))}</span></div>
         ${out ? `<div class="nb-tr ${m.w ? 'rew' : ''}"><div class="nb-fill"></div><div class="nb-lab">${m.w ? 'Slide to mark as rewatched' : 'Slide to mark as watched'}</div><div class="nb-knob">${NB_CK}<div class="nb-ring"></div></div></div>`
             : `<div class="nb-wait">${days === null ? 'Release date <b>TBA</b>' : days <= 1 ? 'Out <b>' + (days ? 'tomorrow' : 'today') + '</b>' : 'Out in <b>' + days + '</b> days'}</div>`}</div>`;
@@ -4323,7 +4348,7 @@ function drawMo(keepScroll) {
     if (k !== 's' && !mo.edit) { const G = DB.mgroups.find(x => x.id === id), f = grpFilms(G);
         win.querySelectorAll('.big .ep').forEach(el => { const m = f[+el.dataset.e]; if (m && mOut(m)) el.dataset.mw = m.id; }); }
     const nb = win.querySelector('.body'); if (nb && sc) nb.scrollTop = sc;
-    const fc = win.querySelector('.fcard'); if (fc) { filmHook(fc); fitFk(fc); requestAnimationFrame(() => fitFk(fc)); }
+    const fc = win.querySelector('.fcard'); if (fc) { filmHook(fc); fitFk(fc); requestAnimationFrame(() => fitFk(fc)); avFill(fc); }
     { const sb = win.querySelector('.soc .bd'); if (sb) { soFit(sb); setTimeout(() => { if (sb.isConnected) soFit(sb); }, 420); } }
     { const ta = win.querySelector('.big.tile .tart'), tm = k === 's' && MV(id); if (ta && tm && (mo.tile !== 's' || tm.pp)) hiFilm(tm, mo.tile === 'b').then(src => { if (src && win.contains(ta)) hiPut(ta, src); }); }      // the sharp copy
     const tp = win.querySelector('.big.tp'); if (tp) { const B = tp.getBoundingClientRect(), A = tp.querySelector('.tart').getBoundingClientRect(), wl = (A.left - win.getBoundingClientRect().left) / 2, wr = (A.right + win.getBoundingClientRect().right) / 2;      // a poster's round buttons: halfway between the window's edge and the poster
@@ -5516,7 +5541,7 @@ function artStat() {
 let artStatT = 0;
 const artStatLive = () => { if (artStatT) return; artStatT = setTimeout(() => { artStatT = 0; const el = $('artStat'); if (el) el.innerHTML = artStat(); }, 300); };
 // the app's version: bumped with sw.js's CACHE every update, so the two always match
-const APP_V = 294;
+const APP_V = 295;
 // ===== Storage (v294): what the save file weighs now and at the next save, what's taking the room, the real limit on this phone
 // (found by writing test data until the browser refuses, then removed), and the browser's database of descriptions, cast and photos.
 // Sizes are counted the way the browser counts local storage (by characters), so used, next and limit are all the same unit.
@@ -6420,6 +6445,8 @@ function settingsPage() {
         <div class="note">Optional. With your own TMDB API key, what you browse (suggestions, film search, cast and crew, episode dates) comes from TMDB, which has no real limit, so Trakt calls are kept for your history and sync. Paste the API Key (or the longer Read Access Token). It stays on this device only.</div>
         <div class="lbl">TMDB API key</div><input class="fld mono" id="tmk" value="${esc(s.tmk || '')}" autocomplete="off">
         <div class="brow"><div class="btn" data-x="savetm">Save and test</div></div>
+        <div class="lbl">Where to watch: country (two letters, as US, GB, CA)</div><input class="fld mono" id="avr" value="${esc(s.avr || 'US')}" maxlength="2" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase">
+        <div class="note">Released films show if they're on a streaming service, to rent or buy digitally, or out on disc there. Where to watch from JustWatch, through TMDB.</div>
         <div class="dv" style="--dv:#000;margin-top:18px">YouTube</div>
         <div class="note">For the YouTube tab. A free key from Google lets the app list every video on the channels you add (it can't see your watch history: you tick videos off here). It stays on this device only.</div>
         <div class="note">1. Go to <b>console.cloud.google.com</b> and sign in with your Google account.<br>2. At the top, open the project menu and tap <b>New project</b>. Name it anything (Series Map) and create it.<br>3. Open <b>APIs &amp; Services › Library</b>, search for <b>YouTube Data API v3</b> and tap <b>Enable</b>.<br>4. Open <b>APIs &amp; Services › Credentials</b>, tap <b>Create credentials › API key</b>, and copy the key.<br>5. Optional but safer: edit the key, set <b>Website restrictions</b> to the address below and <b>API restrictions</b> to YouTube Data API v3.<br>6. Paste the key below and tap Save and test.</div>
@@ -6434,6 +6461,7 @@ function wireSettings() {
     $('cid').onchange = keep;
     app.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => navigator.clipboard.writeText(b.dataset.copy).then(() => toast('Copied'), () => toast('Could not copy')));
     on('savek', () => { keep(); });
+    { const a = $('avr'); if (a) a.onchange = () => { const v = a.value.trim().toUpperCase(); s.avr = /^[A-Z]{2}$/.test(v) ? v : 'US'; a.value = s.avr; save(); toast('Where to watch: ' + s.avr); }; }      // v295
     on('savetm', () => { s.tmk = $('tmk').value.trim(); TM.bad = 0; save(); if (!s.tmk) return toast('TMDB key removed');
         TM.get('/movie/550').then(() => toast('TMDB key works'), e => toast(/401/.test(e.message) ? 'TMDB refused that key' : 'Could not reach TMDB')); });
     on('saveyt', () => { s.ytk = $('ytk').value.trim(); YT.bad = 0; save(); if (!s.ytk) return toast('YouTube key removed');
