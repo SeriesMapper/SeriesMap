@@ -414,6 +414,7 @@
     .lwrc.yes { background: var(--gold); color: #111; } .lwrc.unk { color: #6a5c8a; } .lwrc.part { background: conic-gradient(var(--done) var(--p), #fff 0); }
     .lwrn { right: 0; top: 0; background: #fff; color: #111; font: 800 10px/1 Arial, Helvetica, sans-serif; font-variant-numeric: lining-nums tabular-nums; padding: 1px 0 0 7px; }
     .lwrn.d2 { font-size: 9px; letter-spacing: -.6px; padding-left: 5px; }
+    .lwr svg.lwq { width: 19px; height: 19px; } .lwk.two .lwr svg.lwq, .lwk.two svg.lwq { width: 16px; height: 16px; }      /* v291 */
     .lwo .lwoc { width: 30px; height: 30px; flex: none; align-self: center; margin: 0 10px 0 4px; box-sizing: border-box; border-radius: 50%; }      /* v273: a plain round, no ring; v268: the owned round, as on the tiles: grey none, green some, gold all */
     .lwo .lwoc.o-n { background: #9a9a9a; } .lwo .lwoc.o-p { background: var(--done); } .lwo .lwoc.o-a { background: var(--gold); } .lwo .lwoc svg { width: 70%; height: 70%; }
     .lwo.off { opacity: .45; cursor: default; } .lwo.lws.off { cursor: pointer; }
@@ -2704,7 +2705,7 @@ const lwT = at => dShort(at), lwSE = (s, e) => s > 999 ? s + ' · #' + e : 'S' +
 const lwHM = at => new Date(at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 const lwOrd = n => n + (['th', 'st', 'nd', 'rd'][(n % 100 - 20) % 10] || ['th', 'st', 'nd', 'rd'][n % 100] || 'th');
 const lwByNew = (a, b) => (b.at ? Date.parse(b.at) : -1) - (a.at ? Date.parse(a.at) : -1);
-const LW_Q = '<svg viewBox="0 0 24 24"><path d="M9.2 9a3 3 0 1 1 4.2 2.8c-.9.4-1.4 1.1-1.4 2v.7"/><circle cx="12" cy="18" r=".6" fill="currentColor"/></svg>',
+const LW_Q = '<svg class="lwq" viewBox="0 0 24 24"><path d="M8.3 7.9a3.7 3.7 0 1 1 5.4 3.3c-1.1.6-1.7 1.4-1.7 2.5"/><circle cx="12" cy="19.8" r="2.15" fill="currentColor" stroke="none"/></svg>',      // v291: drawn like the checks, round ends
     LW_K = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>', LW_BG = { no: '#e3e3e3', unk: '#8a7ca8', yes: 'var(--done)', soon: '#cfcfcf' };
 // the round(s) in a card's right end: a check (or ? or empty); more than one play, a second round with the count, beside it, behind
 const lwRounds = (m, n, pct) => m === 'part' ? `<span class="lwk"><span class="lwrc part" style="--p:${pct}%"></span></span>`
@@ -5467,7 +5468,7 @@ function artStat() {
 let artStatT = 0;
 const artStatLive = () => { if (artStatT) return; artStatT = setTimeout(() => { artStatT = 0; const el = $('artStat'); if (el) el.innerHTML = artStat(); }, 300); };
 // the app's version: bumped with sw.js's CACHE every update, so the two always match
-const APP_V = 290;
+const APP_V = 291;
 function dataPage() {
     return `<div class="dv" style="--dv:#000">Version</div><div class="vcard" id="vcard"><div class="vrow"><span>This app</span><b>v${APP_V}</b></div><div class="vrow"><span>Saved for offline</span><b id="v-off">…</b></div><div class="vrow"><span>Newest online</span><b id="v-new">…</b></div><div class="vst" id="v-st"></div></div>
         <div class="dv" style="--dv:#000">Collection</div><div class="note">Every season, episode and film as a simple node, all in one window, no scrolling.</div>
