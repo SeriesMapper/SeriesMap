@@ -1810,7 +1810,10 @@ async function showStatus(S) {
     try { const r = await T.show(S.trakt); S.tst = { at: Date.now(), st: (r && r.status) || '' }; save(); if (big === S.id) drawNextBox(false, true); } catch (e) {}
 }
 async function epSummary(S, q, e) {
-    const ep = S.seasons[q].eps[e]; if (ep.d !== undefined || ep.dq || !S.trakt) return; ep.dq = 1;
+    const ep = S.seasons[q].eps[e];
+    if (S.yt) { if (ep.d !== undefined || ep.dq || !ep.yv) return; ep.dq = 1; const d = await DRAWDB.get('dt', 'yd:' + ep.yv); ytDesc(ep, d || ''); delete ep.dq;
+        const el = $('nextbox').querySelector(`.nb-d[data-k="${S.id}:${q}:${e}"] span`); if (el) { el.textContent = ep.d; nbLines(el.closest('.nb-ep')); } return; }
+    if (ep.d !== undefined || ep.dq || !S.trakt) return; ep.dq = 1;
     await new Promise(ok => setTimeout(ok, 750));      // after the coin's zoom: the kept series can be big to read
     const kept = await DRAWDB.get('dt', 's:' + S.id), x = kept && kept.e[(S.seasons[q].n ?? q + 1) + ':' + (ep.n || e + 1)];      // filled in for the backup already: no need to ask
     if (x) { ep.d = x[0]; save(); }
@@ -4399,6 +4402,8 @@ const YT = { key: () => (DB.settings.ytk || '').trim(), bad: 0, ok: () => !!YT.k
             if (/referer|Referer/.test(er.message || '')) throw new Error('The key\'s website restriction blocks this address');
             throw new Error(er.message || 'YouTube said ' + r.status); }
         return r.json(); } };
+// v283: on the video, but never saved with it (not enumerable, so JSON leaves it out)
+const ytDesc = (e, d) => Object.defineProperty(e, 'd', { value: d, enumerable: false, writable: true, configurable: true });
 const ytImg = u => u ? `<img src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : '';
 const ytDur = d => { const m = /P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/.exec(d || '') || []; return (+m[1] || 0) * 86400 + (+m[2] || 0) * 3600 + (+m[3] || 0) * 60 + (+m[4] || 0); };
 // a channel link, /channel/UC… id, @handle, /user/ name or just the handle
@@ -4417,18 +4422,21 @@ async function ytVideos(up, known, prog) { const out = []; let tok = '';
     for (let pg = 0; pg < 400; pg++) { const j = await YT.get('playlistItems', Object.assign({ part: 'snippet,contentDetails', playlistId: up, maxResults: 50 }, tok ? { pageToken: tok } : {})); let stop = false;
         for (const it of j.items || []) { const v = it.contentDetails.videoId, sn = it.snippet || {}; if (known && known.has(v)) { stop = true; break; }
             if (/^(Private|Deleted) video$/.test(sn.title || '')) continue;
-            out.push({ v, t: sn.title || 'Video', d: (sn.description || '').slice(0, 800), a: it.contentDetails.videoPublishedAt || sn.publishedAt }); }
+            out.push({ v, t: sn.title || 'Video', d: sn.description || '', a: it.contentDetails.videoPublishedAt || sn.publishedAt }); }
         if (prog) prog(out.length, (j.pageInfo || {}).totalResults); tok = j.nextPageToken; if (stop || !tok) break; }
     for (let i = 0; i < out.length; i += 50) { const b = out.slice(i, i + 50), j = await YT.get('videos', { part: 'contentDetails,liveStreamingDetails,snippet', id: b.map(x => x.v).join(','), maxResults: 50 }), by = new Map((j.items || []).map(x => [x.id, x]));
         b.forEach(x => { const y = by.get(x.v); if (!y) return; x.r = Math.max(1, Math.round(ytDur((y.contentDetails || {}).duration) / 60)); const L = y.liveStreamingDetails;
             if ((y.snippet || {}).liveBroadcastContent === 'upcoming' && L && L.scheduledStartTime) x.a = L.scheduledStartTime; }); }
+    await DRAWDB.put('dt', out.filter(x => x.d).map(x => ['yd:' + x.v, x.d]));
     return out; }
 // videos into years, oldest first: each year a season, numbered from 1 (ticks and owned marks stay with their videos)
 function ytPlace(S, vids) { const all = S.seasons.flatMap(s => s.eps), have = new Map(all.map(e => [e.yv, e]));
-    vids.forEach(x => { const e = have.get(x.v); if (e) { if (!e.w && x.a) e.a = new Date(x.a).toISOString(); return; } all.push({ t: x.t, a: new Date(x.a || Date.now()).toISOString(), r: x.r || 0, d: x.d, yv: x.v }); });
+    vids.forEach(x => { const e = have.get(x.v); if (e) { if (!e.w && x.a) e.a = new Date(x.a).toISOString(); return; } all.push(ytDesc({ t: x.t, a: new Date(x.a || Date.now()).toISOString(), r: x.r || 0, yv: x.v }, x.d || '')); });
     all.sort((a, b) => Date.parse(a.a) - Date.parse(b.a)); const by = new Map(); all.forEach(e => { const y = new Date(e.a).getFullYear(); if (!by.has(y)) by.set(y, []); by.get(y).push(e); });
     S.seasons = [...by].sort((a, b) => a[0] - b[0]).map(([y, eps]) => ({ n: y, eps: eps.map((e, i) => { e.n = i + 1; return e; }) })); if (S.seasons.length) S.year = S.seasons[0].n; }
 const ytBusy = new Set();
+(() => { const L = []; DB.yt.forEach(S => S.seasons.forEach(s => s.eps.forEach(e => { if (Object.prototype.propertyIsEnumerable.call(e, 'd')) { if (e.d) L.push(['yd:' + e.yv, e.d]); const d = e.d; delete e.d; ytDesc(e, d); } })));
+    if (L.length) DRAWDB.put('dt', L).then(() => save()); })();
 async function ytSync(S) { if (!YT.ok() || !S.ytu || ytBusy.has(S.id)) return 0; ytBusy.add(S.id);
     try { const before = total(S), v = await ytVideos(S.ytu, new Set(S.seasons.flatMap(s => s.eps).map(e => e.yv).filter(Boolean)));
         const up = S.seasons.flatMap(s => s.eps).filter(e => e.yv && !e.w && Date.parse(e.a) > Date.now()); if (up.length) { const j = await YT.get('videos', { part: 'liveStreamingDetails,snippet', id: up.slice(0, 50).map(e => e.yv).join(',') });
@@ -5373,7 +5381,7 @@ function artStat() {
 let artStatT = 0;
 const artStatLive = () => { if (artStatT) return; artStatT = setTimeout(() => { artStatT = 0; const el = $('artStat'); if (el) el.innerHTML = artStat(); }, 300); };
 // the app's version: bumped with sw.js's CACHE every update, so the two always match
-const APP_V = 282;
+const APP_V = 283;
 function dataPage() {
     return `<div class="dv" style="--dv:#000">Version</div><div class="vcard" id="vcard"><div class="vrow"><span>This app</span><b>v${APP_V}</b></div><div class="vrow"><span>Saved for offline</span><b id="v-off">…</b></div><div class="vrow"><span>Newest online</span><b id="v-new">…</b></div><div class="vst" id="v-st"></div></div>
         <div class="dv" style="--dv:#000">Collection</div><div class="note">Every season, episode and film as a simple node, all in one window, no scrolling.</div>
