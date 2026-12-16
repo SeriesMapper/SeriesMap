@@ -474,6 +474,12 @@
     .mdec .shelf { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 calc(-1 * var(--margin, 4px)); padding: 0 var(--margin, 4px) 2px; scroll-snap-type: x proximity; }
     .mdec .shelf::-webkit-scrollbar { display: none; } .mdec .shelf .ps { flex: none; width: 104px; scroll-snap-align: start; }
     .mcards .oc .cks { background: var(--panel); } .mcards .oc .cks .rnd.on { background: var(--gold); }
+    .stcard .vrow b i { font: 700 12px Arial, sans-serif; font-style: normal; color: rgba(255,255,255,.55); letter-spacing: .02em; }      /* v294: Storage */
+    .stbar { position: relative; height: 14px; margin: 4px 0 6px; border: 3px solid #000; border-radius: 9px; background: #fff; overflow: hidden; } .stbar i { position: absolute; left: 0; top: 0; bottom: 0; }
+    .stbar i.nx { background: repeating-linear-gradient(135deg, rgba(0,0,0,.35) 0 4px, rgba(0,0,0,.12) 4px 8px); }
+    .stparts { margin: 6px 0; padding: 6px 0; border-top: 1px solid rgba(255,255,255,.12); border-bottom: 1px solid rgba(255,255,255,.12); }
+    .stp { display: grid; grid-template-columns: 1fr 80px 66px; align-items: center; gap: 8px; padding: 2px 0; font: 700 12px Arial, sans-serif; color: rgba(255,255,255,.75); }
+    .stp b { text-align: right; color: #fff; } .stpb { height: 6px; border-radius: 3px; background: rgba(255,255,255,.12); overflow: hidden; } .stpb i { display: block; height: 100%; background: rgba(255,255,255,.7); }
     .vcard { background: var(--bg-2); border: var(--border-width) solid #000; border-radius: 18px; padding: 10px 14px; margin: 0 0 6px; }
     .vcard .vrow { display: flex; justify-content: space-between; align-items: baseline; font: 800 12px Arial, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: rgba(255,255,255,.6); padding: 3px 0; }
     .vcard .vrow b { font: 800 17px Arial, sans-serif; color: #fff; letter-spacing: .02em; }
@@ -3515,6 +3521,11 @@ function moviesPageHTML() {
 // to come, as before) and Watch log (every play of the last six months, newest first), for the films, series or channels shown
 const HSECS = [['rel', 'Released', 'var(--color-2)'], ['soon', 'Upcoming', 'var(--color-6)'], ['log', 'Watch log', 'var(--color-4)']];
 const hsecNow = () => DB.settings.hsec || 'rel';
+// v293: the plays read only, never kept: epLog and mLog save a log onto every watched episode and film, which filled the storage
+function epPlays(e) { const n = e.w ? (e.pl || 1) : 0, wa = realAt(e.wa) || null;
+    if (Array.isArray(e.log) && e.log.length === n && (!n || (e.log.map(x => x.at).filter(Boolean).sort().pop() || null) === wa)) return e.log;
+    return n ? [{ at: wa }].concat(Array.from({ length: n - 1 }, () => ({ at: null }))) : []; }
+function mPlays(m) { return m.log || (m.w ? [{ at: realAt(m.wa) }].concat(Array.from({ length: Math.max(0, (m.plays || 1) - 1) }, () => ({ at: null }))) : []); }
 function historyPage(film) { const sec = hsecNow(); if (sec === 'soon') return film ? moviesSoon() : upcomingPage();
     const now = Date.now(), from = new Date(new Date().setHours(0, 0, 0, 0)).setMonth(new Date().getMonth() - 6), d0 = t => new Date(t).setHours(0, 0, 0, 0);
     const day = t => { const n = Math.round((d0(now) - d0(t)) / 864e5), d = new Date(t);
@@ -3528,7 +3539,7 @@ function historyPage(film) { const sec = hsecNow(); if (sec === 'soon') return f
             <div class="bd"><span class="k ell">${[m.rt ? m.rt + ' min' : '', G ? esc(G.name) : ''].filter(Boolean).join(' · ') || '—'}</span><span class="et ell">${esc(m.t)}</span><span class="mt ell">${line}</span></div>
             <span class="cks un${wd ? ' wd' : ''}">${ago(t)}</span></div>`; };
         if (sec === 'rel') DB.movies.forEach(m => { if (!m.rel) return; const t = new Date(m.rel + 'T00:00').getTime(); if (t >= from && t <= now) items.push({ t, html: card(m, 'Out ' + esc(mDay(m.rel)) + (m.w ? ' · Watched' : ''), t, m.w) }); });
-        else DB.movies.forEach(m => { if (!m.w) return; const L = mLog(m); L.forEach((x, i) => { const t = x.at ? Date.parse(x.at) : 0; if (t >= from && t <= now + 864e5)
+        else DB.movies.forEach(m => { if (!m.w) return; const L = mPlays(m); L.forEach((x, i) => { const t = x.at ? Date.parse(x.at) : 0; if (t >= from && t <= now + 864e5)
             items.push({ t, html: card(m, 'Watched ' + hm(t) + (L.length > 1 ? ' · ' + lwOrd(L.length - i) + ' play' : ''), t, 1) }); }); });
     } else {
         const card = (S, s, q, e, k, line, t, wd) => `<div class="oc v5 up${S.yt ? ' ytsq' : ''}" data-open="${S.id}" style="--cloth:var(--${S.color})"><span class="art-sec" data-art-for="${S.id}" data-sn="${s.n || q + 1}" style="background:#000"><b class="se">${S.yt ? String(s.n).slice(2) + '<br>#' + (e.n || k + 1) : 'S' + (s.n || q + 1) + '<br>E' + (e.n || k + 1)}</b>${poster(S, s.n || q + 1)}</span>
@@ -3536,7 +3547,7 @@ function historyPage(film) { const sec = hsecNow(); if (sec === 'soon') return f
             <span class="cks un${wd ? ' wd' : ''}">${ago(t)}</span></div>`;
         DB.shows.forEach(S => S.seasons.forEach((s, q) => s.eps.forEach((e, k) => {
             if (sec === 'rel') { const t = e.a ? Date.parse(e.a) : 0; if (t >= from && t <= now) items.push({ t, html: card(S, s, q, e, k, (S.yt ? 'Out ' : 'Aired ') + hm(t) + (e.w ? ' · Watched' : ''), t, e.w) }); return; }
-            if (!e.w) return; const L = epLog(e); L.forEach((x, i) => { const t = x.at ? Date.parse(x.at) : 0; if (t >= from && t <= now + 864e5)
+            if (!e.w) return; const L = epPlays(e); L.forEach((x, i) => { const t = x.at ? Date.parse(x.at) : 0; if (t >= from && t <= now + 864e5)
                 items.push({ t, html: card(S, s, q, e, k, 'Watched ' + hm(t) + (L.length > 1 ? ' · ' + lwOrd(L.length - i) + ' play' : ''), t, 1) }); }); })));
     }
     if (!items.length) return `<div class="empty">${sec === 'rel' ? 'NOTHING RELEASED IN THE LAST 6 MONTHS' : 'NO WATCHES IN THE LAST 6 MONTHS'}</div>`;
@@ -5505,9 +5516,44 @@ function artStat() {
 let artStatT = 0;
 const artStatLive = () => { if (artStatT) return; artStatT = setTimeout(() => { artStatT = 0; const el = $('artStat'); if (el) el.innerHTML = artStat(); }, 300); };
 // the app's version: bumped with sw.js's CACHE every update, so the two always match
-const APP_V = 292;
+const APP_V = 294;
+// ===== Storage (v294): what the save file weighs now and at the next save, what's taking the room, the real limit on this phone
+// (found by writing test data until the browser refuses, then removed), and the browser's database of descriptions, cast and photos.
+// Sizes are counted the way the browser counts local storage (by characters), so used, next and limit are all the same unit.
+const ST_MAX = 'seriesmap.lsmax';
+const stMB = n => n >= 1073741824 ? (n / 1073741824).toFixed(1) + ' GB' : n >= 1048576 ? (n / 1048576).toFixed(n >= 10485760 ? 1 : 2) + ' MB' : n >= 1024 ? Math.round(n / 1024) + ' KB' : n > 0 ? '<1 KB' : '0 KB';
+function stUsed() { let n = 0; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); n += k.length + (localStorage.getItem(k) || '').length; } } catch (e) {} return n; }
+function stNext() { try { const now = (localStorage.getItem(KEY) || '').length, nx = JSON.stringify(Object.assign({}, DB, { shows: DB.tv, tv: undefined })).length; return { now, nx }; } catch (e) { return { now: 0, nx: 0 }; } }
+function stMax() { try { return +localStorage.getItem(ST_MAX) || 0; } catch (e) { return 0; } }
+function stProbe() {      // the most that can still be written, by halving, then put back as it was
+    const K = 'seriesmap.probe', used = stUsed(); let lo = 0, hi = 64 * 1048576;
+    try { localStorage.removeItem(K); } catch (e) {}
+    const fits = n => { try { localStorage.setItem(K, 'x'.repeat(Math.max(0, n - K.length))); return true; } catch (e) { return false; } };
+    while (hi - lo > 1024) { const mid = Math.floor((lo + hi) / 2); if (fits(mid)) lo = mid; else hi = mid; }
+    try { localStorage.removeItem(K); } catch (e) {}
+    const max = used + lo; try { localStorage.setItem(ST_MAX, String(max)); } catch (e) {} return max; }
+let stDb = null;      // { usage, quota } of the browser's database and caches
+function stHtml() { const used = stUsed(), { now, nx } = stNext(), max = stMax(), lim = max || 5242880, after = used - now + nx, p = Math.min(1, used / lim), pn = Math.min(1, after / lim);
+    const col = f => f >= .95 ? '#c85a5a' : f >= .85 ? '#d6a21e' : 'var(--done)';
+    const parts = [['TV', DB.tv], ['YouTube', DB.yt], ['Movies', DB.movies], ['Franchises and playlists', DB.mgroups], ['Settings', DB.settings]].map(([l, v]) => { let n = 0; try { n = JSON.stringify(v || null).length; } catch (e) {} return [l, n]; });
+    const other = Math.max(0, used - now); if (other) parts.push(['Caches and logs', other]);
+    const big = parts.filter(x => x[1] > 64).sort((a, b) => b[1] - a[1]), tot = big.reduce((a, x) => a + x[1], 0) || 1;
+    return `<div class="vrow"><span>Save file</span><b>${stMB(used)} <i>of ${stMB(lim)}${max ? '' : ' (about)'}</i></b></div>
+        <div class="stbar"><i style="width:${(p * 100).toFixed(1)}%;background:${col(p)}"></i>${pn > p ? `<i class="nx" style="left:${(p * 100).toFixed(1)}%;width:${((pn - p) * 100).toFixed(1)}%"></i>` : ''}</div>
+        <div class="vrow"><span>Space left</span><b style="color:${col(p)}">${stMB(Math.max(0, lim - used))}</b></div>
+        <div class="vrow"><span>Next save</span><b>${Math.abs(nx - now) < 1024 ? stMB(after) : (nx > now ? '+' : '−') + stMB(Math.abs(nx - now)) + ' · ' + stMB(after)}</b></div>
+        <div class="stparts">${big.map(([l, n]) => `<div class="stp"><span>${esc(l)}</span><span class="stpb"><i style="width:${(n / tot * 100).toFixed(1)}%"></i></span><b>${stMB(n)}</b></div>`).join('')}</div>
+        <div class="vrow"><span>Details cache</span><b>${stDb ? stMB(stDb.usage) + ' <i>of ' + stMB(stDb.quota) + '</i>' : '…'}</b></div>
+        <div class="vst">${max ? '' : 'Measuring this phone\'s limit…'}</div>`; }
+function stDraw() { const c = $('stcard'); if (c) c.innerHTML = stHtml(); }
+function stWire(force) {
+    if (navigator.storage && navigator.storage.estimate) navigator.storage.estimate().then(e => { stDb = { usage: e.usage || 0, quota: e.quota || 0 }; stDraw(); }).catch(() => {});
+    if (force || !stMax()) setTimeout(() => { if (!$('stcard')) return; stProbe(); stDraw(); if (force) toast('Limit measured: ' + stMB(stMax())); }, 250);
+}
 function dataPage() {
     return `<div class="dv" style="--dv:#000">Version</div><div class="vcard" id="vcard"><div class="vrow"><span>This app</span><b>v${APP_V}</b></div><div class="vrow"><span>Saved for offline</span><b id="v-off">…</b></div><div class="vrow"><span>Newest online</span><b id="v-new">…</b></div><div class="vst" id="v-st"></div></div>
+        <div class="dv" style="--dv:#000">Storage</div><div class="vcard stcard" id="stcard">${stHtml()}</div>
+        <div class="brow"><div class="btn" data-x="stmeasure">Measure the limit again</div></div>
         <div class="dv" style="--dv:#000">Collection</div><div class="note">Every season, episode and film as a simple node, all in one window, no scrolling.</div>
         <div class="brow"><div class="btn" data-x="wall">View all seasons</div><div class="btn" data-x="ewall">View all episodes</div><div class="btn" data-x="fwall">View all films</div></div>
         <div class="dv" style="--dv:#000">Views</div><div class="note">How your watching has flowed over time, and what's become of every series you've added.</div>
@@ -5723,11 +5769,12 @@ async function autoUpdate(now) {
 }
 setTimeout(() => autoUpdate(true), 3000); addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') autoUpdate(); }); setInterval(() => autoUpdate(), 30 * 6e4);
 function wireData() {
-    vCheck();
+    vCheck(); stWire(false);
     const on = (x, f) => { const b = app.querySelector(`[data-x=${x}]`); if (b) b.onclick = f; };
     // the settings go in too (Discover's tally and passes, the TMDB key, what's been brought in from Trakt, tabs and views), all but the Trakt sign-in, which stays on the phone
     on('tmpdays', tmpDays);      // TEMP-DAYS
     on('addlog', openAddLog);
+    on('stmeasure', () => stWire(true));
     const bk = $('bkfill'); if (bk) bk.onclick = e => { const b = e.target.closest('[data-x]'); if (!b) return; e.stopPropagation(); const x = b.dataset.x;
         if (x === 'bfcount') bfCount(); if (x === 'bfgo') bfGo(); if (x === 'bfstop') { BF.ph = 'pause'; bfDraw(); } };
     on('saveb', async () => { const set = Object.assign({}, DB.settings); delete set.token; delete set.user;
