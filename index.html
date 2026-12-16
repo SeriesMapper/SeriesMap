@@ -3984,7 +3984,8 @@ function soFlyHome(fl, el, done) { const r = el.getBoundingClientRect(), as = fl
     setTimeout(() => { fl.remove(); el.style.visibility = ''; done && done(); }, 840); }
 // a long title shrinks (down to 12px) until it and every tag fit
 function soFit(bd) { const t = bd.querySelector('.so-t'), g = bd.querySelector('.so-g'); if (!t || !g) return; const kids = [...g.children];
-    kids.forEach(k => { k.style.fontSize = ''; let fs = parseFloat(getComputedStyle(k).fontSize); while (k.scrollWidth > k.clientWidth + 1 && fs > 6) { fs -= .5; k.style.fontSize = fs + 'px'; } });      // a long tag gets smaller to fit whole, not cut off
+    const over = k => { const c = getComputedStyle(k), rg = document.createRange(); rg.selectNodeContents(k); return rg.getBoundingClientRect().width > k.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight) - .5; };      // v288: measured to the fraction of a pixel (a tag a hair too long was cut)
+    kids.forEach(k => { k.style.fontSize = ''; let fs = parseFloat(getComputedStyle(k).fontSize); while (over(k) && fs > 6) { fs -= .5; k.style.fontSize = fs + 'px'; } });      // a long tag gets smaller to fit whole, not cut off
     const need = kids.reduce((a, k) => a + k.offsetHeight, 0) + 3 * Math.max(0, kids.length - 1) + 8, room = bd.clientHeight - 20;
     for (let fs = 22; fs >= 12; fs--) { t.style.fontSize = fs + 'px'; if (t.offsetHeight + need <= room) break; } }
 const soTag = (c, t, id) => `<em class="tg ${c}"${id ? ` id="${id}"` : ''}>${esc(t)}</em>`;
@@ -3998,18 +3999,19 @@ async function soInfoT(S) { if (!TM.ok()) return null; const t = await tvTmdb(S)
     const r = await tkGet('tr:' + id, 30, async () => { const j = await TM.get('/tv/' + id + '?append_to_response=content_ratings'), cr = ((j.content_ratings || {}).results || []), us = cr.find(x => x.iso_3166_1 === 'US') || cr[0];
         return { r: j.vote_average || 0, c: (us && us.rating) || '', g: (j.genres || []).map(x => x.name) }; }).catch(() => null); return r ? (r.v || r) : null; }
 function soTagsM(m) { const out = mOut(m), n = mLog(m).length, rate = mrRate.get(m.id);
-    return [m.y ? soTag('yr', m.y) : '', m.rt ? soTag('ln', m.rt + ' min') : '', soTag('ln', [m.cert || 'Not rated', soScore(rate)].filter(Boolean).join(' · '), 'so-rate'),
-        ...(m.g || []).slice(0, 3).map(g => soTag('gn', g)),
+    return [m.y ? soTag('yr', m.y) : '', m.rt ? soTag('ln', m.rt + ' min') : '',      // v288: no rating tag; one genre, the top one
+        soTag('gn', (m.g || [])[0] || 'Unknown genre'),
         soTag('rl', m.rel ? (out ? 'Released ' : 'Releases ') + sDate(m.rel) : out ? 'Released' : 'Release TBA'),
         m.w ? soTag('wt', (m.wa ? 'Watched ' + sDate(m.wa) : 'Watched') + xN(n)) : soTag('no', out ? 'Not watched' : 'Not out yet'),
         mOwn(m) ? soTag('ow', 'Owned') : soTag('no', 'Not owned')].join(''); }
 function soTagsT(S, X) { const n = total(S), w = seen(S), lw = lastWatched(S), eps = S.seasons.flatMap(s => s.eps), first = eps.map(e => e.a).filter(a => realAt(a)).sort()[0];
     const oe = eps.filter(e => e.o).length, ae = eps.filter(e => aired(e)), all = ae.length && ae.every(e => e.o), gs = ((X && X.g && X.g.length ? X.g : (S.tvm && S.tvm.g) || [])).slice(0, 3);
     const days = lw ? Math.max(0, Math.round((new Date().setHours(0, 0, 0, 0) - new Date(lw).setHours(0, 0, 0, 0)) / 864e5)) : 0, lastDay = eps.filter(e => e.w && realAt(e.wa)).map(e => e.wa).sort().pop();
-    return [soTag('yr', yearsOf(S) || soYear(S) || '—'), soTag('ln', [X && X.c, X && soScore(X.r)].filter(Boolean).join(' · ') || 'Not rated', 'so-rate'), ...gs.map(g => soTag('gn', g)),
+    const ay = ae.map(e => realAt(e.a) && new Date(e.a).getFullYear()).filter(Boolean), span = ay.length ? Math.max(...ay) - Math.min(...ay) + 1 : 0;      // first year aired to the last (or latest)
+    return [soTag('yr', yearsOf(S) || soYear(S) || '—'), soTag('gn', gs[0] || 'Unknown genre'),
         soTag('rl', first ? 'Premiered ' + sDate(first) : 'Premiere TBA'),
         n && w === n ? soTag('wt', 'Finished' + (lastDay ? ' ' + sDate(lastDay) : '')) : w ? soTag('wt', 'Last watched ' + (!lw ? 'a while ago' : days <= 0 ? 'today' : days === 1 ? 'yesterday' : days + ' days ago')) : soTag('no', 'Not started'),
-        soTag('pg', S.seasons.length + (S.seasons.length === 1 ? ' season' : ' seasons') + ' · ' + w + ' of ' + n + ' episodes'),
+        span ? soTag('ln', span + (span === 1 ? ' year' : ' years')) : '', soTag('pg', w + ' of ' + n + (S.yt ? ' videos' : ' episodes')),
         all ? soTag('ow', 'Owned') : oe ? soTag('op', 'Owned ' + oe + ' of ' + n) : soTag('no', 'Not owned')].join(''); }
 const soBody = (t, tags) => `<span class="so-t">${esc(t)}</span><div class="so-g">${tags}</div>`;
 
@@ -4054,7 +4056,8 @@ function tvSoGrow(id, el) {
 }
 function soPutT(S, first) { const g = soG; if (!g || g.kind !== 't') return; const fl = g.fl, bd = fl.querySelector('.bd'), ck = fl.querySelector('.cks');
     bd.innerHTML = soBody(S.name, soTagsT(S, g.X)); ck.innerHTML = ''; soFit(bd);
-    if (first) { void bd.offsetWidth; requestAnimationFrame(() => { bd.classList.remove('dim'); ck.classList.remove('dim'); fl.classList.add('open'); }); } }
+    if (first) { void bd.offsetWidth; requestAnimationFrame(() => { bd.classList.remove('dim'); ck.classList.remove('dim'); fl.classList.add('open'); }); }
+    setTimeout(() => { if (soG === g) soFit(bd); }, 420); }
 function tvSoShrink(id) { const g = soG; if (!g || g.closing) return; g.closing = 1;
     const zb = [...document.querySelectorAll('.zbtn.on:not(.out)')]; zb.forEach(b => b.classList.add('out'));
     const fl = g.fl; fl.querySelector('.bd').classList.add('dim'); fl.classList.remove('open');
@@ -4246,7 +4249,7 @@ function drawMo(keepScroll) {
         win.querySelectorAll('.big .ep').forEach(el => { const m = f[+el.dataset.e]; if (m && mOut(m)) el.dataset.mw = m.id; }); }
     const nb = win.querySelector('.body'); if (nb && sc) nb.scrollTop = sc;
     const fc = win.querySelector('.fcard'); if (fc) { filmHook(fc); fitFk(fc); requestAnimationFrame(() => fitFk(fc)); }
-    { const sb = win.querySelector('.soc .bd'); if (sb) soFit(sb); }
+    { const sb = win.querySelector('.soc .bd'); if (sb) { soFit(sb); setTimeout(() => { if (sb.isConnected) soFit(sb); }, 420); } }
     { const ta = win.querySelector('.big.tile .tart'), tm = k === 's' && MV(id); if (ta && tm && (mo.tile !== 's' || tm.pp)) hiFilm(tm, mo.tile === 'b').then(src => { if (src && win.contains(ta)) hiPut(ta, src); }); }      // the sharp copy
     const tp = win.querySelector('.big.tp'); if (tp) { const B = tp.getBoundingClientRect(), A = tp.querySelector('.tart').getBoundingClientRect(), wl = (A.left - win.getBoundingClientRect().left) / 2, wr = (A.right + win.getBoundingClientRect().right) / 2;      // a poster's round buttons: halfway between the window's edge and the poster
         tp.querySelectorAll('.fzb.tl, .fzb.bl').forEach(b => b.style.left = (wl + win.getBoundingClientRect().left - B.left) + 'px'); tp.querySelectorAll('.fzb.tr, .fzb.br').forEach(b => b.style.left = (wr - B.left) + 'px'); }
@@ -5404,7 +5407,7 @@ function artStat() {
 let artStatT = 0;
 const artStatLive = () => { if (artStatT) return; artStatT = setTimeout(() => { artStatT = 0; const el = $('artStat'); if (el) el.innerHTML = artStat(); }, 300); };
 // the app's version: bumped with sw.js's CACHE every update, so the two always match
-const APP_V = 287;
+const APP_V = 288;
 function dataPage() {
     return `<div class="dv" style="--dv:#000">Version</div><div class="vcard" id="vcard"><div class="vrow"><span>This app</span><b>v${APP_V}</b></div><div class="vrow"><span>Saved for offline</span><b id="v-off">…</b></div><div class="vrow"><span>Newest online</span><b id="v-new">…</b></div><div class="vst" id="v-st"></div></div>
         <div class="dv" style="--dv:#000">Collection</div><div class="note">Every season, episode and film as a simple node, all in one window, no scrolling.</div>
