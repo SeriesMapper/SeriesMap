@@ -561,7 +561,7 @@
     .v5 .rnd.fresh { color: #2f8a45; } .v5 .rnd.pop { animation: soPop .45s cubic-bezier(.34,1.56,.64,1); }
     .v5 .rnd.nw { background: #f4f4f4; color: #8f8f8f; } .v5 .rnd.nw .ck { stroke-width: 3.8; }
     .v5 .ck { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 4.2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
-    .v5 .cks.gold { background: var(--cloth); cursor: default; } .v5 .cks.gold.ytcu { background: #fff; }
+    .v5 .cks.gold { background: var(--cloth); cursor: default; } .v5 .cks.ytcu { cursor: default; } .v5 .cks.ytcu .rnd { background: #fff; color: var(--gold); cursor: default; } .v5 .cks.ytcu .rnd svg { stroke-width: 4.2; }
     .v5 .cks.gold .rnd { background: #f6e7c2; color: #111; cursor: default; } .v5 .cks.gold .rnd.dn { background: var(--gold); }      /* caught up pale gold, complete gold (v260) */
     .v5 .cks.gold .ck2 { width: 20px; height: 20px; stroke-width: 1.6; color: #111; }
     .simple .list-divider { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 4px; }
@@ -2599,7 +2599,8 @@ function simpleCards(list) {
         const done = n && w === n, say = done ? 'Completed' : 'Coming soon…';
         return `<div class="oc v5 cu${S.yt ? ' ytsq' : ''}" data-open="${S.id}" data-tile="${S.id}" style="--cloth:var(--${S.color})">${art}
             <div class="bd"><span class="k ell">${esc(S.name)}</span><span class="et ell cu-say">${say}</span><span class="mt ell">${done ? 'Complete' : 'Caught up · next airs ' + airDay(nextAir(S))} · ${w} of ${n}${lw ? ' · ' + ago(lw) : ''}</span></div>
-            <span class="cks gold${S.yt && !done ? ' ytcu' : ''}" aria-label="${done ? 'Every episode watched' : 'Caught up'}"><span class="rnd${done || S.yt ? ' dn' : ''}">${done ? CHK2 : CHK}</span></span></div>`; };      // v299: a channel with its newest watched but not all: a gold check on white
+            ${S.yt && !done ? `<span class="cks ytcu" style="--f:${fillHeight(n ? w / n : 0).toFixed(4)}${pcOf(S) ? ';--pfill:' + pcOf(S) : ''}" aria-label="Newest watched"><span class="rnd">${CHK}</span></span>`      // v299: a channel with its newest watched, not all: its fill as it stands, a gold check on white
+            : `<span class="cks gold" aria-label="${done ? 'Every episode watched' : 'Caught up'}"><span class="rnd${done ? ' dn' : ''}">${done ? CHK2 : CHK}</span></span>`}</div>`; };
     const go = list.filter(S => nextEp(S)), rest = list.filter(S => !nextEp(S)), cu = rest.filter(S => !(total(S) && seen(S) === total(S))), fin = rest.filter(S => total(S) && seen(S) === total(S));
     return `<div class="simple z-${LIB().ssz || 'm'}">${go.map(card).join('')}${cu.length ? '<div class="list-divider"><span>Caught Up</span></div>' + cu.map(card).join('') : ''}${fin.length ? '<div class="list-divider"><span>Completed</span></div>' + fin.map(card).join('') : ''}</div>`;
 }
@@ -5607,7 +5608,7 @@ function artStat() {
 let artStatT = 0;
 const artStatLive = () => { if (artStatT) return; artStatT = setTimeout(() => { artStatT = 0; const el = $('artStat'); if (el) el.innerHTML = artStat(); }, 300); };
 // the app's version: bumped with sw.js's CACHE every update, so the two always match
-const APP_V = 299;
+const APP_V = 300;
 // ===== Storage (v294): what the save file weighs now and at the next save, what's taking the room, the real limit on this phone
 // (found by writing test data until the browser refuses, then removed), and the browser's database of descriptions, cast and photos.
 // Sizes are counted the way the browser counts local storage (by characters), so used, next and limit are all the same unit.
