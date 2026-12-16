@@ -3385,23 +3385,23 @@ const tileMarks = (st, f, own, two) => `<span class="tmk"><span class="tmr tm-${
 // v276: a series' progress colour (v277: the Simple card's right-hand fill), taken from its poster: the colour most of it is, leaving out black, white and greys;
 // worked out once a poster (again when another is picked), kept with the series. None found, or the picture can't be read: the usual green.
 const pcQ = new Set(), pcFail = new Set(); let pcBusy = false;
-const pcOf = S => { if (!S || !S.seasons) return ''; if (S.tp && (S.pcOf !== S.tp || !S.pcs) && !pcFail.has(S.tp)) { pcQ.add(S); if (!pcBusy) setTimeout(pcRun, 400); } return S.pcOf === S.tp && S.pc || ''; };
+const pcOf = S => { if (!S || !S.seasons) return ''; if (S.tp && (S.pcOf !== S.tp || !S.pcs || S.pcv !== 2) && !pcFail.has(S.tp)) { pcQ.add(S); if (!pcBusy) setTimeout(pcRun, 400); } return S.pcOf === S.tp && S.pc || ''; };
 function pcRun() { const S = pcQ.values().next().value; if (!S) { pcBusy = false; return; } pcQ.delete(S); pcBusy = true;
-    if (!S.tp || (S.pcOf === S.tp && S.pcs)) return pcRun(); const tp = S.tp, im = new Image(); im.crossOrigin = 'anonymous'; im.referrerPolicy = 'no-referrer';
-    const done = L => { const c = L[0] || ''; if (S.tp === tp) { S.pcs = L; S.pc = c; S.pcOf = tp; save(); if (win.classList.contains('setw') && win.querySelector('.pcrow[data-s="' + S.id + '"]')) openMore(S);      // a new picture: back to its most used colour
+    if (!S.tp || (S.pcOf === S.tp && S.pcs && S.pcv === 2)) return pcRun(); const tp = S.tp, im = new Image(); im.crossOrigin = 'anonymous'; im.referrerPolicy = 'no-referrer';
+    const done = L => { const c = L[0] || ''; if (S.tp === tp) { const keep = S.pcOf === tp && S.pc && L.includes(S.pc); S.pcs = L; S.pcv = 2; if (!keep) S.pc = c; S.pcOf = tp; save(); if (win.classList.contains('setw') && win.querySelector('.pcrow[data-s="' + S.id + '"]')) openMore(S);      // a new picture: back to its most used colour
             document.querySelectorAll(`.oc.v5[data-tile="${CSS.escape(S.id)}"]`).forEach(el => { if (c) el.style.setProperty('--pfill', c); else el.style.removeProperty('--pfill'); }); }
         setTimeout(pcRun, 60); };
     im.onload = () => { let c; try { c = pcPick(im); } catch (_) { pcFail.add(tp); return setTimeout(pcRun, 60); } done(c); };      // pixels it won't share: the usual green, tried again next launch
     im.onerror = () => { pcBusy = false; setTimeout(pcRun, 60); };      // offline: try again another time
     im.src = 'https://image.tmdb.org/t/p/w92' + tp; }
-function pcPick(im) { const W = 24, H = 36, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, W, H);
+function pcPick(im) { const W = 48, H = 72, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, W, H);
     const d = x.getImageData(0, 0, W, H).data, bins = [];
     for (let i = 0; i < d.length; i += 4) { const r = d[i] / 255, g = d[i + 1] / 255, b = d[i + 2] / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, c = mx - mn;
         if (c < .12 || l < .14 || l > .9) continue; const sat = c / (1 - Math.abs(2 * l - 1)); if (sat < .28) continue;      // black, white and the greys left out
         let h = mx === r ? ((g - b) / c) % 6 : mx === g ? (b - r) / c + 2 : (r - g) / c + 4; h = (h * 60 + 360) % 360;
-        const k = Math.floor(h / 20), B = bins[k] || (bins[k] = { w: 0, h: 0, s: 0, l: 0 }), wt = sat; B.w += wt; B.h += h * wt; B.s += sat * wt; B.l += l * wt; }
+        const k = Math.floor(h / 12), B = bins[k] || (bins[k] = { w: 0, h: 0, s: 0, l: 0 }), wt = sat; B.w += wt; B.h += h * wt; B.s += sat * wt; B.l += l * wt; }
     // every colour it has, most used first (v278: up to eight, for Settings to choose from)
-    return bins.filter(B => B && B.w >= 6).sort((a, b) => b.w - a.w).slice(0, 8).map(B => { const h = B.h / B.w, sa = Math.min(.85, Math.max(.45, B.s / B.w)), li = Math.min(.62, Math.max(.45, B.l / B.w));      // kept clear to read against the dark and the white
+    return bins.filter(B => B && B.w >= 1).sort((a, b) => b.w - a.w).slice(0, 8).map(B => { const h = B.h / B.w, sa = Math.min(.85, Math.max(.45, B.s / B.w)), li = Math.min(.62, Math.max(.45, B.l / B.w));      // kept clear to read against the dark and the white
         return `hsl(${h.toFixed(0)} ${(sa * 100).toFixed(0)}% ${(li * 100).toFixed(0)}%)`; }); }
 const tvMarks = S => { const n = total(S), w = seen(S), st = stateOf(S), ae = S.seasons.flatMap(s => s.eps).filter(e => aired(e)), o = ae.filter(e => e.o).length;
     return tileMarks(st === 'fresh' ? 'nw' : st === 'done' ? 'dn' : st === 'caught' ? 'cu' : 'pr', st === 'done' ? null : n ? w / n : 0, ae.length && o === ae.length ? 1 : o ? 'p' : 0, st === 'done'); };
@@ -5270,7 +5270,7 @@ function artStat() {
 let artStatT = 0;
 const artStatLive = () => { if (artStatT) return; artStatT = setTimeout(() => { artStatT = 0; const el = $('artStat'); if (el) el.innerHTML = artStat(); }, 300); };
 // the app's version: bumped with sw.js's CACHE every update, so the two always match
-const APP_V = 278;
+const APP_V = 279;
 function dataPage() {
     return `<div class="dv" style="--dv:#000">Version</div><div class="vcard" id="vcard"><div class="vrow"><span>This app</span><b>v${APP_V}</b></div><div class="vrow"><span>Saved for offline</span><b id="v-off">…</b></div><div class="vrow"><span>Newest online</span><b id="v-new">…</b></div><div class="vst" id="v-st"></div></div>
         <div class="dv" style="--dv:#000">Collection</div><div class="note">Every season, episode and film as a simple node, all in one window, no scrolling.</div>
