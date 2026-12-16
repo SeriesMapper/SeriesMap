@@ -4425,10 +4425,17 @@ async function ytVideos(up, known, prog) { const out = []; let tok = '';
             out.push({ v, t: sn.title || 'Video', d: sn.description || '', a: it.contentDetails.videoPublishedAt || sn.publishedAt }); }
         if (prog) prog(out.length, (j.pageInfo || {}).totalResults); tok = j.nextPageToken; if (stop || !tok) break; }
     for (let i = 0; i < out.length; i += 50) { const b = out.slice(i, i + 50), j = await YT.get('videos', { part: 'contentDetails,liveStreamingDetails,snippet', id: b.map(x => x.v).join(','), maxResults: 50 }), by = new Map((j.items || []).map(x => [x.id, x]));
-        b.forEach(x => { const y = by.get(x.v); if (!y) return; x.r = Math.max(1, Math.round(ytDur((y.contentDetails || {}).duration) / 60)); const L = y.liveStreamingDetails;
+        b.forEach(x => { const y = by.get(x.v); if (!y) return; x.sec = ytDur((y.contentDetails || {}).duration); x.r = Math.max(1, Math.round(x.sec / 60)); const L = y.liveStreamingDetails; x.live = !!(L && L.actualStartTime);
             if ((y.snippet || {}).liveBroadcastContent === 'upcoming' && L && L.scheduledStartTime) x.a = L.scheduledStartTime; }); }
     await DRAWDB.put('dt', out.filter(x => x.d).map(x => ['yd:' + x.v, x.d]));
     return out; }
+// v284: no Shorts or live streams. YouTube keeps every channel's long videos alone in a list named UULF + the channel id;
+// if a channel ever lacks it, the whole uploads list is read and shorts (3 minutes or less) and past streams are left out
+const ytLF = S => 'UULF' + String(S.ytc || '').slice(2);
+async function ytLoad(S, known, prog) {
+    try { const v = await ytVideos(ytLF(S), known, prog); S.ytlf = 1; return v; }
+    catch (e) { if (!/not ?found|404|cannot be found/i.test(e.message)) throw e; }
+    S.ytlf = 0; return (await ytVideos(S.ytu, known, prog)).filter(x => !x.live && !(x.sec && x.sec <= 180)); }
 // videos into years, oldest first: each year a season, numbered from 1 (ticks and owned marks stay with their videos)
 function ytPlace(S, vids) { const all = S.seasons.flatMap(s => s.eps), have = new Map(all.map(e => [e.yv, e]));
     vids.forEach(x => { const e = have.get(x.v); if (e) { if (!e.w && x.a) e.a = new Date(x.a).toISOString(); return; } all.push(ytDesc({ t: x.t, a: new Date(x.a || Date.now()).toISOString(), r: x.r || 0, yv: x.v }, x.d || '')); });
@@ -4438,15 +4445,16 @@ const ytBusy = new Set();
 (() => { const L = []; DB.yt.forEach(S => S.seasons.forEach(s => s.eps.forEach(e => { if (Object.prototype.propertyIsEnumerable.call(e, 'd')) { if (e.d) L.push(['yd:' + e.yv, e.d]); const d = e.d; delete e.d; ytDesc(e, d); } })));
     if (L.length) DRAWDB.put('dt', L).then(() => save()); })();
 async function ytSync(S) { if (!YT.ok() || !S.ytu || ytBusy.has(S.id)) return 0; ytBusy.add(S.id);
-    try { const before = total(S), v = await ytVideos(S.ytu, new Set(S.seasons.flatMap(s => s.eps).map(e => e.yv).filter(Boolean)));
+    try { const before = total(S), full = S.ytlf === undefined, v = await ytLoad(S, full ? null : new Set(S.seasons.flatMap(s => s.eps).map(e => e.yv).filter(Boolean)));
+        if (full) { const keep = new Set(v.map(x => x.v)); S.seasons.forEach(s => { s.eps = s.eps.filter(e => !e.yv || keep.has(e.yv) || (S.ytlf && Date.parse(e.a) > Date.now())); }); S.seasons = S.seasons.filter(s => s.eps.length); }
         const up = S.seasons.flatMap(s => s.eps).filter(e => e.yv && !e.w && Date.parse(e.a) > Date.now()); if (up.length) { const j = await YT.get('videos', { part: 'liveStreamingDetails,snippet', id: up.slice(0, 50).map(e => e.yv).join(',') });
             (j.items || []).forEach(y => { const e = up.find(x => x.yv === y.id), L = y.liveStreamingDetails; if (e && L) e.a = new Date(L.actualStartTime || L.scheduledStartTime || e.a).toISOString(); }); }
-        ytPlace(S, v); S.ytAt = Date.now(); S.updated = Date.now(); save(); return total(S) - before; }
+        ytPlace(S, v); S.ytAt = Date.now(); S.updated = Date.now(); save(); return Math.max(0, total(S) - before); }
     finally { ytBusy.delete(S.id); } }
 // on the YouTube tab, channels not looked at for six hours are checked, one at a time
 let ytAutoOn = false;
 async function ytAuto() { if (ytAutoOn || !YT.ok()) return; ytAutoOn = true; let n = 0;
-    try { for (const S of DB.yt.filter(S => !S.ytAt || Date.now() - S.ytAt > 6 * 36e5)) { if (!ytOn()) break; try { n += await ytSync(S); } catch (e) { break; } await new Promise(r => setTimeout(r, 800)); } }
+    try { for (const S of DB.yt.filter(S => !S.ytAt || S.ytlf === undefined || Date.now() - S.ytAt > 6 * 36e5)) { if (!ytOn()) break; try { n += await ytSync(S); } catch (e) { break; } await new Promise(r => setTimeout(r, 800)); } }
     finally { ytAutoOn = false; } if (n && ytOn() && !big && !win.classList.contains('on')) render(); }
 // Add new on the YouTube tab: find a channel, then every video on it
 let yta = null;
@@ -4472,7 +4480,7 @@ async function ytAddClick(ev) { if (!yta) return; const t = ev.target, x = t.clo
             ya: ytThumb(ch), yb: ytBanner(ch), year: new Date((ch.snippet || {}).publishedAt || Date.now()).getFullYear(), color: yta.color, added: Date.now(), updated: Date.now(), seasons: [] };
         if (!S.ytu) { yta.msg = 'That channel has no uploads list.'; return drawYtAdd(); }
         yta.busy = 'Loading videos…'; drawYtAdd();
-        try { const v = await ytVideos(S.ytu, null, (n, tot) => { if (!yta) return; yta.busy = 'Loading ' + n.toLocaleString() + (tot ? ' of ' + tot.toLocaleString() : '') + '…'; drawYtAdd(); });
+        try { const v = await ytLoad(S, null, (n, tot) => { if (!yta) return; yta.busy = 'Loading ' + n.toLocaleString() + (tot ? ' of ' + tot.toLocaleString() : '') + '…'; drawYtAdd(); });
             ytPlace(S, v); S.ytAt = Date.now(); DB.yt.push(S); save(); yta = null; closeWin(); toast(S.name + ' added · ' + v.length.toLocaleString() + ' videos'); return render(); }
         catch (e) { if (yta) { yta.busy = ''; yta.msg = e.message; drawYtAdd(); } } } }
 const TMG = { 28: 'Action', 12: 'Adventure', 16: 'Animation', 35: 'Comedy', 80: 'Crime', 99: 'Documentary', 18: 'Drama', 10751: 'Family', 14: 'Fantasy', 36: 'History', 27: 'Horror',
@@ -5381,7 +5389,7 @@ function artStat() {
 let artStatT = 0;
 const artStatLive = () => { if (artStatT) return; artStatT = setTimeout(() => { artStatT = 0; const el = $('artStat'); if (el) el.innerHTML = artStat(); }, 300); };
 // the app's version: bumped with sw.js's CACHE every update, so the two always match
-const APP_V = 283;
+const APP_V = 284;
 function dataPage() {
     return `<div class="dv" style="--dv:#000">Version</div><div class="vcard" id="vcard"><div class="vrow"><span>This app</span><b>v${APP_V}</b></div><div class="vrow"><span>Saved for offline</span><b id="v-off">…</b></div><div class="vrow"><span>Newest online</span><b id="v-new">…</b></div><div class="vst" id="v-st"></div></div>
         <div class="dv" style="--dv:#000">Collection</div><div class="note">Every season, episode and film as a simple node, all in one window, no scrolling.</div>
