@@ -970,6 +970,9 @@
     .oc.v5.ytsq .bd { padding-top: 4px; padding-bottom: 4px; justify-content: center; overflow: hidden; }
     .oc.v5.ytsq .et { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.08; }
     .oc.v5.ytsq :is(.k, .mt) { line-height: 1.2; }
+    /* v287: the picture runs 1px under the card's black edge all round, so no hairline of the colour behind it shows at the seam */
+    .oc.v5 .art-sec img { inset: -1px; width: calc(100% + 2px); height: calc(100% + 2px); max-width: none; }
+    .oc.v5 .art-sec:has(img) { background: #000 !important; }
 </style>
 </head>
 <body>
@@ -5401,7 +5404,7 @@ function artStat() {
 let artStatT = 0;
 const artStatLive = () => { if (artStatT) return; artStatT = setTimeout(() => { artStatT = 0; const el = $('artStat'); if (el) el.innerHTML = artStat(); }, 300); };
 // the app's version: bumped with sw.js's CACHE every update, so the two always match
-const APP_V = 286;
+const APP_V = 287;
 function dataPage() {
     return `<div class="dv" style="--dv:#000">Version</div><div class="vcard" id="vcard"><div class="vrow"><span>This app</span><b>v${APP_V}</b></div><div class="vrow"><span>Saved for offline</span><b id="v-off">…</b></div><div class="vrow"><span>Newest online</span><b id="v-new">…</b></div><div class="vst" id="v-st"></div></div>
         <div class="dv" style="--dv:#000">Collection</div><div class="note">Every season, episode and film as a simple node, all in one window, no scrolling.</div>
