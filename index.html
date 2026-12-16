@@ -925,6 +925,13 @@
     .ts-4 .ts-t { padding: 7px 4px; border-radius: 16px; } .ts-4 .ts-t b { font-size: 18px; } .ts-4 .ts-t span { font-size: 9px; letter-spacing: .2px; }
     .ts-c { min-height: 0; padding: 10px 12px; background: var(--bg-3); border: 3px solid rgba(255,255,255,.16); border-radius: 22px; }
     .ts-taste { flex: 1; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 14px; }
+    .ts-taste.ts-yt { display: flex; flex-direction: column; }      /* v297: a channel's years, full width */
+    .ts-yl { flex: 1; min-height: 0; display: flex; gap: 10px; } .ts-ycol { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; justify-content: flex-start; gap: 2px; }
+    .ts-ydiv { flex: none; width: 3px; align-self: stretch; border-radius: 2px; background: rgba(255,255,255,.28); }
+    .ts-yr { display: grid; grid-template-columns: 4.2ch minmax(0, 1fr) 4.6ch; align-items: center; line-height: 1; column-gap: 8px; flex: none; height: var(--yh, 20px); font: 700 var(--yfs, 14px) Arial, sans-serif; color: #fff; font-variant-numeric: tabular-nums; }
+    .ts-yl.scroll { overflow-y: auto; } .ts-yl.scroll .ts-yr { flex: none; height: 12px; }
+    .ts-yr b { height: var(--ybh, 10px); border-radius: 5px; background: rgba(255,255,255,.08); overflow: hidden; } .ts-yr b i { display: block; height: 100%; border-radius: 5px; background: #7fa7d9; }
+    .ts-yr em { font-style: normal; text-align: right; color: rgba(255,255,255,.8); }
     .ts-col { min-width: 0; display: flex; flex-direction: column; justify-content: space-evenly; }
     .ts-lab { font: 700 10px Arial, sans-serif; letter-spacing: .8px; color: rgba(255,255,255,.55); }
     .ts-cb { display: flex; flex-direction: column; gap: 4px; } .ts-cb div { display: flex; justify-content: space-between; gap: 6px; font-size: 13px; color: #fff; }
@@ -5156,9 +5163,13 @@ function tsData(film) {
             const a = e.a ? Date.parse(e.a) : NaN, y = isNaN(a) ? S.year : new Date(a).getFullYear(); if (y) add(D, Math.floor(y / 10) * 10, 1);
             const t = e.wa ? Date.parse(e.wa) : NaN; if (!isNaN(t)) day(t, r); })); });
     const dec = [...D].sort((a, b) => b[0] - a[0]).map(([k, v]) => [k + 's', v]);
+    // v297: channels by the year each video came out, every year from 2005 (YouTube's first) to this one, empty years too
+    let yrs = null; if (!film && ytOn()) { const Y = new Map(); let lo = Infinity;
+        DB.shows.forEach(S => S.seasons.forEach(s => s.eps.forEach(e => { const a = e.a ? Date.parse(e.a) : NaN, y = isNaN(a) ? +s.n || 0 : new Date(a).getFullYear(); if (!y) return; lo = Math.min(lo, y); if (e.w) add(Y, y, 1); })));
+        yrs = []; lo = Math.min(lo, 2005); for (let y = new Date().getFullYear(); y >= lo; y--)      /* every year YouTube has been around: since 2005 */ yrs.push([String(y), Y.get(y) || 0]); }
     // three shades of gold: the busiest third of days brightest
     const c = [...days.values()].map(x => x.n).sort((a, b) => a - b), t1 = c[Math.floor(c.length * .34)] || 1; let t2 = c[Math.floor(c.length * .67)] || t1; if (t2 <= t1) t2 = t1 + 1;
-    return { n, min, days, genres: [...G].sort((a, b) => b[1] - a[1]).slice(0, 30), dec, lv: k => !k ? 0 : k <= t1 ? 1 : k <= t2 ? 2 : 3 }; }
+    return { n, min, days, genres: [...G].sort((a, b) => b[1] - a[1]).slice(0, 30), dec, yrs, lv: k => !k ? 0 : k <= t1 ? 1 : k <= t2 ? 2 : 3 }; }
 function tsYear(T, Y) {
     const L = [...T.days.values()].filter(x => x.d.getFullYear() === Y).sort((a, b) => a.d - b.d), mon = TSMON.map(() => 0); let run = 0, best = 0, prev = null;
     L.forEach(x => { mon[x.d.getMonth()] += x.n; run = prev && Math.round((x.d - prev) / 864e5) === 1 ? run + 1 : 1; best = Math.max(best, run); prev = x.d; });
@@ -5176,6 +5187,12 @@ function tsGrid(T, Y) {
     labs.forEach((l, m) => s += `<text x="${(l[0] + l[1]) / 2 + cw / 2}" y="3.6" text-anchor="middle" font-size="3" font-weight="700" font-family="Arial" fill="rgba(255,255,255,.5)">${TSMON[m].toUpperCase()}</text>`);
     ['M', 'T', 'W', 'T', 'F', 'S', 'S'].forEach((d, r) => s += `<text x="-2.1" y="${top + r * cw + cw / 2 + cw * .36}" text-anchor="middle" font-size="${cw * 1.02}" font-weight="800" font-family="Arial" fill="rgba(255,255,255,.5)">${d}</text>`);
     return `<svg viewBox="0 0 100 ${top + 7 * cw}" style="width:100%;display:block;overflow:visible">${s}</svg>`; }
+// v297: a channel's years, one full-width bar each, newest first: the year at the left end, the videos watched at the right (room for 4 digits)
+function tsYrs(L) { const mx = Math.max(1, ...L.map(x => x[1]));
+    const row = ([y, v]) => `<div class="ts-yr"><span>${y}</span><b><i style="width:${v ? Math.max(2, 100 * v / mx) : 0}%;opacity:${.45 + .55 * v / mx}"></i></b><em>${tsN(v)}</em></div>`;
+    const nc = Math.max(1, Math.ceil(L.length / 25)), per = Math.ceil(L.length / nc), cols = [];      // past 25 years another column, the years shared out evenly among them
+    for (let i = 0; i < L.length; i += per) cols.push(L.slice(i, i + per));      // newest first, down the first column, then the next
+    return `<div class="ts-lab">By year</div><div class="ts-yl">${L.length ? cols.map(c => `<div class="ts-ycol">${c.map(row).join('')}</div>`).join('<i class="ts-ydiv"></i>') : '<div class="ts-note">No videos yet</div>'}</div>`; }
 function tsPage(film) {
     if (film ? !DB.movies.length : !DB.shows.length) return `<div class="empty">${film ? 'NO FILMS YET' : 'NO SERIES YET'} — ADD SOME TO SEE STATS</div>`;
     if (!film) fillRuntimes(); tsFill(film);
@@ -5187,7 +5204,7 @@ function tsPage(film) {
         return `<div class="ts-col"><div class="ts-lab">${t}</div>${L.length ? L.map(([g, v]) => `<div class="ts-cb"><div><span class="tsfit">${esc(g).replace(/^(\d{4})s$/, '$1<small class="ts-s">s</small>')}</span><b class="ts-dot"></b><em>${tsN(v)}</em></div><i style="width:${Math.max(3, 100 * v / mx)}%;background:${c};opacity:${.45 + .55 * v / mx}"></i></div>`).join('') : `<div class="ts-note">${none}</div>`}</div>`; };
     return `<div class="ts">
         <div class="ts-row ts-3">${tile(tsN(T.n), unit)}${tile(tsN(T.min / 60), 'Hours')}${tile(tsN(tsYear(T, cur).n), 'This year', 1)}</div>
-        <div class="ts-c ts-taste" id="tstaste">${col('Top genres', T.genres, 'var(--gold)', wait)}${col('By decade', T.dec, '#7fa7d9', 'Nothing watched yet')}</div>
+        <div class="ts-c ts-taste${T.yrs ? ' ts-yt' : ''}" id="tstaste">${T.yrs ? tsYrs(T.yrs) : col('Top genres', T.genres, 'var(--gold)', wait) + col('By decade', T.dec, '#7fa7d9', 'Nothing watched yet')}</div>
         <div class="ts-c" style="flex:none"><div class="ts-hd"><div class="ts-lab">${Y}</div><div class="ts-lab">${YS.best}-day best streak</div></div>${tsGrid(T, Y)}
             <div class="ts-yrs">${yrs.map(y => `<div data-tsy="${y}" class="${y === Y ? 'on' : ''}">${yrs.length > 8 ? "'" + String(y).slice(2) : y}</div>`).join('')}</div></div>
         <div class="ts-row ts-4">${tile(tsN(YS.n), unit, 1)}${tile(tsN(YS.min / 60), 'Hours')}${tile(tsN(YS.days), 'Days')}${tile(YS.top, 'Top month')}</div></div>`; }
@@ -5195,7 +5212,11 @@ function tsPage(film) {
 function tsFit() {
     document.querySelectorAll('.ts .tsfit').forEach(el => { let fs = parseFloat(getComputedStyle(el).fontSize); const lo = el.closest('.ts-cb') ? 9 : 11;
         while (el.scrollWidth > el.clientWidth + 1 && fs > lo) el.style.fontSize = --fs + 'px'; });
-    const t = $('tstaste'); if (!t || !t.clientHeight) return; const cols = [...t.children], G = [...cols[0].querySelectorAll('.ts-cb')], D = [...cols[1].querySelectorAll('.ts-cb')];
+    const t = $('tstaste'); if (!t || !t.clientHeight) return;
+    if (t.classList.contains('ts-yt')) {      // v297: every year fits however many there come to be: the rows, their type and bars shrink together (to 7.5px type: about 45 years on a phone), only then does it scroll
+        const L = t.querySelector('.ts-yl'), n = Math.max(0, ...[...t.querySelectorAll('.ts-ycol')].map(c => c.children.length)); if (!L || !n) return;      // sized by the longest column (25 at most)
+        const h = (L.clientHeight - 2 * (n - 1)) / n, fs = Math.max(7.5, Math.min(14, h * .78));
+        L.style.setProperty('--yfs', fs + 'px'); L.style.setProperty('--yh', Math.min(34, h) + 'px'); L.style.setProperty('--ybh', Math.max(4, Math.min(10, h * .42)) + 'px'); L.classList.toggle('scroll', h < 8); return; } const cols = [...t.children], G = [...cols[0].querySelectorAll('.ts-cb')], D = [...cols[1].querySelectorAll('.ts-cb')];
     // how many rows a column has room for; genres that don't fit on the left carry on under the decades when the decades leave room
     if (G.length + D.length) { const cs = getComputedStyle(t), h = t.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - cols[0].firstElementChild.offsetHeight,
             n = Math.max(3, Math.floor(h / ((G[0] || D[0]).offsetHeight + 2))), d = Math.min(D.length, n);
@@ -5541,7 +5562,7 @@ function artStat() {
 let artStatT = 0;
 const artStatLive = () => { if (artStatT) return; artStatT = setTimeout(() => { artStatT = 0; const el = $('artStat'); if (el) el.innerHTML = artStat(); }, 300); };
 // the app's version: bumped with sw.js's CACHE every update, so the two always match
-const APP_V = 296;
+const APP_V = 297;
 // ===== Storage (v294): what the save file weighs now and at the next save, what's taking the room, the real limit on this phone
 // (found by writing test data until the browser refuses, then removed), and the browser's database of descriptions, cast and photos.
 // Sizes are counted the way the browser counts local storage (by characters), so used, next and limit are all the same unit.
