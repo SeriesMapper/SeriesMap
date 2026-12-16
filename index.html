@@ -877,6 +877,17 @@
     .setart span { position: absolute; left: 4px; right: 4px; bottom: 4px; z-index: 2; background: #000; color: #fff; border-radius: 6px; font: 700 10.5px Arial, sans-serif; text-transform: uppercase; text-align: center; padding: 5px 2px; }
     .sact .btn { font-size: 11.5px; padding: 0 2px; } .btn.dk { background: var(--bg-4); color: #fff; }
     .artw .lwp.wide { width: 146px; }
+    .lwhd .lwp.sq { width: 82px; } .ydw .lwhd .lwb b { font-size: 16px; line-height: 1.15; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }      /* v289: a video's description window */
+    .ydw .ydc { border: 3px solid #000; border-radius: 10px; background: var(--panel); color: var(--ink); padding: 9px 12px 11px; margin-bottom: 8px; }
+    .ydw .ydc h3 { margin: 0 0 6px; font: 700 10.5px Arial, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+    .ydw .ydc p { margin: 0; font: 15px/1.45 Georgia, 'Times New Roman', serif; }
+    .ydch { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 4px 0; border-top: 1px solid #e6e6e6; color: inherit; text-decoration: none; } .ydch:first-of-type { border-top: 0; }
+    .ydch b { flex: none; min-width: 54px; padding: 4px 0; border-radius: 8px; background: #000; color: #fff; font: 700 12px Arial, sans-serif; text-align: center; font-variant-numeric: tabular-nums; } .ydch span { font: 14px/1.3 Georgia, serif; }
+    .ydtx { max-height: 180px; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; font: 13.5px/1.45 Arial, sans-serif; color: #333; -webkit-mask: linear-gradient(#000 60%, transparent); mask: linear-gradient(#000 60%, transparent); } .ydtx a { color: #1a5fb4; }
+    .ydf.open .ydtx { max-height: none; -webkit-mask: none; mask: none; } .ydsh { margin-top: 6px; font: 700 11px Arial, sans-serif; text-transform: uppercase; letter-spacing: .06em; color: #1a5fb4; cursor: pointer; } .ydf.open .ydsh { display: none; }
+    .ydgo { display: flex; align-items: center; justify-content: center; text-decoration: none; }
+    :where(#nextbox) .nb-more { flex: none; align-self: center; margin-top: 6px; padding: 3px 10px; border-radius: 10px; background: rgba(255,255,255,.12); font: 700 11px Arial, sans-serif; letter-spacing: .04em; text-transform: uppercase; color: rgba(255,255,255,.85); cursor: pointer; } #nextbox .nb-more:empty { display: none; }
+    #nextbox.lite .nb-more { background: rgba(0,0,0,.08); color: #222; }
     .pkg { display: grid; gap: 6px; } .pkg.p3 { grid-template-columns: repeat(3, 1fr); } .pkg.b2 { grid-template-columns: 1fr 1fr; }
     .pki { display: flex; flex-direction: column; gap: 3px; cursor: pointer; } .pki span { position: relative; display: block; border: 3px solid #000; border-radius: 8px; overflow: hidden; background: #111; }
     .pkg.p3 .pki span { aspect-ratio: 2 / 3; } .pkg.b2 .pki span { aspect-ratio: 16 / 9; } .pki img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -1826,7 +1837,7 @@ async function showStatus(S) {
 async function epSummary(S, q, e) {
     const ep = S.seasons[q].eps[e];
     if (S.yt) { if (ep.d !== undefined || ep.dq || !ep.yv) return; ep.dq = 1; const d = await DRAWDB.get('dt', 'yd:' + ep.yv); ytDesc(ep, d || ''); delete ep.dq;
-        const el = $('nextbox').querySelector(`.nb-d[data-k="${S.id}:${q}:${e}"] span`); if (el) { el.textContent = ep.d; nbLines(el.closest('.nb-ep')); } return; }
+        const el = $('nextbox').querySelector(`.nb-d[data-k="${S.id}:${q}:${e}"] span`); if (el) { const w = el.closest('.nb-ep'), mo = w.querySelector('.nb-more'); el.textContent = ytNbText(ep); if (mo) mo.textContent = ytNbMore(ytClean(ep.d)); nbLines(w); } return; }
     if (ep.d !== undefined || ep.dq || !S.trakt) return; ep.dq = 1;
     await new Promise(ok => setTimeout(ok, 750));      // after the coin's zoom: the kept series can be big to read
     const kept = await DRAWDB.get('dt', 's:' + S.id), x = kept && kept.e[(S.seasons[q].n ?? q + 1) + ':' + (ep.n || e + 1)];      // filled in for the backup already: no need to ask
@@ -1853,7 +1864,7 @@ function nbInfo(S, sel) {
         const lead = isNext ? 'Up next' : ep.w ? 'Watched' : !aired(ep) ? 'Coming' : 'Not watched';
         const m = [ep.r ? ep.r + ' min' : '', ep.a ? airDay(ep.a) : 'Date TBA'].filter(Boolean).map(x => `<span>${x}</span>`).join('') + (ep.o ? '<span><i></i>Owned</span>' : '');
         if (ep.d === undefined) epSummary(S, q, e); else dtCheckShow(S);
-        return { key: S.id + ':' + q + ':' + e + (ep.w ? 'w' : ''), bar, html: `<div class="nb-t nb-t2"><span>${esc(ep.t || 'Episode ' + (e + 1))}</span></div><div class="nb-m">${m}</div><div class="nb-d" data-k="${S.id}:${q}:${e}"><span>${esc(ep.d || '')}</span></div>` }; }
+        return { key: S.id + ':' + q + ':' + e + (ep.w ? 'w' : ''), bar, html: `<div class="nb-t nb-t2"><span>${esc(ep.t || 'Episode ' + (e + 1))}</span></div><div class="nb-m">${m}</div><div class="nb-d" data-k="${S.id}:${q}:${e}"><span>${esc(S.yt ? ytNbText(ep) : ep.d || '')}</span></div>${S.yt ? `<div class="nb-more" data-a="ytdesc" data-q="${q}" data-e="${e}">${ep.d === undefined ? '' : ytNbMore(ytClean(ep.d))}</div>` : ''}` }; }
     const left = S.seasons.some(x => x.eps.some(e => !e.w)), na = nextAir(S), st = showState(S), last = S.seasons[lastQ];
     const k = 'Caught up · Season ' + (last ? last.n || lastQ + 1 : 1), done = S.seasons.reduce((a, x) => a + x.eps.length, 0);
     let E;
@@ -4422,6 +4433,23 @@ const YT = { key: () => (DB.settings.ytk || '').trim(), bad: 0, ok: () => !!YT.k
         return r.json(); } };
 // v283: on the video, but never saved with it (not enumerable, so JSON leaves it out)
 const ytDesc = (e, d) => Object.defineProperty(e, 'd', { value: d, enumerable: false, writable: true, configurable: true });
+// v289: a video's description cleaned up: the creator's first real paragraph, its chapters, and whether there's more to read
+function ytSec(t) { return t.split(':').reduce((a, x) => a * 60 + +x, 0); }
+function ytClock(n) { const h = Math.floor(n / 3600), m = Math.floor(n / 60) % 60, x = n % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
+function ytClean(raw) {      // regexes in here: it can run before this part of the script has been read through
+    const YT_JUNK = /(https?:\/\/|www\.|\b[\w-]+\.(com|net|org|ly|gg|tv|co|io|me|shop|store|link)\/|sponsor|use code|promo code|coupon|% off|affiliate|patreon|merch|subscribe|instagram|twitter|tiktok|discord|facebook|threads|twitch|business inquir|contact:|email:|follow (me|us)|links? (below|in)|support the channel|join this channel|membership|music (by|used)|^credits?:|^gear:)/i;
+    const YT_TS = /^\s*[\[(]?((?:\d{1,2}:)?\d{1,2}:\d{2})[\])]?\s*[-–—:|•.)]*\s*(\S.*?)\s*$/, YT_TS2 = /^\s*(\S.*?)\s*[-–—:|•(\[]*\s*((?:\d{1,2}:)?\d{1,2}:\d{2})[\])]?\s*$/;
+    const txt = String(raw || '').replace(/\r/g, '').trim(), ch = [];
+    txt.split('\n').forEach(l => { const m = l.match(YT_TS), n = !m && l.match(YT_TS2);
+        if (m && /[a-z]/i.test(m[2]) && !YT_JUNK.test(m[2])) ch.push([ytSec(m[1]), m[2]]); else if (n && /[a-z]/i.test(n[1]) && !YT_JUNK.test(n[1])) ch.push([ytSec(n[2]), n[1]]); });
+    const chs = ch.length >= 2 && ch.every((c, i) => !i || c[0] > ch[i - 1][0]) ? ch : [];      // chapters only when they run in order
+    const keep = l => { const t = l.replace(/#[\p{L}\p{N}_]+/gu, '').trim(); return t && !YT_TS.test(t) && !YT_TS2.test(t) && !YT_JUNK.test(t) && !/^[\p{L} &]{1,28}:$/u.test(t) && /\p{L}{2}/u.test(t) ? t : ''; };
+    const blocks = txt.split(/\n\s*\n/).map(b => b.split('\n').map(keep).filter(Boolean).join(' ').replace(/\s+/g, ' ').trim()).filter(Boolean);
+    const p = blocks.find(b => b.length >= 40) || blocks[0] || '';
+    return { p, ch: chs, more: chs.length > 0 || txt.replace(/\s+/g, ' ').length > p.length + 12 };
+}
+function ytNbText(ep) { return ep.d === undefined ? '' : ytClean(ep.d).p || (ep.d ? 'No summary, only links.' : 'No description.'); }
+function ytNbMore(c) { return c.ch.length ? c.ch.length + ' chapters ›' : c.more ? 'Full description ›' : ''; }
 const ytImg = u => u ? `<img src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : '';
 const ytDur = d => { const m = /P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/.exec(d || '') || []; return (+m[1] || 0) * 86400 + (+m[2] || 0) * 3600 + (+m[3] || 0) * 60 + (+m[4] || 0); };
 // a channel link, /channel/UC… id, @handle, /user/ name or just the handle
@@ -4802,6 +4830,7 @@ document.addEventListener('click', ev => {
     if (a === 'setcard') { const X = DB.shows.find(x => x.id === big); return X && openMore(X); }
     if (a === 'unbig') { if (big) (geo && geo.kind === 's' ? tvSoShrink : geo && geo.tile ? tvTileShrink : growCluster)(big); return; }
     if (a === 'zown') { const X = DB.shows.find(x => x.id === big); return X && openOwn({ S: X, home: true }); }
+    if (a === 'ytdesc') { const X = DB.shows.find(x => x.id === big); return X && X.yt && openYtDesc(X, +d.q, +d.e); }
     if (a === 'zlog') { const X = DB.shows.find(x => x.id === big); return X && openShowLog(X, true); }
     if (a === 'zpl') { const X = DB.shows.find(x => x.id === big); return X && openSPick(X); }      // straight to the watch log; Back comes back to the coin      // the opened series' Settings card
     if (a === 'add') return DB.settings.kind === 'movies' ? openMovieAdd() : ytOn() ? openYtAdd() : openAdd();
@@ -5336,6 +5365,21 @@ const stActive = S => !S.st;
 const setArt = (pi, bi, at) => `<div class="setart"><div class="sap" ${at}="pick:p">${pi}<span>Poster · change</span></div><div class="sab" ${at}="pick:b">${bi}<span>Banner · change</span></div></div>`;
 // ---- the picker: a window of its own, every poster (or banner) TMDB has, the one in use ringed in gold ----
 let artEl = null;
+// v289: a video's whole description: the summary, its chapters (each opens the video at that point) and the full text
+let ydEl = null; const ydClose = () => { if (ydEl) ydEl.remove(); ydEl = null; };
+async function openYtDesc(S, q, e) { ydClose(); const se = S.seasons[q], ep = se && se.eps[e]; if (!ep) return;
+    if (ep.d === undefined) ytDesc(ep, (await DRAWDB.get('dt', 'yd:' + ep.yv)) || '');
+    const c = ytClean(ep.d), url = 'https://www.youtube.com/watch?v=' + encodeURIComponent(ep.yv), link = t => esc(t).replace(/(https?:\/\/[^\s<]+[^\s<.,;:!?)\]'"])/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
+    ydEl = document.createElement('div'); ydEl.className = 'win sp on lw artw ydw'; ydEl.style.zIndex = 41; document.body.appendChild(ydEl);
+    ydEl.innerHTML = `<div class="sh-head"><div class="bk" data-yx="back">Back</div><h2>Description</h2></div><div class="body">
+        <div class="lwhd"><span class="lwp sq">${ytImg(S.ya)}</span><span class="lwb"><small>${esc(S.name)} · ${lwSE(se.n || q + 1, ep.n || e + 1)}</small><b>${esc(ep.t || 'Video')}</b><small>${[ep.a ? airDay(ep.a) : '', ep.r ? ep.r + ' min' : ''].filter(Boolean).join(' · ')}</small></span></div>
+        <div class="ydc"><h3>About</h3><p>${esc(c.p || (ep.d ? 'No summary, only links.' : 'No description.'))}</p></div>
+        ${c.ch.length ? `<div class="ydc"><h3>Chapters · ${c.ch.length}</h3>${c.ch.map(([t, n]) => `<a class="ydch" href="${url}&t=${t}s" target="_blank" rel="noopener"><b>${ytClock(t)}</b><span>${esc(n)}</span></a>`).join('')}</div>` : ''}
+        ${ep.d && c.more ? `<div class="ydc ydf"><h3>Full description</h3><div class="ydtx">${link(ep.d)}</div><div class="ydsh" data-yx="all">Show all</div></div>` : ''}
+        <a class="btn ydgo" href="${url}" target="_blank" rel="noopener">Watch on YouTube</a></div>`;
+    const f = ydEl.querySelector('.ydf'); if (f && f.querySelector('.ydtx').scrollHeight <= 190) f.classList.add('open');
+    ydEl.onclick = ev => { const t = ev.target.closest('[data-yx]'); if (!t) return; if (t.dataset.yx === 'back') return ydClose(); if (t.dataset.yx === 'all') t.closest('.ydf').classList.add('open'); };
+}
 async function artList(x, kind) {
     if (x.S) { const S = x.S; let id = S.tmdb; if (!id) { const r = await tvTmdb(S).catch(() => null); id = r && r.id; } if (!id) return [];
         const d = await tkGet('ai:t' + id, 30, async () => { const j = await TM.get('/tv/' + id + '?append_to_response=images&include_image_language=en,null'), im = j.images || {};
@@ -5407,7 +5451,7 @@ function artStat() {
 let artStatT = 0;
 const artStatLive = () => { if (artStatT) return; artStatT = setTimeout(() => { artStatT = 0; const el = $('artStat'); if (el) el.innerHTML = artStat(); }, 300); };
 // the app's version: bumped with sw.js's CACHE every update, so the two always match
-const APP_V = 288;
+const APP_V = 289;
 function dataPage() {
     return `<div class="dv" style="--dv:#000">Version</div><div class="vcard" id="vcard"><div class="vrow"><span>This app</span><b>v${APP_V}</b></div><div class="vrow"><span>Saved for offline</span><b id="v-off">…</b></div><div class="vrow"><span>Newest online</span><b id="v-new">…</b></div><div class="vst" id="v-st"></div></div>
         <div class="dv" style="--dv:#000">Collection</div><div class="note">Every season, episode and film as a simple node, all in one window, no scrolling.</div>
