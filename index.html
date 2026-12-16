@@ -3530,7 +3530,7 @@ const AV = new Map(), avBusy = new Map();      // film id → the request in fli
 const avReg = () => ((DB.settings.avr || 'US').trim() || 'US').toUpperCase();
 async function avGet(m, force) { if (!m || !m.tmdb || !TM.ok() || !mOut(m)) return null;
     const k = 'av:' + m.id; let v = AV.get(m.id); if (!v) { v = await DRAWDB.get('dt', k); if (v) AV.set(m.id, v); }
-    const recent = m.rel && Date.now() - Date.parse(m.rel + 'T12:00') < 183 * 864e5;
+    const recent = m.rel && Date.now() - Date.parse(m.rel + 'T12:00') < 366 * 864e5;      // the films on Released: weekly
     if (v && v.r === avReg() && !force && Date.now() - v.at < (recent ? 7 : 30) * 864e5) return v;
     if (avBusy.has(m.id)) return avBusy.get(m.id);
     const go = (async () => { try { const j = await TM.get('/movie/' + m.tmdb + '?append_to_response=watch/providers,release_dates'), R = avReg();
@@ -3552,7 +3552,7 @@ function epPlays(e) { const n = e.w ? (e.pl || 1) : 0, wa = realAt(e.wa) || null
     return n ? [{ at: wa }].concat(Array.from({ length: n - 1 }, () => ({ at: null }))) : []; }
 function mPlays(m) { return m.log || (m.w ? [{ at: realAt(m.wa) }].concat(Array.from({ length: Math.max(0, (m.plays || 1) - 1) }, () => ({ at: null }))) : []); }
 function historyPage(film) { const sec = hsecNow(); if (sec === 'soon') return film ? moviesSoon() : upcomingPage();
-    const now = Date.now(), from = new Date(new Date().setHours(0, 0, 0, 0)).setMonth(new Date().getMonth() - 6), d0 = t => new Date(t).setHours(0, 0, 0, 0);
+    const now = Date.now(), from = new Date(new Date().setHours(0, 0, 0, 0)).setMonth(new Date().getMonth() - 6), fromY = new Date(new Date().setHours(0, 0, 0, 0)).setFullYear(new Date().getFullYear() - 1) /* v296: films released, the last 365 days */, d0 = t => new Date(t).setHours(0, 0, 0, 0);
     const day = t => { const n = Math.round((d0(now) - d0(t)) / 864e5), d = new Date(t);
         return n === 0 ? 'Today' : n === 1 ? 'Yesterday' : d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: d.getFullYear() !== new Date().getFullYear() ? 'numeric' : undefined }); };
     const ago = t => { const n = Math.round((d0(now) - d0(t)) / 864e5); return n === 0 ? '<span class="un-u">TODAY</span>' : `<span class="un-n"${String(n).length > 2 ? ` data-d="${String(n).length}"` : ''}>${n}</span><span class="un-u ago">DAY${n === 1 ? '' : 'S'} AGO</span>`; };
@@ -3563,7 +3563,7 @@ function historyPage(film) { const sec = hsecNow(); if (sec === 'soon') return f
             return `<div class="oc v5 up" data-mo="s:${m.id}" style="--cloth:var(--${col})"><span class="art-sec" style="background:#000"><b class="se">${m.y || 'TBA'}</b>${m.trakt ? `<img src="https://media.trakt.tv/movies/${m.trakt}/thumb/poster.webp" alt="" referrerpolicy="no-referrer" loading="lazy" onerror="this.remove()">` : ''}</span>
             <div class="bd"><span class="k ell">${[m.rt ? m.rt + ' min' : '', G ? esc(G.name) : ''].filter(Boolean).join(' · ') || '—'}</span><span class="et ell">${esc(m.t)}</span><span class="mt ell"${sec === 'rel' && m.tmdb && TM.ok() ? ` data-av="${m.id}"` : ''}>${sec === 'rel' && AV.get(m.id) ? '<b class="avk">Available:</b> ' + esc(avText(AV.get(m.id))) : line}</span></div>
             <span class="cks un${wd ? ' wd' : ''}">${ago(t)}</span></div>`; };
-        if (sec === 'rel') DB.movies.forEach(m => { if (!m.rel) return; const t = new Date(m.rel + 'T00:00').getTime(); if (t >= from && t <= now) items.push({ t, html: card(m, 'Out ' + esc(mDay(m.rel)) + (m.w ? ' · Watched' : ''), t, m.w) }); });
+        if (sec === 'rel') DB.movies.forEach(m => { if (!m.rel) return; const t = new Date(m.rel + 'T00:00').getTime(); if (t >= fromY && t <= now) items.push({ t, html: card(m, 'Out ' + esc(mDay(m.rel)) + (m.w ? ' · Watched' : ''), t, m.w) }); });
         else DB.movies.forEach(m => { if (!m.w) return; const L = mPlays(m); L.forEach((x, i) => { const t = x.at ? Date.parse(x.at) : 0; if (t >= from && t <= now + 864e5)
             items.push({ t, html: card(m, 'Watched ' + hm(t) + (L.length > 1 ? ' · ' + lwOrd(L.length - i) + ' play' : ''), t, 1) }); }); });
     } else {
@@ -3575,7 +3575,7 @@ function historyPage(film) { const sec = hsecNow(); if (sec === 'soon') return f
             if (!e.w) return; const L = epPlays(e); L.forEach((x, i) => { const t = x.at ? Date.parse(x.at) : 0; if (t >= from && t <= now + 864e5)
                 items.push({ t, html: card(S, s, q, e, k, 'Watched ' + hm(t) + (L.length > 1 ? ' · ' + lwOrd(L.length - i) + ' play' : ''), t, 1) }); }); })));
     }
-    if (!items.length) return `<div class="empty">${sec === 'rel' ? 'NOTHING RELEASED IN THE LAST 6 MONTHS' : 'NO WATCHES IN THE LAST 6 MONTHS'}</div>`;
+    if (!items.length) return `<div class="empty">${sec === 'rel' ? 'NOTHING RELEASED IN THE LAST ' + (film ? 'YEAR' : '6 MONTHS') : 'NO WATCHES IN THE LAST 6 MONTHS'}</div>`;
     items.sort((a, b) => b.t - a.t); let h = '', last = '';
     items.forEach(x => { const d = day(x.t); if (d !== last) { h += `<div class="sdiv"><span>${d}</span></div>`; last = d; } h += x.html; });
     return `<div class="simple">${h}</div>${film && sec === 'rel' && TM.ok() ? `<div class="note avsrc">Where to watch (${esc(avReg())}) from JustWatch</div>` : ''}`;
@@ -5541,7 +5541,7 @@ function artStat() {
 let artStatT = 0;
 const artStatLive = () => { if (artStatT) return; artStatT = setTimeout(() => { artStatT = 0; const el = $('artStat'); if (el) el.innerHTML = artStat(); }, 300); };
 // the app's version: bumped with sw.js's CACHE every update, so the two always match
-const APP_V = 295;
+const APP_V = 296;
 // ===== Storage (v294): what the save file weighs now and at the next save, what's taking the room, the real limit on this phone
 // (found by writing test data until the browser refuses, then removed), and the browser's database of descriptions, cast and photos.
 // Sizes are counted the way the browser counts local storage (by characters), so used, next and limit are all the same unit.
