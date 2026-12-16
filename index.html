@@ -877,6 +877,9 @@
     .setart span { position: absolute; left: 4px; right: 4px; bottom: 4px; z-index: 2; background: #000; color: #fff; border-radius: 6px; font: 700 10.5px Arial, sans-serif; text-transform: uppercase; text-align: center; padding: 5px 2px; }
     .sact .btn { font-size: 11.5px; padding: 0 2px; } .btn.dk { background: var(--bg-4); color: #fff; }
     .artw .lwp.wide { width: 146px; }
+    .ytth { position: absolute; inset: 0; z-index: 3; background: #000; opacity: 0; transition: opacity .45s ease; pointer-events: none; overflow: hidden; border-radius: inherit; } .ytth.in { opacity: 1; }      /* v290 */
+    .ytth img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; } .oc.v5 .art-sec > .ytth { inset: -1px; border-radius: 0; } .oc.v5 .art-sec > .ytth img { inset: 0; width: 100%; height: 100%; object-fit: contain; }
+    #tgrow .ps, #tgrow .bn { position: relative; overflow: hidden; } #tgrow .ytth { border-radius: 0; }
     .lwhd .lwp.sq { width: 82px; } .ydw .lwhd .lwb b { font-size: 16px; line-height: 1.15; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }      /* v289: a video's description window */
     .ydw .ydc { border: 3px solid #000; border-radius: 10px; background: var(--panel); color: var(--ink); padding: 9px 12px 11px; margin-bottom: 8px; }
     .ydw .ydc h3 { margin: 0 0 6px; font: 700 10.5px Arial, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
@@ -1932,7 +1935,7 @@ function drawNextBox(fresh, quiet) {
     if (quiet && box.dataset.id === S.id && box.querySelector('.nb-eps')) return nbSwap(0);      // the same series: the new news slides in
     box.dataset.k = I.key + (I.end ? I.end.w : ''); box.dataset.id = S.id; box.dataset.sel = sel ? sel.join(',') : '';
     box.innerHTML = nbStripHtml(S) + `<div class="nb-info"><div class="nb-ep">${I.html}</div></div><div class="nb-bar"><div class="nbb"><div class="nb-fill"></div><div class="nb-lab"></div><div class="nb-knob">${NB_CK}</div></div></div>`;
-    nbLines(box); nbHook(box, S); nbSetBar(box, ...nbParts(I), true); requestAnimationFrame(() => nbStripTo(box, S, sel || nextEp(S) || nbLast(S), false));
+    nbLines(box); nbHook(box, S); nbSetBar(box, ...nbParts(I), true); ytThumbSync(S); requestAnimationFrame(() => nbStripTo(box, S, sel || nextEp(S) || nbLast(S), false));
     box.classList.toggle('gold', !!(I.end && I.end.gold)); box.classList.toggle('dim', !!(I.end && I.end.dim));
     if (I.end) { tvmazeInfo(S).then(() => { if (big === S.id) drawNextBox(false, true); }); showStatus(S); }
     if (fresh) { box.classList.remove('on', 'delay'); requestAnimationFrame(() => requestAnimationFrame(() => box.classList.add('on', 'delay'))); } else { box.classList.add('on'); box.classList.remove('delay'); }
@@ -2117,7 +2120,7 @@ function nbSwap(dir) {
     box.dataset.k = key; box.dataset.sel = sel ? sel.join(',') : '';
     box.classList.toggle('gold', !!(I.end && I.end.gold)); box.classList.toggle('dim', !!(I.end && I.end.dim));
     if (I.end) { tvmazeInfo(S).then(() => { if (big === S.id) drawNextBox(false, true); }); showStatus(S); }
-    nbStripTo(box, S, sel || nextEp(S) || nbLast(S), true);
+    nbStripTo(box, S, sel || nextEp(S) || nbLast(S), true); ytThumbSync(S);
 }
 function openSeason(vq, szEl) {
     const S = DB.shows.find(x => x.id === big), cl = app.querySelector(`.cl[data-open="${big}"]`); if (!S || !cl || sOpen) return;
@@ -2251,12 +2254,12 @@ function tvTileGrow(id, el) {
     const ft = app.querySelector(':scope > .fix-top'), top = (ft ? parseFloat(getComputedStyle(ft).paddingTop) || 0 : 0) + 10, bot = innerHeight - 10, GAPB = 14;
     const CR = 102,      // the cast row under the Up next card: the same height as an opened film's (v255)
         BARH = 56, GAPT = 8 + BARH + 8,      // v255: a black card of the round buttons, in a row, between the picture and the episode card
-        R = Math.max(80, Math.min(W / 2, (bot - top - NB_H - SET_H - GAPT - 24 - CR) / 2)), th = kind === 'b' ? W * 9 / 16 : 2 * R,
+        R = Math.max(80, Math.min(W / 2, (bot - top - NB_H - SET_H - GAPT - 24 - CR) / 2)), ytW = kind === 'b' || !!(DB.shows.find(x => x.id === id) || {}).yt, th = ytW ? W * 9 / 16 : 2 * R,      // v290: a channel's poster opens 16:9 too, the shape of its videos' thumbnails
         gTop = top, BOX = Math.max(NB_H, bot - top - th - GAPT - CR - 10);      // v255: the episode card takes all the room down to the cast row, which sits at the bottom
-    const sq = kind === 'b' ? { left: mid - W / 2, top: gTop, w: W, h: th } : { left: mid - R, top: gTop, w: 2 * R, h: 2 * R };
+    const sq = ytW ? { left: mid - W / 2, top: gTop, w: W, h: th } : { left: mid - R, top: gTop, w: 2 * R, h: 2 * R };
     geo = { tile: LIB().view, kind, sq, R, bar: { left: mid - W / 2, top: gTop + th + 8, w: W, h: BARH }, box: { left: mid - R, top: gTop + th + GAPT, w: 2 * R, h: BOX }, moved: [] }; big = id; lockScroll(true);
     tileScatter(el); const sqP = (DB.shows.find(x => x.id === id) || {}).yt;      // v286: a channel's picture is square
-    tileFly(el, kind === 'b' ? { left: sq.left, top: gTop, width: W, r: 18 } : sqP ? { left: mid - R, top: gTop, width: 2 * R, r: 16 } : { left: mid - R * 2 / 3, top: gTop, width: R * 4 / 3, r: 16 }, () => { if (big === id) setTimeout(zbReveal, 60); });
+    tileFly(el, kind === 'b' ? { left: sq.left, top: gTop, width: W, r: 18 } : sqP ? { left: sq.left, top: gTop, width: W, r: 18, h: th } : { left: mid - R * 2 / 3, top: gTop, width: R * 4 / 3, r: 16 }, () => { if (big === id) setTimeout(zbReveal, 60); });
     { const S = DB.shows.find(x => x.id === id); if (S) hiShow(S, kind === 'b').then(src => { const w = $('tgrow'); if (src && w && big === id) hiPut(w.firstChild, src); }); }      // the sharp copy
     drawNextBox(true);
 }
@@ -2267,6 +2270,7 @@ function tvTileShrink(id) {      // its round buttons spring away first, then it
         return setTimeout(() => { tvTileShrink.popping = false; if (big === id) tvTileShrink(id); }, 160); }
     const S = DB.shows.find(x => x.id === id), el = app.querySelector(`[data-open="${id}"]`), ch = S && el && (total(S) && seen(S) === total(S)) !== el.classList.contains('w');
     const keepBars = () => { const h = app.querySelector(':scope > .fix-top'), f = app.querySelector('.fix-foot'); if (h) h.classList.add('away'); if (f) f.classList.add('away'); };
+    { const w = $('tgrow'); if (w) w.querySelectorAll('.ytth').forEach(o => o.classList.remove('in')); }      // v290: the thumbnail dissolves back to the channel's picture
     big = null; geo = null; drawNextBox(false); keepBars();      // its cards go; the bars wait for their moment in the reverse
     tileHome(`[data-open="${id}"]`, () => { const h = app.querySelector(':scope > .fix-top'), f = app.querySelector('.fix-foot'); if (h) h.classList.remove('away'); if (f) f.classList.remove('away'); });
     setTimeout(() => { lockScroll(false); if (ch && !big) { const y = scrollY; render(); scrollTo(0, y); } }, 760);
@@ -3939,21 +3943,33 @@ function tileScatter(el, instant) {
 // the copy moves by its real size (left, top, width), never scaled: its border and corners are always their true size on screen
 const T_SPRING = 'cubic-bezier(.34,1.3,.64,1)', T_SPRING_R = 'cubic-bezier(.36,0,.66,-.3)', T_BACK = 'cubic-bezier(.4,0,.7,.4)';
 function tileMove(w, l, t, wd, bw, br, dur, ease, delay = 0) { const tr = `${dur}s ${ease} ${delay}s`, cl = w.firstChild;
-    w.style.transition = `left ${tr}, top ${tr}, width ${tr}`; cl.style.transition = `border-width ${tr}, border-radius ${tr}`;
+    w.style.transition = `left ${tr}, top ${tr}, width ${tr}`; cl.style.transition = `border-width ${tr}, border-radius ${tr}, height ${tr}`;
     Object.assign(w.style, { left: l + 'px', top: t + 'px', width: wd + 'px' }); cl.style.borderWidth = bw + 'px'; cl.style.borderRadius = br + 'px'; }
+// v290: opened, a channel's picture dissolves into the chosen video's thumbnail, and into the next one as the pick changes
+function ytThSrc(v, hi) { return 'https://i.ytimg.com/vi/' + encodeURIComponent(v) + (hi ? '/maxresdefault.jpg' : '/mqdefault.jpg'); }
+function ytThumbSync(S) { if (!S || !S.yt || big !== S.id) return;
+    const so = soG && soG.id === S.id, host = so ? soG.fl.querySelector('.art-sec') : ($('tgrow') || {}).firstChild; if (!host || (so && !soG.fl.classList.contains('open'))) return;
+    const sel = nbGetSel(S) || nextEp(S) || nbLast(S), se = sel && S.seasons[sel[0]], ep = se && se.eps[sel[1]], v = ep && ep.yv; if (!v) return;
+    const all = host.querySelectorAll(':scope > .ytth'), last = all[all.length - 1]; if (last && last.dataset.v === v) return;
+    const d = document.createElement('div'); d.className = 'ytth'; d.dataset.v = v; const im = new Image(); im.alt = ''; im.referrerPolicy = 'no-referrer'; d.appendChild(im); host.appendChild(d);
+    const lo = () => { if (im.dataset.lo) return d.remove(); im.dataset.lo = 1; im.src = ytThSrc(v, false); };      // no big one: YouTube's grey 120-wide stand-in comes back instead
+    im.onerror = lo; im.onload = () => { if (im.naturalWidth <= 120) return lo(); if (!d.isConnected) return;
+        requestAnimationFrame(() => requestAnimationFrame(() => { d.classList.add('in'); setTimeout(() => { let o = d.previousElementSibling; while (o) { const p = o.previousElementSibling; if (o.classList.contains('ytth')) o.remove(); o = p; } }, 500); })); };
+    im.src = ytThSrc(v, true); }
 function tileFly(el, T, onLand) {      // T: where it lands, { left, top, width, r (its corners there) }
     const C0 = el.getBoundingClientRect(), box = el.parentElement.closest('.mpos,.mban,.mdec'), w = document.createElement('div'), cs = getComputedStyle(el);
     w.id = 'tgrow'; w.className = box ? box.className.split(' ')[0] + (box.classList.contains('ytsq') ? ' ytsq' : '') : 'mpos'; const cl = el.cloneNode(true); cl.removeAttribute('data-mo'); cl.removeAttribute('data-open'); cl.style.cssText = 'width:100%;margin:0;transition:none;transform:none';
     w.appendChild(cl); Object.assign(w.style, { left: C0.left + 'px', top: C0.top + 'px', width: C0.width + 'px' }); w.dataset.home = JSON.stringify([C0.left, C0.top, C0.width, parseFloat(cs.borderTopWidth) || 3, parseFloat(cs.borderTopLeftRadius) || 10]);
+    if (T.h) { cl.style.aspectRatio = 'auto'; cl.style.height = C0.height + 'px'; }      // v290: it changes shape as it grows
     document.body.appendChild(w); el.style.visibility = 'hidden'; void w.offsetWidth;
-    tileMove(w, T.left, T.top, T.width, 5, T.r || 16, .45, T_SPRING, .24);
+    tileMove(w, T.left, T.top, T.width, 5, T.r || 16, .45, T_SPRING, .24); if (T.h) cl.style.height = T.h + 'px';
     let done = false; const land = () => { if (done) return; done = true; clearTimeout(fb); onLand && onLand(); }, fb = setTimeout(land, 760);      // .24s wait + .45s grow (a full-width banner may not change size at all)
     return { w, cl };
 }
 // back: the open run backwards. The copy shrinks onto its tile, then the others fly back in and the bars come down (bars: called when they should)
 function tileHome(sel, bars) {
     const w = $('tgrow'), el = sel && app.querySelector(sel);
-    if (w) { const h = JSON.parse(w.dataset.home || '[0,0,0,3,10]'), C0 = el ? el.getBoundingClientRect() : { left: h[0], top: h[1], width: h[2] }; tileMove(w, C0.left, C0.top, C0.width, h[3], h[4], .45, T_SPRING_R); }
+    if (w) { const h = JSON.parse(w.dataset.home || '[0,0,0,3,10]'), C0 = el ? el.getBoundingClientRect() : { left: h[0], top: h[1], width: h[2] }; tileMove(w, C0.left, C0.top, C0.width, h[3], h[4], .45, T_SPRING_R); if (w.firstChild.style.height) w.firstChild.style.height = (el ? C0.height : h[2]) + 'px'; }
     setTimeout(() => bars && bars(), 370);
     setTimeout(() => app.querySelectorAll('[data-flew]').forEach(c => { c.style.transition = 'transform .26s ' + T_BACK; c.style.transform = ''; delete c.dataset.flew; }), 430);
     setTimeout(() => { const x = $('tgrow'); if (x) x.remove(); const e = sel && app.querySelector(sel); if (e) { e.style.visibility = ''; e.classList.add('pinin'); setTimeout(() => e.classList.remove('pinin'), 450); } }, 460);
@@ -4068,10 +4084,10 @@ function tvSoGrow(id, el) {
 function soPutT(S, first) { const g = soG; if (!g || g.kind !== 't') return; const fl = g.fl, bd = fl.querySelector('.bd'), ck = fl.querySelector('.cks');
     bd.innerHTML = soBody(S.name, soTagsT(S, g.X)); ck.innerHTML = ''; soFit(bd);
     if (first) { void bd.offsetWidth; requestAnimationFrame(() => { bd.classList.remove('dim'); ck.classList.remove('dim'); fl.classList.add('open'); }); }
-    setTimeout(() => { if (soG === g) soFit(bd); }, 420); }
+    setTimeout(() => { if (soG === g) { soFit(bd); ytThumbSync(S); } }, 420); }
 function tvSoShrink(id) { const g = soG; if (!g || g.closing) return; g.closing = 1;
     const zb = [...document.querySelectorAll('.zbtn.on:not(.out)')]; zb.forEach(b => b.classList.add('out'));
-    const fl = g.fl; fl.querySelector('.bd').classList.add('dim'); fl.classList.remove('open');
+    const fl = g.fl; fl.querySelector('.bd').classList.add('dim'); fl.classList.remove('open'); fl.querySelectorAll('.ytth').forEach(o => o.classList.remove('in'));
     const S = DB.shows.find(x => x.id === id), was = g.el.className;
     big = null; geo = null; drawNextBox(false); soBars(true);
     setTimeout(() => { const el = app.querySelector(`.simple [data-open="${id}"]`) || g.el; if (el !== g.el) { soScatter(el, true); el.style.visibility = 'hidden'; } fl.id = '';
@@ -5451,7 +5467,7 @@ function artStat() {
 let artStatT = 0;
 const artStatLive = () => { if (artStatT) return; artStatT = setTimeout(() => { artStatT = 0; const el = $('artStat'); if (el) el.innerHTML = artStat(); }, 300); };
 // the app's version: bumped with sw.js's CACHE every update, so the two always match
-const APP_V = 289;
+const APP_V = 290;
 function dataPage() {
     return `<div class="dv" style="--dv:#000">Version</div><div class="vcard" id="vcard"><div class="vrow"><span>This app</span><b>v${APP_V}</b></div><div class="vrow"><span>Saved for offline</span><b id="v-off">…</b></div><div class="vrow"><span>Newest online</span><b id="v-new">…</b></div><div class="vst" id="v-st"></div></div>
         <div class="dv" style="--dv:#000">Collection</div><div class="note">Every season, episode and film as a simple node, all in one window, no scrolling.</div>
