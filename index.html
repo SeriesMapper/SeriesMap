@@ -891,6 +891,11 @@
     .ytth { position: absolute; inset: 0; z-index: 3; background: #000; opacity: 0; transition: opacity .45s ease; pointer-events: none; overflow: hidden; border-radius: inherit; } .ytth.in { opacity: 1; }      /* v290 */
     .ytth img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; } .oc.v5 .art-sec > .ytth { inset: -1px; border-radius: 0; } .oc.v5 .art-sec > .ytth img { inset: 0; width: 100%; height: 100%; object-fit: contain; }
     #tgrow .ps, #tgrow .bn { position: relative; overflow: hidden; } #tgrow .ytth { border-radius: 0; }
+    .yttabs { display: flex; gap: 6px; margin: 4px 0 6px; } .yttabs > div { flex: 1; height: 38px; display: grid; place-items: center; border: 3px solid #000; border-radius: 10px; background: #fff; color: #111; font: 800 12px Arial, sans-serif; text-transform: uppercase; letter-spacing: .04em; cursor: pointer; } .yttabs > .on { background: var(--color-1); color: #fff; }      /* v298 */
+    .ytvl { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; } .ytvc { display: flex; gap: 3px; border: 3px solid #000; border-radius: 10px; background: #000; overflow: hidden; cursor: pointer; } .ytvc.on { outline: 3px solid var(--gold); outline-offset: 1px; }
+    .ytvt { position: relative; width: 120px; flex: none; aspect-ratio: 16 / 9; background: #111; } .ytvt img { width: 100%; height: 100%; object-fit: cover; display: block; } .ytvt b { position: absolute; right: 3px; bottom: 3px; padding: 1px 4px; border-radius: 4px; background: rgba(0,0,0,.8); color: #fff; font: 700 10px Arial, sans-serif; } .ytvt b:empty { display: none; }
+    .ytvb { flex: 1; min-width: 0; background: #fff; color: #1e1e1e; padding: 4px 8px; display: flex; flex-direction: column; justify-content: center; gap: 1px; } .ytvb b { font: 700 13px/1.15 Georgia, serif; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; } .ytvb small { font: 700 9px Arial, sans-serif; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .oc.v5 .art-sec.ytxa img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
     .lwhd .lwp.sq { width: 82px; } .ydw .lwhd .lwb b { font-size: 16px; line-height: 1.15; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }      /* v289: a video's description window */
     .ydw .ydc { border: 3px solid #000; border-radius: 10px; background: var(--panel); color: var(--ink); padding: 9px 12px 11px; margin-bottom: 8px; }
     .ydw .ydc h3 { margin: 0 0 6px; font: 700 10.5px Arial, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
@@ -1053,7 +1058,7 @@ DB.settings = DB.settings || {};
 DB.shows.forEach((S, k) => { if (!S.color) S.color = COLORS[k % COLORS.length]; });
 // v282: YouTube. Channels are kept like series (a year of uploads a season, a video an episode) in DB.yt; TV stays in DB.tv.
 // DB.shows is the list on screen: the channels on the YouTube tab, TV everywhere else (Lists, Data, Settings, and all Trakt work)
-DB.tv = DB.shows; DB.yt = Array.isArray(DB.yt) ? DB.yt : [];
+DB.tv = DB.shows; DB.yt = Array.isArray(DB.yt) ? DB.yt : []; DB.ytx = Array.isArray(DB.ytx) ? DB.ytx : [];      // v298: single videos watched, from channels not added
 const ytOn = () => DB.settings.kind === 'yt' && !(screen.name === 'main' && ['data', 'settings', 'list'].includes(screen.tab || 'main'));
 const ytSwap = () => { DB.shows = ytOn() ? DB.yt : DB.tv; };
 const shKeep = f => [DB.tv, DB.yt].forEach(L => { for (let i = L.length; i--;) if (!f(L[i])) L.splice(i, 1); });      // take a series or channel out, wherever it is
@@ -3582,9 +3587,14 @@ function historyPage(film) { const sec = hsecNow(); if (sec === 'soon') return f
             if (!e.w) return; const L = epPlays(e); L.forEach((x, i) => { const t = x.at ? Date.parse(x.at) : 0; if (t >= from && t <= now + 864e5)
                 items.push({ t, html: card(S, s, q, e, k, 'Watched ' + hm(t) + (L.length > 1 ? ' · ' + lwOrd(L.length - i) + ' play' : ''), t, 1) }); }); })));
     }
-    if (!items.length) return `<div class="empty">${sec === 'rel' ? 'NOTHING RELEASED IN THE LAST ' + (film ? 'YEAR' : '6 MONTHS') : 'NO WATCHES IN THE LAST 6 MONTHS'}</div>`;
+    let unk = '';      // v298: videos watched from channels not added: in the log by their day, or at the end when the day's unknown
+    if (!film && ytOn() && sec === 'log') DB.ytx.forEach(x => { const c = (line, t) => `<div class="oc v5 up ytsq" data-ytx="${esc(x.v)}" style="--cloth:var(--color-1)"><span class="art-sec ytxa" style="background:#000"><img src="https://i.ytimg.com/vi/${encodeURIComponent(x.v)}/mqdefault.jpg" alt="" referrerpolicy="no-referrer" loading="lazy"></span>
+        <div class="bd"><span class="k ell">${esc(x.c || 'YouTube')} · not added</span><span class="et ell">${esc(x.t)}</span><span class="mt ell">${line}</span></div><span class="cks un${t ? ' wd' : ' tba'}">${t ? ago(t) : '?'}</span></div>`;
+        (x.p || []).forEach(at => { const t = at ? Date.parse(at) : 0; if (!at) unk += c((x.r ? x.r + ' min · ' : '') + 'Watched · date unknown', 0); else if (t >= from && t <= now + 864e5) items.push({ t, html: c((x.r ? x.r + ' min · ' : '') + 'Watched ' + hm(t), t) }); }); });
+    if (!items.length && !unk) return `<div class="empty">${sec === 'rel' ? 'NOTHING RELEASED IN THE LAST ' + (film ? 'YEAR' : '6 MONTHS') : 'NO WATCHES IN THE LAST 6 MONTHS'}</div>`;
     items.sort((a, b) => b.t - a.t); let h = '', last = '';
     items.forEach(x => { const d = day(x.t); if (d !== last) { h += `<div class="sdiv"><span>${d}</span></div>`; last = d; } h += x.html; });
+    if (unk) h += '<div class="sdiv"><span>Date unknown</span></div>' + unk;
     return `<div class="simple">${h}</div>${film && sec === 'rel' && TM.ok() ? `<div class="note avsrc">Where to watch (${esc(avReg())}) from JustWatch</div>` : ''}`;
 }
 function moviesSoon() {      // like Television's Upcoming: poster, title, release day, and how long until
@@ -4600,20 +4610,52 @@ async function ytAuto() { if (ytAutoOn || !YT.ok()) return; ytAutoOn = true; let
     finally { ytAutoOn = false; } if (n && ytOn() && !big && !win.classList.contains('on')) render(); }
 // Add new on the YouTube tab: find a channel, then every video on it
 let yta = null;
-function openYtAdd() { yta = { term: '', ch: null, busy: '', msg: '', color: COLORS[DB.yt.length % COLORS.length] }; win.className = 'win sp on'; win.onclick = ytAddClick; drawYtAdd(); }
+function openYtAdd() { yta = { tab: 'ch', term: '', vterm: '', vids: null, pick: null, ch: null, busy: '', msg: '', color: COLORS[DB.yt.length % COLORS.length] }; win.className = 'win sp on'; win.onclick = ytAddClick; drawYtAdd(); }
 function drawYtAdd() { if (!yta) return; const ok = !!yta.ch && !yta.busy;
     const colors = `<div class="dv">Color</div><div class="cols">${COLORS.map(c => `<div class="${c === yta.color ? 'on' : ''}" data-ycol="${c}" style="${cv(c)}"><i></i></div>`).join('')}</div>`;
+    const tabs = `<div class="yttabs">${[['ch', 'Channel lookup'], ['vid', 'Video lookup']].map(([k, l]) => `<div class="${yta.tab === k ? 'on' : ''}" data-yx="tab:${k}">${l}</div>`).join('')}</div>`;
     const body = !YT.ok() ? `<div class="note" style="margin-top:14px">To add YouTube channels, add your YouTube API key in <b>Settings</b> (it shows how to get one, free).</div>`
-        : `<div class="dv">Channel</div><input class="fld" id="yts" placeholder="Channel link or @handle" value="${esc(yta.term)}" autocomplete="off" autocapitalize="off" spellcheck="false">
+        : yta.tab === 'vid' ? tabs + ytVidBody()
+        : tabs + `<div class="dv">Channel</div><input class="fld" id="yts" placeholder="Channel link or @handle" value="${esc(yta.term)}" autocomplete="off" autocapitalize="off" spellcheck="false">
             <div class="brow"><div class="btn" data-yx="find">Find channel</div></div>
             ${yta.ch ? `<div class="ytch"><span class="ytav">${ytImg(yta.ch.thumb)}</span><span class="ytct"><small>${esc(yta.ch.handle || 'Channel')}</small><b>${esc(yta.ch.name)}</b><small>${yta.ch.n.toLocaleString()} videos</small></span></div>` : ''}
             ${yta.msg ? `<div class="note">${esc(yta.msg)}</div>` : ''}${colors}
             <div class="brow" style="margin-top:12px"><div class="btn red" data-yx="cancel">Cancel</div><div class="btn${ok ? ' olive' : ''}" data-yx="add" style="${ok ? '' : 'opacity:.45'}">${esc(yta.busy || 'Add channel')}</div></div>`;
-    win.innerHTML = `<div class="sh-head"><div class="bk" data-yx="cancel">Back</div><h2>Add a YouTube channel</h2></div><div class="body" style="padding:8px 4px calc(30px + env(safe-area-inset-bottom))">${body}</div>`;
-    const f = $('yts'); if (f) { f.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); win.querySelector('[data-yx="find"]').click(); } }; } }
+    win.innerHTML = `<div class="sh-head"><div class="bk" data-yx="cancel">Back</div><h2>${yta.tab === 'vid' ? 'Find a video' : 'Add a YouTube channel'}</h2></div><div class="body" style="padding:8px 4px calc(30px + env(safe-area-inset-bottom))">${body}</div>`;
+    const f = $('yts'); if (f) { f.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); win.querySelector('[data-yx="find"]').click(); } }; }
+    const g = $('ytv'); if (g) { g.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); win.querySelector('[data-yx="vfind"]').click(); } }; } }
+// v298: Video lookup: words search YouTube (100 of the day's 10,000 units a search), a pasted link is looked up (1 unit). A video
+// picked goes in today's watch log or with an unknown date: ticked in its channel if that's added, else kept on its own (DB.ytx)
+function ytVid(t) { t = (t || '').trim(); const m = /(?:youtu\.be\/|[?&]v=|\/(?:shorts|live|embed)\/)([\w-]{11})/.exec(t) || /^([\w-]{11})$/.exec(t); return m ? m[1] : null; }
+function ytVidBody() { const P = yta.pick, have = v => DB.ytx.some(x => x.v === v) || DB.yt.some(S => S.seasons.some(s => s.eps.some(e => e.yv === v && e.w)));
+    const card = x => `<div class="ytvc${P && P.v === x.v ? ' on' : ''}" data-yv="${esc(x.v)}"><span class="ytvt"><img src="https://i.ytimg.com/vi/${encodeURIComponent(x.v)}/mqdefault.jpg" alt="" referrerpolicy="no-referrer" loading="lazy"><b>${x.r ? x.r + ' min' : ''}</b></span>
+        <span class="ytvb"><b>${esc(x.t)}</b><small>${esc(x.c)}</small><small>${x.a ? sDate(x.a) : ''}${have(x.v) ? ' · In your watch log' : DB.yt.some(S => S.ytc === x.ci) ? ' · Channel added' : ''}</small></span></div>`;
+    return `<div class="dv">Video</div><input class="fld" id="ytv" placeholder="Search, or paste a video link" value="${esc(yta.vterm)}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+        <div class="brow"><div class="btn" data-yx="vfind">${yta.busy || 'Find video'}</div></div>
+        ${yta.msg ? `<div class="note">${esc(yta.msg)}</div>` : ''}
+        ${yta.vids ? (yta.vids.length ? `<div class="ytvl">${yta.vids.map(card).join('')}</div>` : '<div class="note">No videos found.</div>') : '<div class="note">A search uses 100 of your key\'s 10,000 free units a day (about 100 searches); a pasted link uses 1.</div>'}
+        ${P ? `<div class="brow" style="margin-top:12px"><div class="btn olive" data-yx="vlog:now">Add to today's watch log</div></div><div class="brow"><div class="btn" data-yx="vlog:unk">Add to watch log with unknown date</div></div>` : ''}`; }
+async function ytVidFind() { const t = yta.vterm.trim(); if (!t) return; const id = ytVid(t); yta.pick = null; yta.msg = ''; yta.busy = 'Looking…'; drawYtAdd();
+    try { let ids = id ? [id] : null;
+        if (!ids) { const j = await YT.get('search', { part: 'snippet', q: t, type: 'video', maxResults: 15 }); ids = (j.items || []).map(x => (x.id || {}).videoId).filter(Boolean); }
+        const j = ids.length ? await YT.get('videos', { part: 'snippet,contentDetails', id: ids.join(','), maxResults: 50 }) : { items: [] };
+        if (!yta) return; yta.vids = (j.items || []).map(y => { const sn = y.snippet || {}; return { v: y.id, t: sn.title || 'Video', c: sn.channelTitle || '', ci: sn.channelId || '', a: sn.publishedAt || '', r: Math.max(1, Math.round(ytDur((y.contentDetails || {}).duration) / 60)) }; });
+        if (yta.vids.length === 1) yta.pick = yta.vids[0]; }
+    catch (e) { if (yta) yta.msg = e.message; }
+    if (yta) { yta.busy = ''; drawYtAdd(); } }
+function ytVidLog(x, now) { const at = now ? new Date().toISOString() : null;
+    for (const S of DB.yt) for (let k = 0; k < S.seasons.length; k++) { const ee = S.seasons[k].eps.findIndex(e => e.yv === x.v); if (ee < 0) continue;      // its channel is added: ticked there
+        const e = S.seasons[k].eps[ee]; if (e.w) { epLog(e); e.log.unshift({ at }); epFromLog(e); } else { e.w = 1; if (at) e.wa = at; else delete e.wa; } S.updated = Date.now(); save(); return S.name; }
+    const o = DB.ytx.find(y => y.v === x.v); if (o) { (o.p = o.p || []).unshift(at); } else DB.ytx.unshift({ v: x.v, t: x.t, c: x.c, ci: x.ci, a: x.a, r: x.r, p: [at] });      // plays: newest first, null for an unknown date
+    save(); return null; }
 async function ytAddClick(ev) { if (!yta) return; const t = ev.target, x = t.closest('[data-yx]'), c = t.closest('[data-ycol]'), f = $('yts'); if (f) yta.term = f.value;
-    if (c) { yta.color = c.dataset.ycol; return drawYtAdd(); } if (!x) return; const a = x.dataset.yx;
+    if (c) { yta.color = c.dataset.ycol; return drawYtAdd(); } if (!x && !t.closest('[data-yv]')) return; const a = x ? x.dataset.yx : '';
     if (a === 'cancel') { yta = null; closeWin(); return render(); }
+    const v = t.closest('[data-yv]'); if (v && yta.vids) { yta.pick = yta.vids.find(x => x.v === v.dataset.yv) || null; return drawYtAdd(); }
+    const g = $('ytv'); if (g) yta.vterm = g.value;
+    if (a.startsWith('tab:')) { yta.tab = a.slice(4); yta.msg = ''; return drawYtAdd(); }
+    if (a === 'vfind') return ytVidFind();
+    if (a.startsWith('vlog:') && yta.pick) { const P = yta.pick, ch = ytVidLog(P, a === 'vlog:now'); toast((a === 'vlog:now' ? 'In today\'s watch log: ' : 'In the watch log (date unknown): ') + P.t + (ch ? ' · ticked in ' + ch : '')); yta.pick = null; return drawYtAdd(); }
     if (a === 'find') { if (!yta.term.trim()) return; yta.ch = null; yta.msg = 'Looking…'; drawYtAdd();
         try { const ch = await ytFind(yta.term); if (!yta) return; if (DB.yt.some(S => S.ytc === ch.id)) { yta.msg = (ch.snippet || {}).title + ' is already in your channels.'; return drawYtAdd(); }
             yta.ch = { raw: ch, name: (ch.snippet || {}).title || 'Channel', thumb: ytThumb(ch), handle: (ch.snippet || {}).customUrl || '', n: +((ch.statistics || {}).videoCount) || 0 }; yta.msg = ''; }
@@ -4906,12 +4948,13 @@ async function mImport(what) {
 // ===== TAPS =====
 document.addEventListener('click', ev => {
     if (ev.target.closest('#win') || !ev.target.isConnected) return;      // a window's own tap (its tabs redraw it, so the tapped tab is gone by now: it isn't the page's)
-    const el = ev.target.closest('#sort-search,#sort-close') || ev.target.closest('[data-a],[data-kind],[data-msec],[data-lsec],[data-hsec],[data-mstab],[data-mo],[data-tab],[data-stab],[data-tsy],[data-open],[data-mv],[data-season],[data-ep],[data-sall],[data-smv],[data-sdel],[data-emv],[data-edel],[data-eadd],.sz,.ep[data-s]'); if (!el) return;
+    const el = ev.target.closest('#sort-search,#sort-close') || ev.target.closest('[data-a],[data-kind],[data-msec],[data-lsec],[data-hsec],[data-ytx],[data-mstab],[data-mo],[data-tab],[data-stab],[data-tsy],[data-open],[data-mv],[data-season],[data-ep],[data-sall],[data-smv],[data-sdel],[data-emv],[data-edel],[data-eadd],.sz,.ep[data-s]'); if (!el) return;
     const d = el.dataset, a = d.a, S = DB.shows.find(x => x.id === (screen.name === 'series' ? screen.id : big));
     if (!(d.sdel !== undefined || d.edel !== undefined || a === 'del')) sure = null;
     // main window
     if (d.kind) { DB.settings.kind = d.kind; ytSwap(); save(); if (screen.name === 'main' && (screen.tab === 'data' || screen.tab === 'settings' || screen.tab === 'list')) screen.tab = 'main'; window.scrollTo(0, 0); return render(); }
     if (d.lsec) { DB.settings.lsec = d.lsec; save(); window.scrollTo(0, 0); return render(); }
+    if (d.ytx) { const i = DB.ytx.findIndex(x => x.v === d.ytx); if (i >= 0 && confirm('Take ' + DB.ytx[i].t + ' out of the watch log?')) { DB.ytx.splice(i, 1); save(); render(); } return; }
     if (d.hsec) { DB.settings.hsec = d.hsec; save(); window.scrollTo(0, 0); return render(); }
     if (d.msec) { DB.settings.msec = d.msec; save(); window.scrollTo(0, 0); return render(); }
     if (d.mstab) { DB.settings.mstab = d.mstab; save(); window.scrollTo(0, 0); return render(); }
@@ -5162,10 +5205,12 @@ function tsData(film) {
         S.seasons.forEach(s => s.eps.forEach(e => { if (!e.w) return; const r = epLen(S, e) || 0; n++; min += r; g.forEach(x => add(G, x, 1));
             const a = e.a ? Date.parse(e.a) : NaN, y = isNaN(a) ? S.year : new Date(a).getFullYear(); if (y) add(D, Math.floor(y / 10) * 10, 1);
             const t = e.wa ? Date.parse(e.wa) : NaN; if (!isNaN(t)) day(t, r); })); });
+    if (!film && ytOn()) DB.ytx.forEach(x => (x.p || []).forEach(at => { const r = x.r || 0; n++; min += r; const t = at ? Date.parse(at) : NaN; if (!isNaN(t)) day(t, r); }));      // v298: videos from channels not added
     const dec = [...D].sort((a, b) => b[0] - a[0]).map(([k, v]) => [k + 's', v]);
     // v297: channels by the year each video came out, every year from 2005 (YouTube's first) to this one, empty years too
     let yrs = null; if (!film && ytOn()) { const Y = new Map(); let lo = Infinity;
         DB.shows.forEach(S => S.seasons.forEach(s => s.eps.forEach(e => { const a = e.a ? Date.parse(e.a) : NaN, y = isNaN(a) ? +s.n || 0 : new Date(a).getFullYear(); if (!y) return; lo = Math.min(lo, y); if (e.w) add(Y, y, 1); })));
+        DB.ytx.forEach(x => { const y = x.a ? new Date(x.a).getFullYear() : 0; if (y) { lo = Math.min(lo, y); add(Y, y, (x.p || []).length); } });
         yrs = []; lo = Math.min(lo, 2005); for (let y = new Date().getFullYear(); y >= lo; y--)      /* every year YouTube has been around: since 2005 */ yrs.push([String(y), Y.get(y) || 0]); }
     // three shades of gold: the busiest third of days brightest
     const c = [...days.values()].map(x => x.n).sort((a, b) => a - b), t1 = c[Math.floor(c.length * .34)] || 1; let t2 = c[Math.floor(c.length * .67)] || t1; if (t2 <= t1) t2 = t1 + 1;
@@ -5562,7 +5607,7 @@ function artStat() {
 let artStatT = 0;
 const artStatLive = () => { if (artStatT) return; artStatT = setTimeout(() => { artStatT = 0; const el = $('artStat'); if (el) el.innerHTML = artStat(); }, 300); };
 // the app's version: bumped with sw.js's CACHE every update, so the two always match
-const APP_V = 297;
+const APP_V = 298;
 // ===== Storage (v294): what the save file weighs now and at the next save, what's taking the room, the real limit on this phone
 // (found by writing test data until the browser refuses, then removed), and the browser's database of descriptions, cast and photos.
 // Sizes are counted the way the browser counts local storage (by characters), so used, next and limit are all the same unit.
@@ -5581,7 +5626,7 @@ function stProbe() {      // the most that can still be written, by halving, the
 let stDb = null;      // { usage, quota } of the browser's database and caches
 function stHtml() { const used = stUsed(), { now, nx } = stNext(), max = stMax(), lim = max || 5242880, after = used - now + nx, p = Math.min(1, used / lim), pn = Math.min(1, after / lim);
     const col = f => f >= .95 ? '#c85a5a' : f >= .85 ? '#d6a21e' : 'var(--done)';
-    const parts = [['TV', DB.tv], ['YouTube', DB.yt], ['Movies', DB.movies], ['Franchises and playlists', DB.mgroups], ['Settings', DB.settings]].map(([l, v]) => { let n = 0; try { n = JSON.stringify(v || null).length; } catch (e) {} return [l, n]; });
+    const parts = [['TV', DB.tv], ['YouTube', DB.yt], ['Single videos', DB.ytx], ['Movies', DB.movies], ['Franchises and playlists', DB.mgroups], ['Settings', DB.settings]].map(([l, v]) => { let n = 0; try { n = JSON.stringify(v || null).length; } catch (e) {} return [l, n]; });
     const other = Math.max(0, used - now); if (other) parts.push(['Caches and logs', other]);
     const big = parts.filter(x => x[1] > 64).sort((a, b) => b[1] - a[1]), tot = big.reduce((a, x) => a + x[1], 0) || 1;
     return `<div class="vrow"><span>Save file</span><b>${stMB(used)} <i>of ${stMB(lim)}${max ? '' : ' (about)'}</i></b></div>
@@ -5826,7 +5871,7 @@ function wireData() {
     on('saveb', async () => { const set = Object.assign({}, DB.settings); delete set.token; delete set.user;
         if (PEOPLE) await bfPut('p', PEOPLE); const dt = {};      // merged, never shrinking the saved list
         try { (await DRAWDB.all('dt')).forEach((v, k) => { dt[k] = v; }); } catch (e) { toast('Saved without the filled-in details: they couldn\'t be read (' + (DRAWDB.err || e.name) + ')', 4000); }
-        const b = new Blob([JSON.stringify({ app: 'Series Map', version: 3, saved: new Date().toISOString(), shows: DB.tv, yt: DB.yt, movies: DB.movies, mgroups: DB.mgroups, settings: set, details: dt })], { type: 'application/json' });
+        const b = new Blob([JSON.stringify({ app: 'Series Map', version: 3, saved: new Date().toISOString(), shows: DB.tv, yt: DB.yt, ytx: DB.ytx, movies: DB.movies, mgroups: DB.mgroups, settings: set, details: dt })], { type: 'application/json' });
         const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'series-map-backup-' + new Date().toISOString().slice(0, 10) + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); });
     on('loadb', () => $('bf').click());
     $('bf').onchange = () => loadBackup($('bf').files[0]);
@@ -6441,7 +6486,7 @@ function loadBackup(f) {
     if (!f) return; const r = new FileReader();
     r.onload = () => { try { const j = JSON.parse(r.result); if (!Array.isArray(j.shows)) throw 0;
             if (!confirm('Replace your ' + DB.shows.length + ' series with the ' + j.shows.length + ' in this backup?')) return;
-            DB.tv = DB.shows = j.shows; DB.yt = Array.isArray(j.yt) ? j.yt : DB.yt; ytSwap(); DB.tv.forEach((S, k) => { if (!S.color) S.color = COLORS[k % COLORS.length]; }); if (Array.isArray(j.movies)) { DB.movies = j.movies; DB.mgroups = j.mgroups || []; }
+            DB.tv = DB.shows = j.shows; DB.yt = Array.isArray(j.yt) ? j.yt : DB.yt; DB.ytx = Array.isArray(j.ytx) ? j.ytx : DB.ytx; ytSwap(); DB.tv.forEach((S, k) => { if (!S.color) S.color = COLORS[k % COLORS.length]; }); if (Array.isArray(j.movies)) { DB.movies = j.movies; DB.mgroups = j.mgroups || []; }
             // its settings, keeping this phone's Trakt sign-in (a backup never holds one)
             if (j.details && typeof j.details === 'object') { PEOPLE = null; PHOTOS = null; DRAWDB.all('dt').catch(() => new Map()).then(cur => DRAWDB.put('dt', Object.entries(j.details).map(([k, v]) => { const o = cur.get(k);      // what's newer or fuller on the phone stays: names and faces join
                 if (!o || !v || typeof v !== 'object') return [k, v]; if (k === 'p' || k === 'ph') return [k, Object.assign({}, v, o)];
