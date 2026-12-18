@@ -1019,7 +1019,7 @@
 <div class="win" id="win"></div>
 <div class="toast" id="toast"></div>
 <script>
-(() => {
+(async () => {
 'use strict';
 const TAU = Math.PI * 2, UP = -Math.PI / 2;
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1051,8 +1051,24 @@ const KEY = 'seriesmap.v1';
 // ask the browser to keep this site's data through its clean-ups (when space runs low, or, on an iPhone, a site unused for a week):
 // granted, its storage and database are only cleared by the person, not the browser
 try { if (navigator.storage && navigator.storage.persist) navigator.storage.persisted().then(p => p || navigator.storage.persist()).catch(() => {}); } catch (e) {}
-let DB;
-try { DB = JSON.parse(localStorage.getItem(KEY)) || null; } catch (e) { DB = null; }
+// v301: the library is saved in the browser's database (many GB) instead of local storage (5 MB, and full). At the first launch
+// of this version the old copy is read from local storage, written to the database, and only then taken out of local storage.
+const SAVEDB = (() => { let dbp = null;
+    const open = () => dbp || (dbp = new Promise((ok, no) => { if (!self.indexedDB) return no(new Error('no database')); const rq = indexedDB.open('seriesmap-save', 1);
+        rq.onupgradeneeded = () => { if (!rq.result.objectStoreNames.contains('kv')) rq.result.createObjectStore('kv'); };
+        rq.onsuccess = () => { const d = rq.result; d.onversionchange = () => { d.close(); dbp = null; }; d.onclose = () => { dbp = null; }; ok(d); };
+        rq.onerror = () => no(rq.error); rq.onblocked = () => no(new Error('blocked')); }).catch(e => { dbp = null; throw e; }));
+    const tx = (mode, f) => open().then(d => new Promise((ok, no) => { const t = d.transaction('kv', mode), st = t.objectStore('kv'); let r; const q = f(st); if (q) q.onsuccess = () => { r = q.result; };
+        t.oncomplete = () => ok(r); t.onerror = t.onabort = () => no(t.error || new Error('not saved')); }));
+    return { get: k => tx('readonly', st => st.get(k)), put: (k, v) => tx('readwrite', st => st.put(v, k)) }; })();
+let DB, SAVE_IN = 'db';      // where the library is kept: 'db', or 'ls' when this browser has no working database
+let SAVE_MOVE = false;
+{ let rd = null, rl = null; const P = j => { try { return JSON.parse(j) || null; } catch (e) { return null; } };
+    try { rd = await Promise.race([SAVEDB.get(KEY), new Promise((_, no) => setTimeout(() => no(new Error('slow')), 8000))]); } catch (e) { SAVE_IN = 'ls'; }
+    try { rl = localStorage.getItem(KEY); } catch (e) {}      // the old copy: there until it's been moved (or always, with no database)
+    const a = P(rd), b = P(rl);
+    DB = a && b ? ((b._at || 0) > (a._at || 0) ? b : a) : a || b;      // both there: whichever was saved last
+    SAVE_MOVE = !!(b && SAVE_IN === 'db'); }
 if (!DB || !Array.isArray(DB.shows)) DB = { shows: [], settings: {} };
 DB.settings = DB.settings || {};
 DB.shows.forEach((S, k) => { if (!S.color) S.color = COLORS[k % COLORS.length]; });
@@ -1065,10 +1081,16 @@ const shKeep = f => [DB.tv, DB.yt].forEach(L => { for (let i = L.length; i--;) i
 // saving writes the whole library, which is big: many changes in a row are gathered into one write a moment later
 // (and anything waiting is written at once when the app is hidden or closed)
 let saveT = 0;
-const saveNow = () => { clearTimeout(saveT); saveT = 0; try { localStorage.setItem(KEY, JSON.stringify(Object.assign({}, DB, { shows: DB.tv, tv: undefined }))); } catch (e) { toast('Could not save: storage is full'); } };
+let SAVE_N = 0;      // v301: the size of the last save written (characters)
+const saveNow = () => { clearTimeout(saveT); saveT = 0; let j; try { DB._at = Date.now(); j = JSON.stringify(Object.assign({}, DB, { shows: DB.tv, tv: undefined })); } catch (e) { toast('Could not save: ' + e.message); return Promise.resolve(); }
+    const ls = () => { try { localStorage.setItem(KEY, j); SAVE_N = j.length; } catch (e) { toast('Could not save: storage is full'); } };
+    if (SAVE_IN !== 'db') { ls(); return Promise.resolve(); }
+    return SAVEDB.put(KEY, j).then(() => { SAVE_N = j.length; try { if (localStorage.getItem(KEY) != null) localStorage.removeItem(KEY); } catch (e) {} })      // in the database: the old copy goes, and its 5 MB with it
+        .catch(e => { SAVE_IN = 'ls'; ls(); }); };
 let DBV = 0;      // goes up with every change
 const save = () => { DBV++; if (!saveT) saveT = setTimeout(saveNow, 400); };
 addEventListener('pagehide', () => { if (saveT) saveNow(); });
+if (SAVE_MOVE) setTimeout(saveNow, 1500);      // v301: the old copy is moved into the database soon after launch, saved or not
 document.addEventListener('visibilitychange', () => { if (document.hidden && saveT) saveNow(); });
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const total = S => S.seasons.reduce((a, s) => a + s.eps.length, 0);
@@ -5608,14 +5630,14 @@ function artStat() {
 let artStatT = 0;
 const artStatLive = () => { if (artStatT) return; artStatT = setTimeout(() => { artStatT = 0; const el = $('artStat'); if (el) el.innerHTML = artStat(); }, 300); };
 // the app's version: bumped with sw.js's CACHE every update, so the two always match
-const APP_V = 300;
+const APP_V = 301;
 // ===== Storage (v294): what the save file weighs now and at the next save, what's taking the room, the real limit on this phone
 // (found by writing test data until the browser refuses, then removed), and the browser's database of descriptions, cast and photos.
 // Sizes are counted the way the browser counts local storage (by characters), so used, next and limit are all the same unit.
 const ST_MAX = 'seriesmap.lsmax';
 const stMB = n => n >= 1073741824 ? (n / 1073741824).toFixed(1) + ' GB' : n >= 1048576 ? (n / 1048576).toFixed(n >= 10485760 ? 1 : 2) + ' MB' : n >= 1024 ? Math.round(n / 1024) + ' KB' : n > 0 ? '<1 KB' : '0 KB';
 function stUsed() { let n = 0; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); n += k.length + (localStorage.getItem(k) || '').length; } } catch (e) {} return n; }
-function stNext() { try { const now = (localStorage.getItem(KEY) || '').length, nx = JSON.stringify(Object.assign({}, DB, { shows: DB.tv, tv: undefined })).length; return { now, nx }; } catch (e) { return { now: 0, nx: 0 }; } }
+function stNext() { try { const now = SAVE_IN === 'db' ? SAVE_N : (localStorage.getItem(KEY) || '').length, nx = JSON.stringify(Object.assign({}, DB, { shows: DB.tv, tv: undefined })).length; return { now, nx }; } catch (e) { return { now: 0, nx: 0 }; } }
 function stMax() { try { return +localStorage.getItem(ST_MAX) || 0; } catch (e) { return 0; } }
 function stProbe() {      // the most that can still be written, by halving, then put back as it was
     const K = 'seriesmap.probe', used = stUsed(); let lo = 0, hi = 64 * 1048576;
@@ -5625,7 +5647,8 @@ function stProbe() {      // the most that can still be written, by halving, the
     try { localStorage.removeItem(K); } catch (e) {}
     const max = used + lo; try { localStorage.setItem(ST_MAX, String(max)); } catch (e) {} return max; }
 let stDb = null;      // { usage, quota } of the browser's database and caches
-function stHtml() { const used = stUsed(), { now, nx } = stNext(), max = stMax(), lim = max || 5242880, after = used - now + nx, p = Math.min(1, used / lim), pn = Math.min(1, after / lim);
+function stHtml() { if (SAVE_IN === 'db') return stHtmlDb();
+    const used = stUsed(), { now, nx } = stNext(), max = stMax(), lim = max || 5242880, after = used - now + nx, p = Math.min(1, used / lim), pn = Math.min(1, after / lim);
     const col = f => f >= .95 ? '#c85a5a' : f >= .85 ? '#d6a21e' : 'var(--done)';
     const parts = [['TV', DB.tv], ['YouTube', DB.yt], ['Single videos', DB.ytx], ['Movies', DB.movies], ['Franchises and playlists', DB.mgroups], ['Settings', DB.settings]].map(([l, v]) => { let n = 0; try { n = JSON.stringify(v || null).length; } catch (e) {} return [l, n]; });
     const other = Math.max(0, used - now); if (other) parts.push(['Caches and logs', other]);
@@ -5637,15 +5660,28 @@ function stHtml() { const used = stUsed(), { now, nx } = stNext(), max = stMax()
         <div class="stparts">${big.map(([l, n]) => `<div class="stp"><span>${esc(l)}</span><span class="stpb"><i style="width:${(n / tot * 100).toFixed(1)}%"></i></span><b>${stMB(n)}</b></div>`).join('')}</div>
         <div class="vrow"><span>Details cache</span><b>${stDb ? stMB(stDb.usage) + ' <i>of ' + stMB(stDb.quota) + '</i>' : '…'}</b></div>
         <div class="vst">${max ? '' : 'Measuring this phone\'s limit…'}</div>`; }
+// v301: the save is in the browser's database now: its size, the next save's, what takes the room, and the space the browser allows the app
+function stHtmlDb() { const { now, nx } = stNext(), q = stDb && stDb.quota, u = stDb ? stDb.usage : 0, p = q ? Math.min(1, u / q) : 0, sm = stUsed(), lim = stMax() || 5242880;
+    const col = f => f >= .95 ? '#c85a5a' : f >= .85 ? '#d6a21e' : 'var(--done)';
+    const parts = [['TV', DB.tv], ['YouTube', DB.yt], ['Single videos', DB.ytx], ['Movies', DB.movies], ['Franchises and playlists', DB.mgroups], ['Settings', DB.settings]].map(([l, v]) => { let n = 0; try { n = JSON.stringify(v || null).length; } catch (e) {} return [l, n]; });
+    const big = parts.filter(x => x[1] > 64).sort((a, b) => b[1] - a[1]), tot = big.reduce((a, x) => a + x[1], 0) || 1;
+    return `<div class="vrow"><span>Save file</span><b>${stMB(nx)}</b></div>
+        <div class="vrow"><span>Next save</span><b>${Math.abs(nx - now) < 1024 || !now ? 'Up to date' : (nx > now ? '+' : '−') + stMB(Math.abs(nx - now))}</b></div>
+        <div class="stparts">${big.map(([l, n]) => `<div class="stp"><span>${esc(l)}</span><span class="stpb"><i style="width:${(n / tot * 100).toFixed(1)}%"></i></span><b>${stMB(n)}</b></div>`).join('')}</div>
+        <div class="vrow"><span>App's space on this phone</span><b>${stDb ? stMB(u) + ' <i>of ' + stMB(q) + '</i>' : '…'}</b></div>
+        <div class="stbar"><i style="width:${Math.max(.5, p * 100).toFixed(1)}%;background:${col(p)}"></i></div>
+        <div class="vrow"><span>Space left</span><b style="color:${col(p)}">${stDb ? stMB(Math.max(0, q - u)) : '…'}</b></div>
+        <div class="vrow"><span>Small caches</span><b>${stMB(sm)} <i>of ${stMB(lim)}</i></b></div>
+        <div class="vst">The library, details, cast and photos are in the browser's database; the small caches stay in local storage.</div>`; }
 function stDraw() { const c = $('stcard'); if (c) c.innerHTML = stHtml(); }
 function stWire(force) {
     if (navigator.storage && navigator.storage.estimate) navigator.storage.estimate().then(e => { stDb = { usage: e.usage || 0, quota: e.quota || 0 }; stDraw(); }).catch(() => {});
-    if (force || !stMax()) setTimeout(() => { if (!$('stcard')) return; stProbe(); stDraw(); if (force) toast('Limit measured: ' + stMB(stMax())); }, 250);
+    if (SAVE_IN !== 'db' && (force || !stMax())) setTimeout(() => { if (!$('stcard')) return; stProbe(); stDraw(); if (force) toast('Limit measured: ' + stMB(stMax())); }, 250);
 }
 function dataPage() {
     return `<div class="dv" style="--dv:#000">Version</div><div class="vcard" id="vcard"><div class="vrow"><span>This app</span><b>v${APP_V}</b></div><div class="vrow"><span>Saved for offline</span><b id="v-off">…</b></div><div class="vrow"><span>Newest online</span><b id="v-new">…</b></div><div class="vst" id="v-st"></div></div>
         <div class="dv" style="--dv:#000">Storage</div><div class="vcard stcard" id="stcard">${stHtml()}</div>
-        <div class="brow"><div class="btn" data-x="stmeasure">Measure the limit again</div></div>
+        ${SAVE_IN === 'db' ? '' : '<div class="brow"><div class="btn" data-x="stmeasure">Measure the limit again</div></div>'}
         <div class="dv" style="--dv:#000">Collection</div><div class="note">Every season, episode and film as a simple node, all in one window, no scrolling.</div>
         <div class="brow"><div class="btn" data-x="wall">View all seasons</div><div class="btn" data-x="ewall">View all episodes</div><div class="btn" data-x="fwall">View all films</div></div>
         <div class="dv" style="--dv:#000">Views</div><div class="note">How your watching has flowed over time, and what's become of every series you've added.</div>
@@ -5856,7 +5892,7 @@ async function autoUpdate(now) {
         if (busy) return void setTimeout(go, 4000);
         try { sessionStorage.setItem('sm.upd', String(nw)); } catch (e) {}
         try { const reg = await navigator.serviceWorker.getRegistration(); if (reg) await reg.update(); } catch (e) {}
-        save(); location.reload(); };
+        await saveNow(); location.reload(); };      // v301: the database write finishes before the page goes
     go();
 }
 setTimeout(() => autoUpdate(true), 3000); addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') autoUpdate(); }); setInterval(() => autoUpdate(), 30 * 6e4);
