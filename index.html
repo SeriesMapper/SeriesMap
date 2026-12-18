@@ -4893,7 +4893,7 @@ function discUndo() { if (!DK || DK.go) return; const h = DK.dh.pop(); if (!h) r
         if (m) { if (m.w) { const q = T.queue.add, k = q.findIndex(e => e.movie === m.trakt); if (k >= 0) q.splice(k, 1); else T.sendMovie(m, false); }
             DB.movies = DB.movies.filter(z => z.id !== h.mid); DB.mgroups.forEach(g => { g.films = g.films.filter(f => f !== h.mid); }); } }
     const c = DK.c(); (c.back = c.back || []).push(c.cur); c.cur = h.id; save(); discDraw(true); }      // the one showing comes straight back after it
-function discHook(c) { let x0 = 0, y0 = 0, dx = 0, dy = 0, on = false, ax = '', F = flick();
+function discHook(c, go) { go = go || discGo; let x0 = 0, y0 = 0, dx = 0, dy = 0, on = false, ax = '', F = flick();
     const st = k => c.querySelector('.stamp.' + k), cl = v => Math.max(0, Math.min(1, v));
     c.onpointerdown = e => { on = true; x0 = e.clientX; y0 = e.clientY; dx = dy = 0; ax = ''; F = flick(); F.add(e); c.classList.remove('home', 'in'); c.style.transition = ''; c.setPointerCapture(e.pointerId); };
     c.onpointermove = e => { if (!on) return; F.add(e); dx = e.clientX - x0; dy = e.clientY - y0;
@@ -4901,10 +4901,11 @@ function discHook(c) { let x0 = 0, y0 = 0, dx = 0, dy = 0, on = false, ax = '', 
         if (ax === 'y') { dy = Math.min(dy, 0); c.style.transform = `translateY(${dy}px)`; } else if (ax === 'x') c.style.transform = `translateX(${dx}px)`;
         st('y').style.opacity = ax === 'x' ? cl(dx / 90) : 0; st('n').style.opacity = ax === 'x' ? cl(-dx / 90) : 0; st('s').style.opacity = ax === 'y' ? cl(-dy / 90) : 0; };
     const up = () => { if (!on) return; on = false;
-        if (ax === 'x' && Math.abs(dx) > 100) return discGo(dx > 0 ? 'add' : 'pass', F.v(Math.sign(dx), 0)); if (ax === 'y' && dy < -100) return discGo('seen', F.v(0, -1));
+        if (ax === 'x' && Math.abs(dx) > 100) return go(dx > 0 ? 'add' : 'pass', F.v(Math.sign(dx), 0)); if (ax === 'y' && dy < -100) return go('seen', F.v(0, -1));
         c.classList.add('home'); c.style.transform = ''; c.querySelectorAll('.stamp').forEach(s => { s.style.opacity = 0; }); };
     c.onpointerup = up; c.onpointercancel = up; }
-addEventListener('keydown', e => { if (!DK || !DK.live()) return;
+addEventListener('keydown', e => { if (TK && tvLive()) { const k = { ArrowRight: 'add', ArrowLeft: 'pass', ArrowUp: 'seen' }[e.key]; if (k) { e.preventDefault(); e.stopImmediatePropagation(); tvGo(k); } return; }
+    if (!DK || !DK.live()) return;
     const k = { ArrowRight: 'add', ArrowLeft: 'pass', ArrowUp: 'seen' }[e.key]; if (k) { e.preventDefault(); e.stopImmediatePropagation(); discGo(k); } }, true);      // first, so the arrows don't also switch the page's tabs
 const maddRes = () => { const c = $('mresl'); if (c) c.innerHTML = maddResults(); else drawMovieAdd(); };
 async function maddSearch() { const term = madd.term.trim(); if (!term) { madd.found = []; madd.pick.clear(); madd.msg = ''; return maddRes(); }
@@ -5038,7 +5039,7 @@ document.addEventListener('click', ev => {
 const win = $('win');
 const closeWin = () => { win.className = 'win'; win.innerHTML = ''; win.onclick = null; };
 let add = {};
-function openAdd(tab) { add = { tab: tab || 'manual', color: COLORS[DB.shows.length % COLORS.length], pick: null, how: 'build', found: [], term: '', name: '', eps: '10', seasons: 1 }; win.onclick = addClick; drawAdd(); win.classList.add('on'); }
+function openAdd(tab) { add = { tab: tab || 'trakt', color: COLORS[DB.shows.length % COLORS.length], pick: null, how: 'build', found: [], term: '', name: '', eps: '10', seasons: 1 }; win.onclick = addClick; drawAdd(); win.classList.add('on'); }
 // the series found, drawn on their own so the search field keeps its focus (emptied too) while they change
 function addResults() { return add.found.length ? add.found.map((x, k) => `<div class="tpl ${add.pick === k ? 'on' : ''}" data-pick="${k}"><b>${esc(x.show.title)}</b><small>${x.show.year || 'Year unknown'}</small></div>`).join('') : `<div class="note">${esc(add.msg || 'Type a name to search.')}</div>`; }
 const addRes = () => { const c = $('tr'); if (c) c.innerHTML = addResults(); else drawAdd(); };
@@ -5054,11 +5055,15 @@ function drawAdd() {
     else if (t === 'trakt') body = T.ok() ? `<div class="dv">Search Trakt</div><input class="fld" id="ts" placeholder="Show name..." value="${esc(add.term)}" autocomplete="off">${colors}
             <div class="dv">Select Series</div><div id="tr">${addResults()}</div>`
         : `<div class="note" style="margin-top:14px">To look series up on Trakt, add your Trakt Client ID in <b>Settings</b> on the main window.</div>`;
+    else if (t === 'discover') body = T.ok() || TM.ok() ? deckHtml().replace(/<div class="dsc-log" id="dlog">[^<]*<\/div>/, `<div class="dsc-log" id="dlog">${tvLogText()}</div>`)
+        : `<div class="note" style="margin-top:14px">To get suggestions, add your TMDB key or Trakt Client ID in <b>Settings</b>.</div>`;
     else body = `<div class="dv">Load a backup</div><div class="note">Load a Series Map backup file. It replaces the ${DB.shows.length} series here.</div>
         <div class="btn" data-x="loadb">Choose file</div><input type="file" id="bf" accept=".json,application/json" style="display:none">`;
-    win.innerHTML = `<div class="fix-top">${topTabs(t, [['manual', 'Manual', 'var(--color-5)'], ['trakt', 'Trakt', 'var(--color-5)'], ['import', 'Import', 'var(--color-5)']])}</div>
-        <div class="body">${body}</div>
-        <div class="gt-foot"><div class="gt-add red" data-x="cancel">Cancel</div><div class="gt-add ${ok && !add.busy ? '' : 'off'}" data-x="create">${add.busy ? 'Loading…' : 'Create'}</div></div>`;
+    const dk = t === 'discover' && (T.ok() || TM.ok());      // v303: Trakt first, then Discover (a deck of shows like yours, as Movies has), then Import
+    win.innerHTML = `<div class="fix-top">${topTabs(t, [['trakt', 'Trakt', 'var(--color-5)'], ['discover', 'Discover', 'var(--color-5)'], ['import', 'Import', 'var(--color-5)']])}</div>
+        <div class="body${dk ? ' dbody' : ''}">${body}</div>
+        <div class="gt-foot"><div class="gt-add red" data-x="cancel">${t === 'trakt' ? 'Cancel' : 'Close'}</div>${t === 'trakt' ? `<div class="gt-add ${ok && !add.busy ? '' : 'off'}" data-x="create">${add.busy ? 'Loading…' : 'Create'}</div>` : ''}</div>`;
+    if (dk) tvDraw();
     const an = $('an'); if (an) an.oninput = () => { add.name = an.value; win.querySelector('[data-x=create]').classList.toggle('off', !add.name.trim()); };
     const ae = $('ae'); if (ae) ae.oninput = () => add.eps = ae.value;
     if ($('wheel')) makeWheel($('wheel'), 60, add.seasons, n => add.seasons = n);
@@ -5070,13 +5075,14 @@ function drawAdd() {
     const bf = $('bf'); if (bf) bf.onchange = () => loadBackup(bf.files[0]);
 }
 async function addClick(ev) {
-    const el = ev.target.closest('[data-tab],[data-col],[data-how],[data-pick],[data-x]'); if (!el) return;
+    const el = ev.target.closest('[data-tab],[data-col],[data-how],[data-pick],[data-x],[data-dx]'); if (!el) return;
     const d = el.dataset;
-    if (d.tab) { add.tab = d.tab; return drawAdd(); }
+    if (d.dx) return d.dx === 'undo' ? tvUndo() : d.dx === 'more' ? tvStart(true) : tvGo(d.dx);
+    if (d.tab) { add.tab = d.tab; if (d.tab === 'discover') tvStart(); return drawAdd(); }
     if (d.col) { add.color = d.col; return drawAdd(); }
     if (d.how) { add.how = d.how; return drawAdd(); }
     if (d.pick !== undefined) { add.pick = +d.pick; addRes(); return win.querySelector('[data-x=create]').classList.remove('off'); }
-    if (d.x === 'cancel') return closeWin();
+    if (d.x === 'cancel') { closeWin(); return render(); }
     if (d.x === 'loadb') return $('bf').click();
     if (d.x !== 'create') return;
     if (add.tab === 'manual') { const name = add.name.trim(); if (!name) return;
@@ -5092,8 +5098,115 @@ async function addClick(ev) {
             if (T.on()) pullShow(S).then(ch => { if (ch) render(); });
         } catch (e) { add.busy = false; drawAdd(); toast(e.message); } }
 }
+// ===== TV Discover (v303): a deck of shows like yours, as Movies' Discover is. TMDB's recommendations for a random show of yours
+// (then TMDB's most popular in its first genre, within 8 years of it) when there's a TMDB key, else Trakt's related shows. Ranked by
+// how many of yours each is like. Right adds it, left passes it for 30 days, up adds it with every aired episode watched (date unknown).
+// Kept in DB.settings.tdisc; passes in trej; the running tally in tlog.
+let TK = null;      // the deck's state while it's showing: what's been done (for undo), and whether it's busy
+const tvLive = () => !!TK && win.classList.contains('on') && !!$('ddeck') && !!add && add.tab === 'discover' && win.onclick === addClick;
+const tvRej = () => { const r = DB.settings.trej || (DB.settings.trej = {}), now = Date.now(); for (const k in r) if (now - r[k] > DREJ) delete r[k]; return r; };
+const tKey = x => x.ids.tmdb ? 't' + x.ids.tmdb : 'k' + x.ids.trakt;
+const tHave = () => { const h = new Set(); DB.tv.forEach(S => { if (S.tmdb) h.add('t' + S.tmdb); if (S.trakt) h.add('k' + S.trakt); if (S.year) [-1, 0, 1].forEach(d => h.add(dNk(S.name, S.year + d))); else h.add(dNk(S.name, '')); }); return h; };
+const tFree = (x, have, rej) => !(x.ids.tmdb && have.has('t' + x.ids.tmdb)) && !(x.ids.trakt && have.has('k' + x.ids.trakt)) && !have.has(dNk(x.title, x.year || '')) && !rej[tKey(x)];
+function tvList() { const c = DB.settings.tdisc; if (!c || !c.pool) return []; const have = tHave(), rej = tvRej(); return c.list.filter(x => tFree(x, have, rej)); }
+function tvCur() { const c = DB.settings.tdisc, L = tvList(); if (!L.length) return null;
+    let x = L.find(z => tKey(z) === c.cur); while (!x && c.back && c.back.length) { const b = c.back.pop(); x = L.find(z => tKey(z) === b); }
+    if (!x) x = L[Math.floor(Math.random() * L.length)]; if (c.cur !== tKey(x)) { c.cur = tKey(x); save(); } return x; }
+let TVG = null;      // TMDB's TV genre names, by id
+async function tvGenres() { if (TVG) return TVG; try { const j = await tkGet('tvg', 90, async () => (await TM.get('/genre/tv/list')).genres || []); TVG = new Map(j.map(g => [g.id, g.name])); } catch (e) { return new Map(); } return TVG; }
+const tvTilt = () => +(Math.random() * 6 - 3).toFixed(1);
+const tvItem = (r, G) => ({ ids: { tmdb: r.id, trakt: null }, poster: r.poster_path || null, title: r.name || r.original_name || 'Show', year: +(r.first_air_date || '').slice(0, 4) || null, rating: r.vote_average || 0,
+    genres: (r.genre_ids || []).map(i => G.get(i)).filter(Boolean).slice(0, 3), overview: r.overview || '', from: [], cast: null, tilt: tvTilt() });
+const tvItemT = s => ({ ids: { tmdb: s.ids.tmdb || null, trakt: s.ids.trakt }, poster: null, title: s.title, year: s.year || null, rating: s.rating || 0, genres: (s.genres || []).slice(0, 3).map(dGenre), overview: s.overview || '', from: [], cast: null, tilt: tvTilt() });
+async function tvTmdbId(S) { if (S.tmdb) return S.tmdb; if (!S.trakt) return null;
+    const j = await tkGet('si:' + S.trakt, 3650, async () => { const x = await T.req('/shows/' + S.trakt, dAuth()); return x && x.ids ? x.ids.tmdb || 0 : 0; }); if (j) { S.tmdb = j; save(); } return j || null; }
+function tvWhy(x) { x.why = [x.from.length > 1 ? 'Like ' + x.from.length + ' of your shows' : 'Like ' + x.from[0]]; x.s = x.from.length + (x.rating || 0) / 20; }
+async function tvSeed(c) { const have = tHave(), rej = tvRej(), free = x => tFree(x, have, rej) && !c.list.some(z => tKey(z) === tKey(x));
+    c.pg = c.pg || {}; c.gp = c.gp || {}; const seeds = DB.tv.filter(S => (S.trakt || S.tmdb) && (c.pg[S.id] !== -1 || c.gp[S.id] !== -1)); if (!seeds.length) return null;
+    let left = seeds.filter(S => !c.asked.includes(S.id)); if (!left.length) { c.asked = []; left = seeds; }
+    const S = left[Math.floor(Math.random() * left.length)]; c.asked.push(S.id);
+    let got = c.pool.filter(x => free(x) && x.from.includes(S.name)); if (got.length) return got;
+    const take = L => { const all = new Map(c.list.concat(c.pool).map(x => [tKey(x), x])), out = [];
+        L.forEach(y => { if (!y.ids.tmdb && !y.ids.trakt) return; if ((S.tmdb && y.ids.tmdb === S.tmdb) || (S.trakt && y.ids.trakt === S.trakt)) return; const k = tKey(y); let x = all.get(k); if (!x) { x = y; all.set(k, x); c.pool.push(x); }
+            if (!x.from.includes(S.name)) x.from.push(S.name); tvWhy(x); out.push(x); }); return out.filter(free); };
+    try { const tid = TM.ok() ? await tvTmdbId(S).catch(() => null) : null;
+        if (tid) { const G = await tvGenres();
+            if (c.pg[S.id] !== -1) { const pg = c.pg[S.id] || 1, j = await tkGet('tvr:' + tid + ':' + pg, 21, async () => { const r = await TM.get('/tv/' + tid + '/recommendations?page=' + pg); return { n: r.total_pages || 0, r: r.results || [] }; });
+                c.pg[S.id] = pg < Math.min(j.n, 25) ? pg + 1 : -1; got = take(j.r.map(r => tvItem(r, G))); if (got.length) return got; }
+            if (c.gp[S.id] === -1) return [];
+            const g = await tkGet('tvgy:' + tid, 180, async () => { const r = await TM.get('/tv/' + tid); return { g: ((r.genres || [])[0] || {}).id || 0, y: +(r.first_air_date || '').slice(0, 4) || 0 }; });
+            const gp = c.gp[S.id] || 1, q = (g.g ? '&with_genres=' + g.g : '') + (g.y ? '&first_air_date.gte=' + (g.y - 8) + '-01-01&first_air_date.lte=' + (g.y + 8) + '-12-31' : '');
+            const j = await tkGet('tvp:' + q + ':' + gp, 21, async () => { const r = await TM.get('/discover/tv?sort_by=popularity.desc&vote_count.gte=50&page=' + gp + q); return { n: r.total_pages || 0, r: r.results || [] }; });
+            c.gp[S.id] = gp < Math.min(j.n, 100) ? gp + 1 : -1; return take(j.r.map(r => tvItem(r, G))); }
+        if (!S.trakt || !T.ok()) { c.pg[S.id] = c.gp[S.id] = -1; return []; }
+        c.gp[S.id] = -1; if (c.pg[S.id] === -1) return [];
+        const pg = c.pg[S.id] || 1, rel = await tkGet('tvk:' + S.trakt + ':' + pg, 21, async () => ((await T.req('/shows/' + S.trakt + '/related?extended=full&limit=10&page=' + pg, dAuth())) || []).map(z => { const s = z.show || z; return { ids: s.ids, title: s.title, year: s.year, rating: s.rating, genres: s.genres, overview: s.overview }; }));
+        c.pg[S.id] = rel.length >= 10 && pg < 10 ? pg + 1 : -1; return take(rel.map(tvItemT)); }
+    catch (e) { c.asked.pop(); return 'err'; } }
+async function tvFill(c) { if (!TK || TK.filling) return; const K = TK; K.filling = 1;
+    try { let dry = 0, errs = 0;
+        for (;;) { if (DB.settings.tdisc !== c) break; const have = tHave(), rej = tvRej();
+            c.list = c.list.filter(x => tFree(x, have, rej)); c.pool = c.pool.filter(x => tFree(x, have, rej) && !c.list.includes(x)).slice(-300);
+            if (tvList().length >= DLOAD) break;
+            if (dry >= 150) { K.msg = 'Nothing new turned up from the last 150 of your shows. Find more keeps looking.'; break; }
+            const got = await tvSeed(c); if (DB.settings.tdisc !== c) break;
+            if (got === null) { K.msg = 'No more shows like yours right now. Passed shows come back after 30 days.'; break; }
+            if (got === 'err') { if (++errs >= 3) { K.msg = (TM.ok() ? 'TMDB' : 'Trakt') + ' isn\'t answering right now. Find more tries again.'; break; } await new Promise(ok => setTimeout(ok, 3000)); continue; }
+            errs = 0; const cand = got.filter(x => tFree(x, tHave(), tvRej()) && !c.list.includes(x)); if (!cand.length) { dry++; continue; } dry = 0;
+            cand.forEach(x => { x.r = x.s + Math.random() * .6; }); cand.sort((a, b) => b.r - a.r); const x = cand[0]; delete x.r;
+            c.list.push(x); c.pool = c.pool.filter(z => z !== x); save();
+            if (tvLive() && !$('ddeck').querySelector('.card')) tvDraw(true); } }
+    finally { K.filling = 0; save(); if (tvLive() && !$('ddeck').querySelector('.card')) tvDraw(true); } }
+function tvStart(force) { if (!T.ok() && !TM.ok()) return; TK = TK || { dh: [], go: 0, filling: 0, msg: '' }; TK.msg = '';
+    let c = DB.settings.tdisc;
+    if (force || !c || !c.pool || Date.now() - c.at > 7 * 864e5) { if (!DB.tv.some(S => S.trakt || S.tmdb)) { TK.msg = 'Add a few shows from Trakt first. Suggestions come from the shows in your app.'; return; }
+        c = DB.settings.tdisc = { at: Date.now(), asked: [], pool: [], list: [], cur: null }; TK.dh = []; save(); }
+    if (tvList().length < DLOAD) tvFill(c); if (tvLive()) tvDraw(); }
+const tvLog = () => DB.settings.tlog || (DB.settings.tlog = { n: 0, s: 0, a: 0, p: 0 });
+const tvLogText = () => { const L = tvLog(); return `${L.n.toLocaleString()} gone through · ${L.s.toLocaleString()} watched · ${L.a.toLocaleString()} added · ${L.p.toLocaleString()} passed`; };
+const tvTally = (k, d) => { const L = tvLog(); L.n = Math.max(0, L.n + d); L[k] = Math.max(0, L[k] + d); const el = $('dlog'); if (el) el.textContent = tvLogText(); };
+const tvCard = x => `<div class="card"><div class="cov"><div class="pos"><div class="ph">${esc(x.title)}</div>${x.poster ? `<img src="https://image.tmdb.org/t/p/w342${x.poster}" alt="" referrerpolicy="no-referrer" draggable="false" onerror="this.remove()">` : ''}</div>
+    <div class="stamp y">ADD</div><div class="stamp n">PASS</div><div class="stamp s">SEEN</div></div>
+    <div class="info">${tvInfo(x)}</div></div>`;
+const tvInfo = x => `<div class="tt">${esc(x.title)}</div><div class="why">${(x.why || []).map(w => `<span>${esc(w)}</span>`).join('')}</div>
+    <div class="facts"><span>${x.year || 'TBA'}</span>${x.rating ? `<span class="r">★ ${x.rating.toFixed(1)}</span>` : ''}${x.seasons ? `<span>${x.seasons} season${x.seasons > 1 ? 's' : ''}</span>` : ''}${x.genres.slice(0, 2).map(g => `<span class="g">${esc(g)}</span>`).join('')}</div>
+    ${!x.cast || x.cast.length ? `<div><div class="lab">Starring</div><div class="row"><i>${x.cast ? x.cast.map(esc).join(' · ') : '…'}</i></div></div>` : ''}
+    ${x.overview ? `<div class="desc">${esc(x.overview)}</div>` : ''}`;
+function tvDraw(anim) { const deck = $('ddeck'); if (!deck || !TK) return; const L = tvList(), wait = !L.length && TK.filling;
+    win.querySelectorAll('.dsc-bar button').forEach(b => { b.disabled = b.dataset.dx === 'undo' ? !TK.dh.length : !L.length; });
+    if (wait) { deck.innerHTML = `<div class="done"><div><b>Finding shows</b><span>Looking for shows like the ones in your app…</span></div></div>`; return; }
+    if (!L.length) { deck.innerHTML = `<div class="done"><div><b>${TK.msg ? 'No suggestions' : "That's all for now"}</b><span>${esc(TK.msg || 'No more shows like yours right now. Passed shows come back after 30 days.')}</span><div class="btn" data-dx="more">Find more</div></div></div>`; return; }
+    const cur = tvCur(); deck.innerHTML = tvCard(cur); const c = deck.firstElementChild; if (anim) { c.classList.add('in'); c.addEventListener('animationend', () => c.classList.remove('in'), { once: true }); }
+    discFit(c.querySelector('.info')); discHook(c, tvGo); tvEnrich(cur); }
+// the showing show's top cast and season count, from TMDB, once
+async function tvEnrich(x) { if (!x || x.cast || !TM.ok() || !x.ids.tmdb || x.busy) return; x.busy = 1;
+    try { const j = await tkGet('tvc:' + x.ids.tmdb, 90, async () => { const r = await TM.get('/tv/' + x.ids.tmdb + '?append_to_response=aggregate_credits'); return { c: (((r.aggregate_credits || {}).cast) || []).slice(0, 3).map(p => p.name), n: r.number_of_seasons || 0, p: r.poster_path || null }; });
+        x.cast = j.c; x.seasons = j.n; if (!x.poster) x.poster = j.p; } catch (e) { x.cast = []; } finally { delete x.busy; }
+    save(); if (tvLive() && tvCur() === x) { const el = $('ddeck').querySelector('.card .info'); if (el) { el.innerHTML = tvInfo(x); discFit(el); } } }
+// a suggested show into the app: its Trakt show (looked up by its TMDB id when it came from TMDB), then its seasons
+async function tvAddShow(x, watched) { let ids = x.ids;
+    if (!ids.trakt) { const r = await tkGet('tst:' + ids.tmdb, 365, async () => { const j = await T.req('/search/tmdb/' + ids.tmdb + '?type=show', dAuth()); const z = (j || []).find(y => y.show); return z ? { ids: z.show.ids, title: z.show.title, year: z.show.year } : null; });
+        if (!r) throw new Error('Trakt doesn\'t have ' + x.title + ' yet'); ids = r.ids; }
+    if (DB.tv.some(S => S.trakt === ids.trakt)) return null;
+    const seasons = await T.seasons(ids.trakt); if (!seasons.length) throw new Error('Trakt lists no episodes for ' + x.title);
+    if (watched) seasons.forEach(s => s.eps.forEach(e => { if (aired(e)) e.w = 1; }));      // every aired episode, date unknown
+    add.color = COLORS[DB.tv.length % COLORS.length];
+    return newShow({ name: x.title, year: x.year, trakt: ids.trakt, slug: ids.slug, tmdb: ids.tmdb || x.ids.tmdb || null, seasons }); }
+function tvGo(how, v) { if (!TK || TK.go) return; const x = tvCur(), c = $('ddeck') && $('ddeck').querySelector('.card'); if (!x || !c) return; TK.go = 1; const K = TK;
+    c.querySelector('.stamp.' + (how === 'add' ? 'y' : how === 'pass' ? 'n' : 's')).style.opacity = 1;
+    const ms = how === 'seen' ? flyOff(c, 0, -innerHeight * 1.1, v) : flyOff(c, (how === 'add' ? 1 : -1) * innerWidth * 1.1, 0, v);
+    const h = { id: tKey(x), how, k: how === 'seen' ? 's' : how === 'add' ? 'a' : 'p' }; tvTally(h.k, 1); K.dh.push(h);
+    const work = () => { const rej = tvRej(); rej[tKey(x)] = Date.now();      // kept out of the deck; for an add, till it's in
+        if (how !== 'pass') tvAddShow(x, how === 'seen').then(S => { delete tvRej()[tKey(x)]; if (h.gone && S) { shKeep(z => z.id !== S.id); save(); } else if (S) { h.sid = S.id; save(); } },
+            e => { delete tvRej()[tKey(x)]; const i = K.dh.indexOf(h); if (i >= 0) K.dh.splice(i, 1); tvTally(h.k, -1); save(); toast(e.message); if (tvLive()) tvDraw(); });
+        save(); tvFill(DB.settings.tdisc); };
+    requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(work, 0)));
+    whenOff(c, ms, () => { K.go = 0; if (tvLive()) tvDraw(true); }); }
+function tvUndo() { if (!TK || TK.go) return; const h = TK.dh.pop(); if (!h) return; h.gone = 1; tvTally(h.k, -1);
+    delete tvRej()[h.id]; if (h.sid) shKeep(S => S.id !== h.sid);
+    const c = DB.settings.tdisc; (c.back = c.back || []).push(c.cur); c.cur = h.id; save(); tvDraw(true); }
 function newShow(o) {
-    const S = { id: uid(), name: o.name, year: o.year || null, color: add.color, trakt: o.trakt || null, slug: o.slug || null, seasons: o.seasons, added: Date.now(), updated: Date.now() };
+    const S = { id: uid(), name: o.name, year: o.year || null, color: add.color, trakt: o.trakt || null, slug: o.slug || null, tmdb: o.tmdb || null, seasons: o.seasons, added: Date.now(), updated: Date.now() };
     DB.tv.push(S); save(); return S;
 }
 // the number wheel: swipe sideways, the number in the box is the pick
@@ -5630,7 +5743,7 @@ function artStat() {
 let artStatT = 0;
 const artStatLive = () => { if (artStatT) return; artStatT = setTimeout(() => { artStatT = 0; const el = $('artStat'); if (el) el.innerHTML = artStat(); }, 300); };
 // the app's version: bumped with sw.js's CACHE every update, so the two always match
-const APP_V = 302;
+const APP_V = 303;
 // ===== Storage (v294): what the save file weighs now and at the next save, what's taking the room, the real limit on this phone
 // (found by writing test data until the browser refuses, then removed), and the browser's database of descriptions, cast and photos.
 // Sizes are counted the way the browser counts local storage (by characters), so used, next and limit are all the same unit.
