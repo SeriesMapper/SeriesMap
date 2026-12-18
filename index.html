@@ -5630,7 +5630,7 @@ function artStat() {
 let artStatT = 0;
 const artStatLive = () => { if (artStatT) return; artStatT = setTimeout(() => { artStatT = 0; const el = $('artStat'); if (el) el.innerHTML = artStat(); }, 300); };
 // the app's version: bumped with sw.js's CACHE every update, so the two always match
-const APP_V = 301;
+const APP_V = 302;
 // ===== Storage (v294): what the save file weighs now and at the next save, what's taking the room, the real limit on this phone
 // (found by writing test data until the browser refuses, then removed), and the browser's database of descriptions, cast and photos.
 // Sizes are counted the way the browser counts local storage (by characters), so used, next and limit are all the same unit.

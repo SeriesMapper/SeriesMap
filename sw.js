@@ -1,11 +1,11 @@
-const CACHE = 'seriesmap-v301';
+const CACHE = 'seriesmap-v302';
 const ART = 'seriesmap-art';     // series artwork: kept across versions, so it's on hand at once every launch
 const FILES = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== ART).map(k => caches.delete(k))))); self.clients.claim(); });
 self.addEventListener('fetch', e => {
     const u = new URL(e.request.url);
-    if (e.request.method === 'GET' && /(^|\.)(media\.trakt\.tv|mzstatic\.com|static\.tvmaze\.com)$/.test(u.hostname)) {
+    if (e.request.method === 'GET' && /(^|\.)(media\.trakt\.tv|mzstatic\.com|static\.tvmaze\.com|image\.tmdb\.org)$/.test(u.hostname)) {
         e.respondWith(caches.open(ART).then(c => c.match(e.request.url).then(hit => hit || fetch(e.request.url, { mode: 'cors', credentials: 'omit' })
             .then(r => { if (r.ok) c.put(e.request.url, r.clone()); return r; })
             .catch(() => fetch(e.request)))));      // no CORS from that host: the plain request, left to the browser's cache
