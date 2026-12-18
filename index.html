@@ -568,7 +568,7 @@
     .simple .list-divider::before, .simple .list-divider::after { content: ''; flex: 1; height: 3px; background: #000; border-radius: 2px; }
     .simple .list-divider span { font: 600 .9rem Georgia, serif; text-transform: uppercase; letter-spacing: .5px; color: #fff; }
     /* upcoming: small day dividers, and how long until in the right square */
-    .simple .sdiv { display: flex; align-items: center; gap: 8px; height: 24px; margin: 4px 0 2px; padding: 0 4px; }
+    .simple .sdiv { display: flex; align-items: center; gap: 8px; min-height: 24px; margin: 4px 0 2px; padding: 0 4px; }
     .simple .sdiv::before, .simple .sdiv::after { content: ''; flex: 1; height: 2px; background: rgba(255,255,255,.18); border-radius: 1px; }
     .simple .sdiv span { font: 700 .62rem Arial, sans-serif; letter-spacing: .8px; text-transform: uppercase; color: rgba(255,255,255,.75); }
     .simple .sdiv:first-child { margin-top: 0; }
@@ -589,6 +589,7 @@
     .oc.v5 .cks.un .un-n { font: 800 1.2rem/1 Arial, sans-serif; white-space: nowrap; } .oc.v5 .cks.un .un-n[data-d="3"] { font-size: .95rem; } .oc.v5 .cks.un .un-n[data-d="4"] { font-size: .76rem; } .oc.v5 .cks.un .un-n[data-d="5"] { font-size: .62rem; }
     .oc.v5 .cks.un .un-u { font: 800 .5rem/1 Arial, sans-serif; letter-spacing: .3px; color: var(--muted); }
     .oc.v5 .cks.un.tba { font: 800 .75rem Arial, sans-serif; }
+    .sdiv.sd2 span { display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15; } .sdiv.sd2 b { font: inherit; } .sdiv.sd2 small { font: 700 10px Arial, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: rgba(255,255,255,.6); margin-top: 2px; }      /* v304 */
     .oc.v5 .cks.un .un-u.ago { white-space: nowrap; font-size: .44rem; letter-spacing: 0; }
     .oc.v5 .cks.un.wd { background: var(--gold); } .oc.v5 .cks.un.wd .un-u { color: #2a1d00; }      /* v292: History, watched */
     .oc.v5 .rnd { width: 28px; height: 28px; }
@@ -2641,7 +2642,7 @@ function upcomingPage() {
         return n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: d.getFullYear() !== a.getFullYear() ? 'numeric' : undefined }); };
     const until = t => { const m = Math.round((t - now) / 60000), [n, u] = m < 60 ? [m, 'MIN'] : m < 1440 ? [Math.round(m / 60), 'HOUR'] : [Math.round((new Date(t).setHours(0, 0, 0, 0) - new Date(now).setHours(0, 0, 0, 0)) / 864e5), 'DAY'];
         return `<span class="un-n">${n}</span><span class="un-u">${u}${n === 1 || u === 'MIN' ? '' : 'S'}</span>`; };
-    const card = (x, when) => `<div class="oc v5 up" data-open="${x.S.id}" style="--cloth:var(--${x.S.color})"><span class="art-sec" data-art-for="${x.S.id}" data-sn="${x.s.n || x.q + 1}" style="background:#000"><b class="se">S${x.s.n || x.q + 1}<br>E${x.k + 1}</b>${poster(x.S, x.s.n || x.q + 1)}</span>
+    const card = (x, when) => `<div class="oc v5 up${x.S.yt ? ' ytsq' : ''}" data-open="${x.S.id}" data-q="${x.q}" data-e="${x.k}" style="--cloth:var(--${x.S.color})"><span class="art-sec" data-art-for="${x.S.id}" data-sn="${x.s.n || x.q + 1}" style="background:#000"><b class="se">S${x.s.n || x.q + 1}<br>E${x.k + 1}</b>${poster(x.S, x.s.n || x.q + 1)}</span>
         <div class="bd"><span class="k ell">${esc(x.S.name)}</span><span class="et ell">${esc(x.e.t || 'Episode ' + (x.k + 1))}</span><span class="mt ell">${x.S.yt ? x.s.n + ' · #' + (x.k + 1) : 'S' + pad(x.s.n || x.q + 1, 10) + ' · E' + pad(x.k + 1, 10)}${when ? ' · ' + when : ''}</span></div>
         <span class="cks un${x.t ? '' : ' tba'}">${x.t ? until(x.t) : 'TBA'}</span></div>`;
     let h = '', last = '';
@@ -3602,7 +3603,7 @@ function historyPage(film) { const sec = hsecNow(); if (sec === 'soon') return f
         else DB.movies.forEach(m => { if (!m.w) return; const L = mPlays(m); L.forEach((x, i) => { const t = x.at ? Date.parse(x.at) : 0; if (t >= from && t <= now + 864e5)
             items.push({ t, html: card(m, 'Watched ' + hm(t) + (L.length > 1 ? ' · ' + lwOrd(L.length - i) + ' play' : ''), t, 1) }); }); });
     } else {
-        const card = (S, s, q, e, k, line, t, wd) => `<div class="oc v5 up${S.yt ? ' ytsq' : ''}" data-open="${S.id}" style="--cloth:var(--${S.color})"><span class="art-sec" data-art-for="${S.id}" data-sn="${s.n || q + 1}" style="background:#000"><b class="se">${S.yt ? String(s.n).slice(2) + '<br>#' + (e.n || k + 1) : 'S' + (s.n || q + 1) + '<br>E' + (e.n || k + 1)}</b>${poster(S, s.n || q + 1)}</span>
+        const card = (S, s, q, e, k, line, t, wd) => `<div class="oc v5 up${S.yt ? ' ytsq' : ''}" data-open="${S.id}" data-q="${q}" data-e="${k}" style="--cloth:var(--${S.color})"><span class="art-sec" data-art-for="${S.id}" data-sn="${s.n || q + 1}" style="background:#000"><b class="se">${S.yt ? String(s.n).slice(2) + '<br>#' + (e.n || k + 1) : 'S' + (s.n || q + 1) + '<br>E' + (e.n || k + 1)}</b>${poster(S, s.n || q + 1)}</span>
             <div class="bd"><span class="k ell">${esc(S.name)}</span><span class="et ell">${esc(e.t || (S.yt ? 'Video ' : 'Episode ') + (e.n || k + 1))}</span><span class="mt ell">${S.yt ? s.n + ' · #' + (e.n || k + 1) : 'S' + pad(s.n || q + 1, 10) + ' · E' + pad(e.n || k + 1, 10)} · ${line}</span></div>
             <span class="cks un${wd ? ' wd' : ''}">${ago(t)}</span></div>`;
         DB.shows.forEach(S => S.seasons.forEach((s, q) => s.eps.forEach((e, k) => {
@@ -3616,7 +3617,9 @@ function historyPage(film) { const sec = hsecNow(); if (sec === 'soon') return f
         (x.p || []).forEach(at => { const t = at ? Date.parse(at) : 0; if (!at) unk += c((x.r ? x.r + ' min · ' : '') + 'Watched · date unknown', 0); else if (t >= from && t <= now + 864e5) items.push({ t, html: c((x.r ? x.r + ' min · ' : '') + 'Watched ' + hm(t), t) }); }); });
     if (!items.length && !unk) return `<div class="empty">${sec === 'rel' ? 'NOTHING RELEASED IN THE LAST ' + (film ? 'YEAR' : '6 MONTHS') : 'NO WATCHES IN THE LAST 6 MONTHS'}</div>`;
     items.sort((a, b) => b.t - a.t); let h = '', last = '';
-    items.forEach(x => { const d = day(x.t); if (d !== last) { h += `<div class="sdiv"><span>${d}</span></div>`; last = d; } h += x.html; });
+    const per = new Map(); if (sec === 'log') items.forEach(x => { const d = day(x.t); per.set(d, (per.get(d) || 0) + 1); });      // v304: the Watch log's day, and how many that day under it
+    const unit = n => (film ? (n === 1 ? ' film' : ' films') : ytOn() ? (n === 1 ? ' video' : ' videos') : (n === 1 ? ' episode' : ' episodes')) + ' watched';
+    items.forEach(x => { const d = day(x.t); if (d !== last) { h += sec === 'log' ? `<div class="sdiv sd2"><span><b>${d}</b><small>${per.get(d)}${unit(per.get(d))}</small></span></div>` : `<div class="sdiv"><span>${d}</span></div>`; last = d; } h += x.html; });
     if (unk) h += '<div class="sdiv"><span>Date unknown</span></div>' + unk;
     return `<div class="simple">${h}</div>${film && sec === 'rel' && TM.ok() ? `<div class="note avsrc">Where to watch (${esc(avReg())}) from JustWatch</div>` : ''}`;
 }
@@ -4982,11 +4985,12 @@ document.addEventListener('click', ev => {
     if (d.hsec) { DB.settings.hsec = d.hsec; save(); window.scrollTo(0, 0); return render(); }
     if (d.msec) { DB.settings.msec = d.msec; save(); window.scrollTo(0, 0); return render(); }
     if (d.mstab) { DB.settings.mstab = d.mstab; save(); window.scrollTo(0, 0); return render(); }
-    if (d.mo) return el.classList.contains('mcl') && el.closest('.mfield') ? mGrow(el, d.mo) : el.matches(TILES) && d.mo.startsWith('s:') ? mTileGrow(el, d.mo) : el.matches('.mcards > .oc.v5') && d.mo.startsWith('s:') ? mSoGrow(el, d.mo) : openMo(d.mo);
+    if (d.mo) return el.classList.contains('mcl') && el.closest('.mfield') ? mGrow(el, d.mo) : el.matches(TILES) && d.mo.startsWith('s:') ? mTileGrow(el, d.mo) : (el.matches('.mcards > .oc.v5') || el.matches('.simple > .oc.v5.up')) && d.mo.startsWith('s:') ? mSoGrow(el, d.mo) : openMo(d.mo);
     if (d.tsy) { TSY[DB.settings.kind === 'movies' ? 'm' : 't'] = +d.tsy; return render(); }
     if (d.stab) { DB.settings.stab = d.stab; save(); window.scrollTo(0, 0); return render(); }
     if (d.tab) { if (screen.name === 'main') { if (!['main', 'soon', 'stats', 'list', 'data', 'settings'].includes(d.tab)) return; screen.tab = d.tab; acting = null; window.scrollTo(0, 0); } else { mode = d.tab; zoom = null; } return render(); }
-    if (d.open) { if (acting) { acting = null; return render(); } if (screen.name === 'main' && LIB().view === 'clusters' && el.classList.contains('cl')) return growCluster(d.open); if (screen.name === 'main' && el.matches(TILES)) return tvTileGrow(d.open, el); if (screen.name === 'main' && el.matches('.simple > .oc.v5[data-tile]')) return tvSoGrow(d.open, el); return go({ name: 'series', id: d.open }); }
+    if (d.open) { if (acting) { acting = null; return render(); } if (screen.name === 'main' && LIB().view === 'clusters' && el.classList.contains('cl')) return growCluster(d.open); if (screen.name === 'main' && el.matches(TILES)) return tvTileGrow(d.open, el); if (screen.name === 'main' && el.matches('.simple > .oc.v5[data-tile]')) return tvSoGrow(d.open, el);
+        if (screen.name === 'main' && el.matches('.simple > .oc.v5.up')) { if (el.dataset.q !== undefined) nbSel = { id: d.open, sel: [+el.dataset.q, +el.dataset.e] }; return tvSoGrow(d.open, el); }      /* v304: History's cards open as Main's do, on the episode or video tapped */ return go({ name: 'series', id: d.open }); }
     if (d.mv) { const i = DB.shows.findIndex(x => x.id === acting); if (moveIn(DB.shows, i, +d.mv)) save(); return render(); }
     if (a === 'search') { ev.stopPropagation(); if (DB.settings.kind === 'movies') msearching = true; else searching = true; render(); const n = $('sort-q'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); window.scrollTo(0, 0); return; }
     if (a === 'unsearch') return unSearch();
@@ -5743,7 +5747,7 @@ function artStat() {
 let artStatT = 0;
 const artStatLive = () => { if (artStatT) return; artStatT = setTimeout(() => { artStatT = 0; const el = $('artStat'); if (el) el.innerHTML = artStat(); }, 300); };
 // the app's version: bumped with sw.js's CACHE every update, so the two always match
-const APP_V = 303;
+const APP_V = 304;
 // ===== Storage (v294): what the save file weighs now and at the next save, what's taking the room, the real limit on this phone
 // (found by writing test data until the browser refuses, then removed), and the browser's database of descriptions, cast and photos.
 // Sizes are counted the way the browser counts local storage (by characters), so used, next and limit are all the same unit.
