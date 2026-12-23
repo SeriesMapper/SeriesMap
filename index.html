@@ -2641,13 +2641,13 @@ function simpleCards(list) {
         const done = n && w === n, na = nextAir(S), st = showState(S), skip = leftOf(S), soonTba = !done && S.seasons.some(s => s.eps.some(e => !e.w && !aired(e)));
         if (!done && !S.yt && !na && st === 'unknown' && !cuAsk.has(S.id)) { cuAsk.add(S.id); showStatus(S).then(() => { if (showState(S) !== 'unknown' && screen.name === 'main') render(); }); }
         const say = done ? 'Completed' : !n ? 'No episodes listed' : na ? 'Coming soon…' : st === 'ended' || st === 'canceled' ? (st === 'ended' ? 'Ended' : 'Canceled') : skip ? 'Caught up' : soonTba ? 'Coming soon…' : 'Caught up';
-        const sub = done ? 'Complete' : !n ? 'Nothing from Trakt yet' : na ? 'Caught up · next airs ' + airDay(na) : skip ? 'Caught up · ' + skip + ' skipped' : soonTba && st !== 'ended' && st !== 'canceled' ? 'Caught up · next airs TBA' : 'Caught up';
+        const sub = done ? '' : !n ? 'Nothing from Trakt yet' : na ? 'Next airs ' + airDay(na) : skip ? skip + ' skipped' : soonTba && st !== 'ended' && st !== 'canceled' ? 'Next airs TBA' : '';      // v308: no Caught up / Complete here: the section says it
         if (prem(S)) { const d = na ? Math.max(0, Math.ceil((d0(Date.parse(na)) - d0(Date.now())) / 864e5)) : null, s1 = S.seasons.find(x => x.eps.length) || S.seasons[0];      // v307: not out yet at all: its premiere
             return `<div class="oc v5 cu${S.yt ? ' ytsq' : ''}" data-open="${S.id}" data-tile="${S.id}" style="--cloth:var(--${S.color})${pcOf(S) ? ';--pfill:' + pcOf(S) : ''}">${art}
                 <div class="bd"><span class="k ell">${esc(S.name)}</span><span class="et ell">${na ? 'Premieres ' + airDay(na) : 'Premiere date TBA'}</span><span class="mt ell">S${pad(s1.n || 1, 10)} · ${s1.eps.length} episode${s1.eps.length === 1 ? '' : 's'}${n > s1.eps.length ? ' · ' + n + ' in all' : ''}</span></div>
                 <span class="cks un${d === null ? ' tba' : ''}">${d === null ? 'TBA' : d === 0 ? '<span class="un-u">TODAY</span>' : `<span class="un-n">${d}</span><span class="un-u">DAY${d === 1 ? '' : 'S'}</span>`}</span></div>`; }
         return `<div class="oc v5 cu${S.yt ? ' ytsq' : ''}" data-open="${S.id}" data-tile="${S.id}" style="--cloth:var(--${S.color})${pcOf(S) ? ';--pfill:' + pcOf(S) : ''}">${art}
-            <div class="bd"><span class="k ell">${esc(S.name)}</span><span class="et ell cu-say">${say}</span><span class="mt ell">${sub} · ${w} of ${n}${lw ? ' · ' + ago(lw) : ''}</span></div>
+            <div class="bd"><span class="k ell">${esc(S.name)}</span><span class="et ell cu-say">${say}</span><span class="mt ell">${[sub, w + ' of ' + n, lw ? ago(lw) : ''].filter(Boolean).join(' · ')}</span></div>
             ${S.yt && !done ? `<span class="cks ytcu" style="--f:${fillHeight(n ? w / n : 0).toFixed(4)}${pcOf(S) ? ';--pfill:' + pcOf(S) : ''}" aria-label="Newest watched"><span class="rnd">${CHK}</span></span>`      // v299: a channel with its newest watched, not all: its fill as it stands, a gold check on white
             : `<span class="cks gold" aria-label="${done ? 'Every episode watched' : 'Caught up'}"><span class="rnd${done ? ' dn' : ''}">${done ? CHK2 : CHK}</span></span>`}</div>`; };
     const go = list.filter(S => nextEp(S) || skipLeft(S)), rest = list.filter(S => !nextEp(S) && !skipLeft(S)) /* v306: last one watched, some skipped: still in progress */, pre = rest.filter(prem), cu = rest.filter(S => !prem(S) && !(total(S) && seen(S) === total(S))), fin = rest.filter(S => total(S) && seen(S) === total(S));
@@ -5773,7 +5773,7 @@ function artStat() {
 let artStatT = 0;
 const artStatLive = () => { if (artStatT) return; artStatT = setTimeout(() => { artStatT = 0; const el = $('artStat'); if (el) el.innerHTML = artStat(); }, 300); };
 // the app's version: bumped with sw.js's CACHE every update, so the two always match
-const APP_V = 307;
+const APP_V = 308;
 // ===== Storage (v294): what the save file weighs now and at the next save, what's taking the room, the real limit on this phone
 // (found by writing test data until the browser refuses, then removed), and the browser's database of descriptions, cast and photos.
 // Sizes are counted the way the browser counts local storage (by characters), so used, next and limit are all the same unit.
