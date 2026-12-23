@@ -3545,7 +3545,7 @@ function mViewHTML(films, v) {
     return `<div class="simple mcards z-${MLIB().ssz || 'm'}">${films.map(m => { const G = DB.mgroups.find(g => g.films.includes(m.id) && g.kind === 'fr') || DB.mgroups.find(g => g.films.includes(m.id)), col = G ? G.color : 'color-5';
         const n = mLog(m).length, when = m.w ? (m.wa ? 'Watched ' + airDay(m.wa) : 'Watched · date unknown') + (n > 1 ? ' ×' + n : '') : mOut(m) ? 'Not watched' : m.rel ? 'Out ' + airDay(m.rel) : 'Release date TBA';
         return `<div class="oc v5${m.w ? ' mw' : ''}" data-mo="s:${m.id}" style="--cloth:var(--${col})"><span class="art-sec" style="background:var(--${col})"><b class="se">${m.y || 'TBA'}</b>${mPoster(m)}</span>
-            <div class="bd"><span class="k ell">${[m.rt ? m.rt + ' min' : '', m.cert].filter(Boolean).join(' · ') || '—'}</span><span class="et ell">${esc(m.t)}</span><span class="mt ell">${mOwn(m) ? '<i class="odot"></i>Owned · ' : ''}${when}</span></div>
+            <div class="bd"><span class="k ell">${[m.y, m.rt ? m.rt + ' min' : '', m.cert].filter(Boolean).join(' · ') || '—'}</span><span class="et ell">${esc(m.t)}</span><span class="mt ell">${mOwn(m) ? '<i class="odot"></i>Owned · ' : ''}${when}</span></div>
             <span class="cks" data-a="mplay" data-id="${m.id}" role="button" aria-label="Mark played">${m.w ? `<span class="rnd on">${CHK}</span>` : `<span class="rnd nw">${CHK_NW}</span>`}</span></div>`; }).join('')}</div>`;
 }
 // banners still to find: the TMDB backdrop of each one coming into sight, a few at a time, kept with the film
@@ -5773,7 +5773,7 @@ function artStat() {
 let artStatT = 0;
 const artStatLive = () => { if (artStatT) return; artStatT = setTimeout(() => { artStatT = 0; const el = $('artStat'); if (el) el.innerHTML = artStat(); }, 300); };
 // the app's version: bumped with sw.js's CACHE every update, so the two always match
-const APP_V = 308;
+const APP_V = 309;
 // ===== Storage (v294): what the save file weighs now and at the next save, what's taking the room, the real limit on this phone
 // (found by writing test data until the browser refuses, then removed), and the browser's database of descriptions, cast and photos.
 // Sizes are counted the way the browser counts local storage (by characters), so used, next and limit are all the same unit.
