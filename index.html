@@ -561,7 +561,7 @@
     .v5 .rnd.fresh { color: #2f8a45; } .v5 .rnd.pop { animation: soPop .45s cubic-bezier(.34,1.56,.64,1); }
     .v5 .rnd.nw { background: #f4f4f4; color: #8f8f8f; } .v5 .rnd.nw .ck { stroke-width: 3.8; }
     .v5 .ck { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 4.2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
-    .v5 .cks.gold { background: var(--cloth); cursor: default; } .v5 .cks.ytcu { cursor: default; } .v5 .cks.ytcu .rnd { background: #fff; color: var(--gold); cursor: default; } .v5 .cks.ytcu .rnd svg { stroke-width: 4.2; }
+    .v5 .cks.gold { background: var(--pfill, var(--cloth)); cursor: default; }      /* v307: the chosen poster colour, else the series' */ .v5 .cks.ytcu { cursor: default; } .v5 .cks.ytcu .rnd { background: #fff; color: var(--gold); cursor: default; } .v5 .cks.ytcu .rnd svg { stroke-width: 4.2; }
     .v5 .cks.gold .rnd { background: #f6e7c2; color: #111; cursor: default; } .v5 .cks.gold .rnd.dn { background: var(--gold); }      /* caught up pale gold, complete gold (v260) */
     .v5 .cks.gold .ck2 { width: 20px; height: 20px; stroke-width: 1.6; color: #111; }
     .simple .list-divider { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 4px; }
@@ -1075,7 +1075,7 @@ DB.settings = DB.settings || {};
 DB.shows.forEach((S, k) => { if (!S.color) S.color = COLORS[k % COLORS.length]; });
 // v282: YouTube. Channels are kept like series (a year of uploads a season, a video an episode) in DB.yt; TV stays in DB.tv.
 // DB.shows is the list on screen: the channels on the YouTube tab, TV everywhere else (Lists, Data, Settings, and all Trakt work)
-DB.tv = DB.shows; DB.yt = Array.isArray(DB.yt) ? DB.yt : []; DB.ytx = Array.isArray(DB.ytx) ? DB.ytx : [];      // v298: single videos watched, from channels not added
+DB.tv = DB.shows; DB.yt = Array.isArray(DB.yt) ? DB.yt : []; DB.ytx = Array.isArray(DB.ytx) ? DB.ytx : []; DB.tv.forEach(datesOut);      // v298: single videos watched, from channels not added
 const ytOn = () => DB.settings.kind === 'yt' && !(screen.name === 'main' && ['data', 'settings', 'list'].includes(screen.tab || 'main'));
 const ytSwap = () => { DB.shows = ytOn() ? DB.yt : DB.tv; };
 const shKeep = f => [DB.tv, DB.yt].forEach(L => { for (let i = L.length; i--;) if (!f(L[i])) L.splice(i, 1); });      // take a series or channel out, wherever it is
@@ -1104,7 +1104,17 @@ const pageW = () => document.documentElement.clientWidth || innerWidth || 360;
 const coinD = () => { const ft = app.querySelector(':scope > .fix-top'), top = (ft ? parseFloat(getComputedStyle(ft).paddingTop) || 0 : 0) + 10;      // v267: an opened coin is one size everywhere, shows and films alike
     return Math.max(160, Math.min(pageW() - 8, (innerHeight || 800) - 10 - top - NB_H - 72 - 24 - 102)); };
 const mapFit = () => Math.max(240, Math.min(pageW() - 8, (innerHeight || 800) - 130));
-const aired = e => e.a === undefined || (!!e.a && Date.parse(e.a) <= Date.now());
+const aired = e => e.a === undefined || !!e.na || (!!e.a && Date.parse(e.a) <= Date.now());      // na (v305): no date on Trakt, but known to be out
+// v305: an episode Trakt gives no date counts as out (na) when a later one of the show is already out, when the show has ended, or when
+// every dated episode of the show is over a year old with none to come. Before, these stayed "not out" for good: they couldn't be
+// ticked or marked, and an ended show read "Coming soon". Run at launch, after a refresh, and when a show's status comes in.
+function datesOut(S) { if (!S || S.yt) return false; const E = S.seasons.flatMap(s => s.eps), now = Date.now(), st = showState(S), over = st === 'ended' || st === 'canceled';
+    const dated = E.filter(e => e.a).map(e => Date.parse(e.a)), fut = dated.some(t => t > now), old = st !== 'renewed' && dated.length && !fut && Math.max(...dated) < now - 365 * 864e5;
+    let ch = false, later = false;
+    for (let i = E.length - 1; i >= 0; i--) { const e = E[i];
+        if (e.a) { if (e.na) { delete e.na; ch = true; } if (Date.parse(e.a) <= now) later = true; continue; }
+        if (e.a === null) { const out = later || over || old; if (out && !e.na) { e.na = 1; ch = true; } else if (!out && e.na) { delete e.na; ch = true; } } }
+    return ch; }
 // up next: the episode after the latest one watched, so skipping one earlier doesn't pull it back (nothing watched: the first out)
 const nextEp = S => { let lq = -1, le = -1; S.seasons.forEach((se, q) => se.eps.forEach((x, e) => { if (x.w) { lq = q; le = e; } }));
     if (lq < 0) { for (let q = 0; q < S.seasons.length; q++) { const e = S.seasons[q].eps.findIndex(x => !x.w && aired(x)); if (e >= 0) return [q, e]; } return null; }
@@ -1876,12 +1886,12 @@ const NB_H = 300, SET_H = 0,      // the watch card's height; room under it (the
 function showState(S) {
     const t = (S.tst && S.tst.st) || '', v = (S.tvm && S.tvm.st) || '';
     if (t === 'canceled') return 'canceled'; if (t === 'ended' || v === 'Ended') return 'ended';
-    if (['in production', 'planned', 'upcoming', 'pilot'].includes(t) || v === 'Running' || v === 'In Development') return 'renewed';
+    if (['returning series', 'continuing', 'in production', 'planned', 'upcoming', 'pilot'].includes(t) || v === 'Running' || v === 'In Development') return 'renewed';
     return 'unknown';
 }
 async function showStatus(S) {
     if (!S.trakt || (S.tst && Date.now() - S.tst.at < 7 * 86400e3)) return;
-    try { const r = await T.show(S.trakt); S.tst = { at: Date.now(), st: (r && r.status) || '' }; save(); if (big === S.id) drawNextBox(false, true); } catch (e) {}
+    try { const r = await T.show(S.trakt); S.tst = { at: Date.now(), st: (r && r.status) || '' }; datesOut(S); save(); if (big === S.id) drawNextBox(false, true); } catch (e) {}
 }
 async function epSummary(S, q, e) {
     const ep = S.seasons[q].eps[e];
@@ -2610,6 +2620,10 @@ function itShow(S) {
     document.querySelectorAll(`.sqa[data-sq="${S.id}"]`).forEach(q => { q.innerHTML = sqArt(S, +q.dataset.sn); });
     document.querySelectorAll(`.art-sec[data-art-for="${S.id}"]`).forEach(sec => { if (!sec.querySelector('img')) sec.insertAdjacentHTML('beforeend', poster(S, +sec.dataset.sn)); });
 }
+const cuAsk = new Set();
+const prem = S => !S.yt && total(S) > 0 && !seen(S) && !S.seasons.some(s => s.eps.some(aired));      // v307: nothing out yet: a premiere to come
+const d0 = t => new Date(t).setHours(0, 0, 0, 0);
+const skipLeft = S => !S.yt && !nextEp(S) && leftOf(S) > 0;      // v306: nothing up next, yet aired episodes left (skipped ones)      // v305: shows whose status has been asked for this session
 function simpleCards(list) {
     const card = S => { const n = total(S), w = seen(S), nx = nextEp(S), left = leftOf(S), lw = lastWatched(S);
         const sn = nx ? S.seasons[nx[0]].n || nx[0] + 1 : (S.seasons.at(-1) || {}).n || S.seasons.length;
@@ -2619,13 +2633,25 @@ function simpleCards(list) {
             return `<div class="oc v5${S.yt ? ' ytsq' : ''}" data-open="${S.id}" data-tile="${S.id}" style="--cloth:var(--${S.color})${pcOf(S) ? ';--pfill:' + pcOf(S) : ''}">${art}
                 <div class="bd"><span class="k ell">${esc(S.name)}</span><span class="et ell">${esc(ep.t || 'Episode ' + (nx[1] + 1))}</span><span class="mt ell">${S.yt ? s.n + ' · #' + (nx[1] + 1) : 'S' + pad(s.n || nx[0] + 1, 10) + ' · E' + pad(nx[1] + 1, 10)}${ep.a && ep.a.slice(0, 4) !== '1970' ? ' · ' + airDay(ep.a) : ''} · ${w ? w + ' of ' + n : 'Not started · ' + n + (n === 1 ? ' episode' : ' episodes')}</span></div>
                 <span class="cks" style="--f:${fillHeight(n ? w / n : 0).toFixed(4)}"><button type="button" class="rnd${w ? '' : ' nw'} ${fresh ? 'fresh' : ''}" data-a="sw" data-id="${S.id}" aria-label="Mark watched">${w ? CHK : CHK_NW}</button></span></div>`; }
-        const done = n && w === n, say = done ? 'Completed' : 'Coming soon…';
-        return `<div class="oc v5 cu${S.yt ? ' ytsq' : ''}" data-open="${S.id}" data-tile="${S.id}" style="--cloth:var(--${S.color})">${art}
-            <div class="bd"><span class="k ell">${esc(S.name)}</span><span class="et ell cu-say">${say}</span><span class="mt ell">${done ? 'Complete' : 'Caught up · next airs ' + airDay(nextAir(S))} · ${w} of ${n}${lw ? ' · ' + ago(lw) : ''}</span></div>
+        if (skipLeft(S)) { const L = leftOf(S);      // v306: watched up to the end with some skipped: in progress, how many are left
+            return `<div class="oc v5${S.yt ? ' ytsq' : ''}" data-open="${S.id}" data-tile="${S.id}" style="--cloth:var(--${S.color})${pcOf(S) ? ';--pfill:' + pcOf(S) : ''}">${art}
+                <div class="bd"><span class="k ell">${esc(S.name)}</span><span class="et ell">${L} of ${n} episode${n === 1 ? '' : 's'} left to watch</span><span class="mt ell">${w} of ${n} watched${lw ? ' · ' + ago(lw) : ''}</span></div>
+                <span class="cks" style="--f:${fillHeight(n ? w / n : 0).toFixed(4)}"><span class="rnd">${CHK}</span></span></div>`; }
+        // v305: the wording by what's really left: a dated episode to come, an ended show, episodes skipped, or nothing listed
+        const done = n && w === n, na = nextAir(S), st = showState(S), skip = leftOf(S), soonTba = !done && S.seasons.some(s => s.eps.some(e => !e.w && !aired(e)));
+        if (!done && !S.yt && !na && st === 'unknown' && !cuAsk.has(S.id)) { cuAsk.add(S.id); showStatus(S).then(() => { if (showState(S) !== 'unknown' && screen.name === 'main') render(); }); }
+        const say = done ? 'Completed' : !n ? 'No episodes listed' : na ? 'Coming soon…' : st === 'ended' || st === 'canceled' ? (st === 'ended' ? 'Ended' : 'Canceled') : skip ? 'Caught up' : soonTba ? 'Coming soon…' : 'Caught up';
+        const sub = done ? 'Complete' : !n ? 'Nothing from Trakt yet' : na ? 'Caught up · next airs ' + airDay(na) : skip ? 'Caught up · ' + skip + ' skipped' : soonTba && st !== 'ended' && st !== 'canceled' ? 'Caught up · next airs TBA' : 'Caught up';
+        if (prem(S)) { const d = na ? Math.max(0, Math.ceil((d0(Date.parse(na)) - d0(Date.now())) / 864e5)) : null, s1 = S.seasons.find(x => x.eps.length) || S.seasons[0];      // v307: not out yet at all: its premiere
+            return `<div class="oc v5 cu${S.yt ? ' ytsq' : ''}" data-open="${S.id}" data-tile="${S.id}" style="--cloth:var(--${S.color})${pcOf(S) ? ';--pfill:' + pcOf(S) : ''}">${art}
+                <div class="bd"><span class="k ell">${esc(S.name)}</span><span class="et ell">${na ? 'Premieres ' + airDay(na) : 'Premiere date TBA'}</span><span class="mt ell">S${pad(s1.n || 1, 10)} · ${s1.eps.length} episode${s1.eps.length === 1 ? '' : 's'}${n > s1.eps.length ? ' · ' + n + ' in all' : ''}</span></div>
+                <span class="cks un${d === null ? ' tba' : ''}">${d === null ? 'TBA' : d === 0 ? '<span class="un-u">TODAY</span>' : `<span class="un-n">${d}</span><span class="un-u">DAY${d === 1 ? '' : 'S'}</span>`}</span></div>`; }
+        return `<div class="oc v5 cu${S.yt ? ' ytsq' : ''}" data-open="${S.id}" data-tile="${S.id}" style="--cloth:var(--${S.color})${pcOf(S) ? ';--pfill:' + pcOf(S) : ''}">${art}
+            <div class="bd"><span class="k ell">${esc(S.name)}</span><span class="et ell cu-say">${say}</span><span class="mt ell">${sub} · ${w} of ${n}${lw ? ' · ' + ago(lw) : ''}</span></div>
             ${S.yt && !done ? `<span class="cks ytcu" style="--f:${fillHeight(n ? w / n : 0).toFixed(4)}${pcOf(S) ? ';--pfill:' + pcOf(S) : ''}" aria-label="Newest watched"><span class="rnd">${CHK}</span></span>`      // v299: a channel with its newest watched, not all: its fill as it stands, a gold check on white
             : `<span class="cks gold" aria-label="${done ? 'Every episode watched' : 'Caught up'}"><span class="rnd${done ? ' dn' : ''}">${done ? CHK2 : CHK}</span></span>`}</div>`; };
-    const go = list.filter(S => nextEp(S)), rest = list.filter(S => !nextEp(S)), cu = rest.filter(S => !(total(S) && seen(S) === total(S))), fin = rest.filter(S => total(S) && seen(S) === total(S));
-    return `<div class="simple z-${LIB().ssz || 'm'}">${go.map(card).join('')}${cu.length ? '<div class="list-divider"><span>Caught Up</span></div>' + cu.map(card).join('') : ''}${fin.length ? '<div class="list-divider"><span>Completed</span></div>' + fin.map(card).join('') : ''}</div>`;
+    const go = list.filter(S => nextEp(S) || skipLeft(S)), rest = list.filter(S => !nextEp(S) && !skipLeft(S)) /* v306: last one watched, some skipped: still in progress */, pre = rest.filter(prem), cu = rest.filter(S => !prem(S) && !(total(S) && seen(S) === total(S))), fin = rest.filter(S => total(S) && seen(S) === total(S));
+    return `<div class="simple z-${LIB().ssz || 'm'}">${go.map(card).join('')}${cu.length ? '<div class="list-divider"><span>Caught Up</span></div>' + cu.map(card).join('') : ''}${pre.length ? '<div class="list-divider"><span>Series Premieres</span></div>' + pre.map(card).join('') : ''}${fin.length ? '<div class="list-divider"><span>Completed</span></div>' + fin.map(card).join('') : ''}</div>`;
 }
 
 // ----- Upcoming: every episode still to air, soonest first, under a small divider for each day -----
@@ -5211,7 +5237,7 @@ function tvUndo() { if (!TK || TK.go) return; const h = TK.dh.pop(); if (!h) ret
     const c = DB.settings.tdisc; (c.back = c.back || []).push(c.cur); c.cur = h.id; save(); tvDraw(true); }
 function newShow(o) {
     const S = { id: uid(), name: o.name, year: o.year || null, color: add.color, trakt: o.trakt || null, slug: o.slug || null, tmdb: o.tmdb || null, seasons: o.seasons, added: Date.now(), updated: Date.now() };
-    DB.tv.push(S); save(); return S;
+    datesOut(S); DB.tv.push(S); save(); return S;
 }
 // the number wheel: swipe sideways, the number in the box is the pick
 function makeWheel(box, max, start, onPick) {
@@ -5720,7 +5746,7 @@ async function refreshShow(S) {
         fs.eps.forEach((fe, k) => { if (s.eps[k]) { s.eps[k].t = fe.t || s.eps[k].t; s.eps[k].n = fe.n; s.eps[k].a = fe.a; if (fe.r) s.eps[k].r = fe.r; } else { s.eps.push(fe); added++; } }); });
     // episodes Trakt doesn't list (added here by hand) count as aired
     S.seasons.forEach(s => s.eps.forEach(e => { if (e.a === undefined) e.a = '1970-01-01T00:00:00Z'; }));
-    S.seasons.sort((a, b) => a.n - b.n); S.checked = Date.now(); save(); return added;
+    S.seasons.sort((a, b) => a.n - b.n); datesOut(S); S.checked = Date.now(); save(); return added;
 }
 
 // ===== DATA tab: backups and Trakt import =====
@@ -5747,7 +5773,7 @@ function artStat() {
 let artStatT = 0;
 const artStatLive = () => { if (artStatT) return; artStatT = setTimeout(() => { artStatT = 0; const el = $('artStat'); if (el) el.innerHTML = artStat(); }, 300); };
 // the app's version: bumped with sw.js's CACHE every update, so the two always match
-const APP_V = 304;
+const APP_V = 307;
 // ===== Storage (v294): what the save file weighs now and at the next save, what's taking the room, the real limit on this phone
 // (found by writing test data until the browser refuses, then removed), and the browser's database of descriptions, cast and photos.
 // Sizes are counted the way the browser counts local storage (by characters), so used, next and limit are all the same unit.
